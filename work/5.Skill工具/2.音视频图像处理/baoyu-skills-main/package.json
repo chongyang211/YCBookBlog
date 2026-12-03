@@ -1,0 +1,12 @@
+{
+  "name": "yc-skills",
+  "private": true,
+  "version": "1.0.0",
+  "description": "中文 Agent 技能集，按国内平台发布标准打包",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "scripts": {
+    "verify": "python3 tools/verify_skills.py",
+    "pack": "python3 tools/pack.py"
+  }
+}

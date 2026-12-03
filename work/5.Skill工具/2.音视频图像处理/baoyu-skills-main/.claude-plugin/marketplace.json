@@ -1,0 +1,43 @@
+{
+  "name": "yc-skills",
+  "owner": {
+    "name": "杨充",
+    "url": "https://yccoding.com/"
+  },
+  "metadata": {
+    "description": "中文 Agent 技能集：演示文稿自动化与内容生产工作流",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "yc-skills",
+      "description": "自研中文技能，按 WorkBuddy 发布标准组织，逐技能可独立打包",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./yc-skills/yc-pptx-automation",
+        "./yc-skills/yc-article-illustrator",
+        "./yc-skills/yc-comic",
+        "./yc-skills/yc-compress-image",
+        "./yc-skills/yc-cover-image",
+        "./yc-skills/yc-gemini-web",
+        "./yc-skills/yc-x-to-markdown",
+        "./yc-skills/yc-diagram",
+        "./yc-skills/yc-electron-extract",
+        "./yc-skills/yc-format-markdown",
+        "./yc-skills/yc-image-gen",
+        "./yc-skills/yc-infographic",
+        "./yc-skills/yc-markdown-to-html",
+        "./yc-skills/yc-podcast-summary",
+        "./yc-skills/yc-post-to-weibo",
+        "./yc-skills/yc-post-to-wechat",
+        "./yc-skills/yc-post-to-x",
+        "./yc-skills/yc-translate",
+        "./yc-skills/yc-url-to-markdown",
+        "./yc-skills/yc-wechat-summary",
+        "./yc-skills/yc-xhs-images",
+        "./yc-skills/yc-youtube-transcript"
+      ]
+    }
+  ]
+}
