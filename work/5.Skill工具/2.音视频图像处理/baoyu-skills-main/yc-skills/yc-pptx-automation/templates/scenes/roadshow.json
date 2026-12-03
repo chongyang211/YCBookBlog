@@ -1,0 +1,32 @@
+{
+  "scene": "roadshow",
+  "display_name": "产品路演",
+  "display_name_en": "Product Roadshow",
+  "audience": "投资人与合作方",
+  "duration_minutes": 12,
+  "page_order": [
+    { "page": 1, "layout": "封面", "title": "一句话说清产品", "points": 1 },
+    { "page": 2, "layout": "单论点", "title": "用户痛点", "points": 2 },
+    { "page": 3, "layout": "单论点", "title": "解决方案", "points": 3 },
+    { "page": 4, "layout": "数据页", "title": "验证数据", "points": 3 },
+    { "page": 5, "layout": "对比页", "title": "与替代方案对照", "points": 3 },
+    { "page": 6, "layout": "单论点", "title": "商业模式", "points": 3 },
+    { "page": 7, "layout": "收尾页", "title": "本轮诉求与里程碑", "points": 2 }
+  ],
+  "theme": {
+    "background": "101622",
+    "surface": "182031",
+    "text": "F2F5FA",
+    "muted": "8C97AA",
+    "accent": "4CE0C0",
+    "warning": "FFB454",
+    "font_head": "思源黑体",
+    "font_body": "微软雅黑"
+  },
+  "rules": [
+    "封面一句话必须说清为谁解决什么问题，不写口号",
+    "验证数据标注时间范围与样本量，不写无口径的增长率",
+    "深底上强调色只用于关键数字与行动指引，禁止大面积铺色",
+    "收尾页写清本轮具体诉求与可核对的里程碑时间"
+  ]
+}

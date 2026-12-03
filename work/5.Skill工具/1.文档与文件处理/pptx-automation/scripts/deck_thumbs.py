@@ -12,6 +12,9 @@ import os
 import subprocess
 import sys
 
+# 技能包内不落 __pycache__（发布前自检会把它判为测试残留）
+sys.dont_write_bytecode = True
+
 from PIL import Image, ImageDraw
 
 from deck_convert import _find_soffice

@@ -11,7 +11,6 @@ examples_zh:
   - "把这份大纲做成 15 分钟的工作汇报 PPT"
   - "提取这份 PPT 每页的标题、表格和图表数据"
   - "把新季度数据填进模板，其他页原样保留"
-  - "给这 20 页 PPT 做一遍交付前检查"
 examples_en:
   - "Turn this outline into a 15-minute business review deck"
   - "Extract titles, tables and chart data from this PPT"

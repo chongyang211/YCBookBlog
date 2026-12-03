@@ -1,8 +1,8 @@
 ---
 name: yc-markdown-to-html
 display_name: Markdown 转 HTML
-description_zh: "把 Markdown 转成可粘贴进富文本编辑器的 HTML"
 display_name_en: Markdown To HTML
+description_zh: "把 Markdown 转成可粘贴进富文本编辑器的 HTML"
 description: "当用户要把 Markdown 文稿转成可直接粘贴进公众号、邮件或富文本编辑器的 HTML 时使用；触发词：转 HTML、粘贴到公众号、富文本、内联样式；交付带内联样式的 HTML 与样式说明"
 description_en: "Convert Markdown to paste-ready HTML with inline styles."
 version: 1.0.0

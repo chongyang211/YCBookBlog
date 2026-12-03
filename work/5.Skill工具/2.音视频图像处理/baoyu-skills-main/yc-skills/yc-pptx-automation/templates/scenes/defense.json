@@ -1,0 +1,33 @@
+{
+  "scene": "defense",
+  "display_name": "项目答辩",
+  "display_name_en": "Project Defense",
+  "audience": "评审专家与答辩委员会",
+  "duration_minutes": 20,
+  "page_order": [
+    { "page": 1, "layout": "封面", "title": "项目结题答辩", "points": 2 },
+    { "page": 2, "layout": "结论先行", "title": "研究问题与核心结论", "points": 2 },
+    { "page": 3, "layout": "单论点", "title": "背景与问题界定", "points": 3 },
+    { "page": 4, "layout": "单论点", "title": "方法与实验设计", "points": 4 },
+    { "page": 5, "layout": "数据页", "title": "主要结果与证据", "points": 3 },
+    { "page": 6, "layout": "对比页", "title": "与已有方案对照", "points": 3 },
+    { "page": 7, "layout": "单论点", "title": "局限与适用边界", "points": 3 },
+    { "page": 8, "layout": "收尾页", "title": "结论与后续工作", "points": 2 }
+  ],
+  "theme": {
+    "background": "FAF7F0",
+    "surface": "FFFDF8",
+    "text": "2B2A26",
+    "muted": "7A756A",
+    "accent": "8C5A3C",
+    "warning": "A63D40",
+    "font_head": "宋体",
+    "font_body": "黑体"
+  },
+  "rules": [
+    "结论必须能对应到一页具体证据，不写无法回溯的判断",
+    "对照页维度对齐，不混用不同实验条件下的数字",
+    "局限页要主动写适用边界，避免被评审追问才补充",
+    "每页保留数据来源与实验条件，字号可小但不得省略"
+  ]
+}
