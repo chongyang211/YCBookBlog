@@ -1,7 +1,8 @@
-# yc-skills · 中文 Agent 技能集
+# yc-agent-skills · 中文 Agent 技能集
 
 > 一套面向国内平台发布的中文 Agent Skills：全部自研文本，按 WorkBuddy 发布标准补齐字段，可逐技能打包上架。
-> 版本 1.0.0，核实日期 2026-12-03。作者：杨充（https://yccoding.com/）。
+> 版本 1.0.1，核实日期 2026-12-03。作者：杨充（https://yccoding.com/）。
+> 命名：`yc` 是作者标识，与内部 `yc-*` 技能前缀同源；`agent-skills` 说明产物遵循 Agent Skills 标准；kebab-case 可直接用作仓库名与市场品牌名。
 
 ## 先分清两层，别把参考当产物
 
@@ -10,7 +11,7 @@
 | `yc-skills/`、`tools/`、顶层自有文档 | 自研中文技能、校验与打包脚本 | © 2026 杨充，见 `LICENSE` | **是** |
 | `skills/`、`packages/`、`docs/`、`scripts/`、`screenshots/`、`.claude/` 等 | 下载来的第三方参考资料，原样保留 | MIT，Copyright (c) 2026 Jim Liu，见 `LICENSE.upstream` | **否** |
 
-发布包**只从 `yc-skills/` 生成**，不含上游任何代码与文本；参考资料留在本机便于对照，不随包分发、不在插件市场注册。这样做是因为原目录 489 个文件均未被 git 跟踪，删除不可恢复。
+发布包**只从 `yc-skills/` 生成**，不含上游任何代码与文本；参考资料留在本机便于对照，不随包分发、不在插件市场注册。这样做是因为原下载目录 489 个文件均未被 git 跟踪，删除不可恢复。
 
 ## 3 分钟上手
 
@@ -60,7 +61,7 @@ python3 tools/pack.py
 ## 目录结构
 
 ```text
-baoyu-skills-main/            # 目录名沿用下载时的名字，内容已自有化
+yc-agent-skills/              # 自有产物根目录
 ├── README.md / README.zh.md  # 本说明
 ├── LICENSE                   # 自有部分版权
 ├── LICENSE.upstream          # 第三方参考资料的原始 MIT 许可全文

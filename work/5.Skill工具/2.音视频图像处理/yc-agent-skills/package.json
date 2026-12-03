@@ -1,7 +1,7 @@
 {
-  "name": "yc-skills",
+  "name": "yc-agent-skills",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "中文 Agent 技能集，按国内平台发布标准打包",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",

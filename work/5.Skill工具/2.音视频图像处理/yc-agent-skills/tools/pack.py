@@ -60,7 +60,7 @@ def main():
     all_entries = []
     for directory in dirs:
         all_entries.extend(collect(directory, Path("yc-skills") / directory.name))
-    bundle = DIST / "yc-skills-all-1.0.0.zip"
+    bundle = DIST / "yc-agent-skills-all-1.0.1.zip"
     write_zip(bundle, all_entries)
     print("-" * 68)
     print("整包：{}（{} 个文件，仅用于本地分发，不用于平台上架）".format(

@@ -1,16 +1,16 @@
 {
-  "name": "yc-skills",
+  "name": "yc-agent-skills",
   "owner": {
     "name": "杨充",
     "url": "https://yccoding.com/"
   },
   "metadata": {
     "description": "中文 Agent 技能集：演示文稿自动化与内容生产工作流",
-    "version": "1.0.0"
+    "version": "1.0.1"
   },
   "plugins": [
     {
-      "name": "yc-skills",
+      "name": "yc-agent-skills",
       "description": "自研中文技能，按 WorkBuddy 发布标准组织，逐技能可独立打包",
       "source": "./",
       "strict": false,

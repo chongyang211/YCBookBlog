@@ -79,10 +79,10 @@ examples_zh:
 
 ## 五、按本文档执行（自有技能包）
 
-本工作区另有一套自研中文技能集，位于 `../../2.音视频图像处理/baoyu-skills-main/yc-skills/`，按本文档第二节的标准组织。在 `5.Skill工具/` 目录下按顺序执行：
+本工作区另有一套自研中文技能集 `yc-agent-skills`，位于 `../../2.音视频图像处理/yc-agent-skills/yc-skills/`，按本文档第二节的标准组织。在 `5.Skill工具/` 目录下按顺序执行：
 
 ```bash
-cd "2.音视频图像处理/baoyu-skills-main"
+cd "2.音视频图像处理/yc-agent-skills"
 
 # 1. 校验 8 字段、命名、引用、敏感信息与注册清单
 python3 tools/verify_skills.py

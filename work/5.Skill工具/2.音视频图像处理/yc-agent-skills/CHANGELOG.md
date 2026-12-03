@@ -2,6 +2,14 @@
 
 English | [中文](./CHANGELOG.zh.md)
 
+## 1.0.1 - 2026-12-03
+
+### 变更
+
+- 产物目录由下载名 `baoyu-skills-main` 重命名为 `yc-agent-skills`，去掉第三方品牌与 `-main` 后缀。
+- `package.json`、`.claude-plugin/marketplace.json`、README、协作规范、版权声明中的品牌名同步统一。
+- `skills-main/README.md` 中的技能包路径同步更新；校验、打包与功能自测全部重跑通过。
+
 ## 1.0.0 - 2026-12-03
 
 首个自有版本。本文件只记录 `yc-skills/`、`tools/` 与顶层自有文档的变更；第三方参考资料的历史变更不在本仓库维护范围。

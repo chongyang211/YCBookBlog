@@ -1,4 +1,4 @@
-# yc-skills 中文说明
+# yc-agent-skills 中文说明
 
 本仓库的完整说明、技能清单、上手步骤与验收清单都在 [README.md](./README.md)，两者内容一致，此处不再重复。
 

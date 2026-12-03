@@ -1,4 +1,4 @@
-# yc-skills 协作规范（中文）
+# yc-agent-skills 协作规范（中文）
 
 版本 1.0.0。本文件只约束自有部分：`yc-skills/`、`tools/` 与顶层文档。
 
