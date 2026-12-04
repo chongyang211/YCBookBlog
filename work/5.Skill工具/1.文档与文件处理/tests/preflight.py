@@ -25,6 +25,8 @@ FORBIDDEN = re.compile(
     r"\b(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+\.\d+|/Users/[A-Za-z]|/home/[a-z])",
     re.I)
 BAD_FILES = ("__pycache__", "node_modules", ".DS_Store", ".git")
+# bundled/ 是第三方参考副本，物理上在技能包目录内，但不属于发布集合
+PUBLISH_EXCLUDE = ("bundled",)
 
 passed, failed = [], []
 
@@ -36,7 +38,7 @@ def check(label, ok, detail=""):
 
 def text_files():
     for base, dirs, files in os.walk(ROOT):
-        dirs[:] = [d for d in dirs if d not in BAD_FILES]
+        dirs[:] = [d for d in dirs if d not in BAD_FILES and d not in PUBLISH_EXCLUDE]
         for fn in files:
             if fn.rsplit(".", 1)[-1] in ("md", "py", "json", "txt", "gitignore"):
                 yield os.path.join(base, fn)
@@ -86,6 +88,7 @@ def main():
 
     bad_artifacts = []
     for base, dirs, files in os.walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in PUBLISH_EXCLUDE]
         for x in dirs + files:
             if (x in BAD_FILES or any(b in x for b in ("__pycache__", "node_modules"))
                     or x.endswith((".pyc", ".log", ".pptx", ".zip", ".jpg", ".png"))):
@@ -105,10 +108,34 @@ def main():
     check("未携带上游 Apache LICENSE", not os.path.exists(os.path.join(ROOT, "LICENSE.txt")))
 
     sizes = [(os.path.relpath(os.path.join(b, f), ROOT), os.path.getsize(os.path.join(b, f)))
-             for b, _, fs in os.walk(ROOT) for f in fs]
+             for b, _, fs in os.walk(ROOT) for f in fs
+             if "bundled" not in os.path.relpath(b, ROOT).split(os.sep)]
     total = sum(s for _, s in sizes)
-    check("包体积合理（< 2MB）", total < 2 * 1024 * 1024, "%.1f KB / %d 文件"
+    check("发布集合体积合理（< 2MB）", total < 2 * 1024 * 1024, "%.1f KB / %d 文件"
           % (total / 1024, len(sizes)))
+
+    # bundled/ 参考副本：完整、带许可证、且确实没混进发布 zip
+    bundle = os.path.join(ROOT, "bundled")
+    check("bundled 迁移清单完整",
+          all(os.path.isfile(os.path.join(bundle, x)) for x in
+              ("manifest.json", "README.md", "THIRD_PARTY_NOTICES.md", "UPSTREAM-README.md")))
+    try:
+        mj = json.load(io.open(os.path.join(bundle, "manifest.json"), encoding="utf-8"))
+        lic_count = sum(1 for b, _, fs in os.walk(os.path.join(bundle, "skills"))
+                        for f in fs if f == "LICENSE.txt")
+        check("bundled 技能数与许可证", mj["skill_count"] == 19 and lic_count >= 18,
+              "%d 技能 / %d 个 LICENSE.txt" % (mj["skill_count"], lic_count))
+    except Exception as e:
+        check("bundled 技能数与许可证", False, str(e))
+    dist_zip = os.path.join(os.path.dirname(ROOT), "dist", "pptx-automation-v2.0.0.zip")
+    if os.path.isfile(dist_zip):
+        znames = zipfile.ZipFile(dist_zip).namelist()
+        check("发布 zip 排除 bundled/",
+              "pptx-automation/SKILL.md" in znames
+              and not any(n.startswith("pptx-automation/bundled/") for n in znames),
+              "%d 个成员" % len(znames))
+    else:
+        check("发布 zip 排除 bundled/", False, "dist zip 不存在，先构建")
 
     print("--- 结果：%d 通过 / %d 失败 ---" % (len(passed), len(failed)))
     for f in failed:

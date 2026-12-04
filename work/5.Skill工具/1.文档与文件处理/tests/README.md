@@ -25,4 +25,19 @@ python3 pptx-automation/scripts/deck_extract.py /tmp/demo_themed.pptx
 python3 pptx-automation/scripts/deck_thumbs.py /tmp/demo_themed.pptx --prefix demo
 ```
 
+# 5) 重新打包（务必排除 bundled/ 参考副本）
+python3 - <<'PY'
+import os, zipfile
+p='dist/pptx-automation-v2.0.0.zip'
+if os.path.exists(p): os.remove(p)
+with zipfile.ZipFile(p,'w',zipfile.ZIP_DEFLATED) as z:
+    for b,dirs,fs in os.walk('pptx-automation'):
+        dirs[:]=[d for d in dirs if d not in ('bundled','__pycache__')]
+        for f in sorted(fs):
+            if f.endswith('.pyc') or f=='.DS_Store': continue
+            z.write(os.path.join(b,f), os.path.join(b,f))
+PY
+
 视觉 QA（`deck_thumbs`）需要 LibreOffice + Poppler；本机缺依赖时脚本会给中文安装提示并以退出码 3 降级，不算验收失败，但要在交付说明里注明「未做视觉复核」。
+
+`pptx-automation/bundled/` 是 19 个上游技能的参考副本（13 MB，第三方 Apache-2.0），**不进发布包**；清单见 `bundled/manifest.json`。

@@ -79,10 +79,10 @@ examples_zh:
 
 ## 五、按本文档执行（自有技能包）
 
-本工作区另有一套自研中文技能集 `yc-agent-skills`，位于 `../../2.音视频图像处理/yc-agent-skills/yc-skills/`，按本文档第二节的标准组织。在 `5.Skill工具/` 目录下按顺序执行：
+本工作区另有一个独立技能工具 `yc-pptx-automation`，位于 `../../2.音视频图像处理/yc-pptx-automation/skills/`，按本文档第二节的标准组织。在 `5.Skill工具/` 目录下按顺序执行：
 
 ```bash
-cd "2.音视频图像处理/yc-agent-skills"
+cd "2.音视频图像处理/yc-pptx-automation"
 
 # 1. 校验 8 字段、命名、引用、敏感信息与注册清单
 python3 tools/verify_skills.py
@@ -91,8 +91,8 @@ python3 tools/verify_skills.py
 python3 tools/pack.py
 
 # 3. 演示文稿自动化技能的功能自测
-python3 yc-skills/yc-pptx-automation/scripts/deck_plan.py --demo
-python3 yc-skills/yc-pptx-automation/scripts/deck_audit.py --self-test
+python3 skills/yc-pptx-automation/scripts/deck_plan.py --demo
+python3 skills/yc-pptx-automation/scripts/deck_audit.py --self-test
 ```
 
 第 4 步是人工验收：把 `dist/yc-pptx-automation.zip` 装进 WorkBuddy，按 `tools/trigger_cases.md` 在**新对话**里跑 5 句中文说法，记录是否自动调起。前 3 步能自动判定，第 4 步不能，不要写成「已通过」。

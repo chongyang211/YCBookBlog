@@ -86,6 +86,8 @@ pptx-automation/
 └── scripts/                    # 自研工具链（8 个）
 ```
 
+> 另有 `bundled/`：从上游 [anthropics/skills](https://github.com/anthropics/skills) 整体迁入的 **19 个官方技能参考副本**（第三方 Apache-2.0），只作对照，**不进发布 zip**；清单见 `bundled/manifest.json`，说明见 `bundled/README.md`。
+
 ## 版权
 
 © 2026 杨充。保留所有权利。个人与团队内部使用免费；二次分发或商业集成请联系作者。本技能不包含、也不代表任何第三方平台的官方产品。
