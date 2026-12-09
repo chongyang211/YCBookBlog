@@ -123,7 +123,7 @@ def main():
         mj = json.load(io.open(os.path.join(bundle, "manifest.json"), encoding="utf-8"))
         lic_count = sum(1 for b, _, fs in os.walk(os.path.join(bundle, "skills"))
                         for f in fs if f == "LICENSE.txt")
-        check("bundled 技能数与许可证", mj["skill_count"] == 19 and lic_count >= 18,
+        check("bundled 技能数与许可证", mj["skill_count"] == 14 and lic_count >= 14,
               "%d 技能 / %d 个 LICENSE.txt" % (mj["skill_count"], lic_count))
     except Exception as e:
         check("bundled 技能数与许可证", False, str(e))

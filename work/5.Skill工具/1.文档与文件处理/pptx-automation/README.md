@@ -28,7 +28,7 @@
 ## 中文场景资产
 
 - `references/design-system.md`：中文字体栈（微软雅黑/苹方/思源黑体）、字号层级、中文排版细则（行首标点、数字单位不拆行、中英空格）、版式六件套、**双重禁忌清单**（AI 生成味 + Office 老干部味都不许出现）；
-- `templates/scenes/`：三个场景预设，各含页序、每页要点、场景规则与配套 12 色主题——
+- `templates/scenes/`：五个场景预设，各含页序、每页要点、场景规则与配套 12 色主题——
   - `weekly-report.json` 工作汇报（蓝灰，白底）
   - `defense.json` 项目答辩/结题（学术素雅，米白 + 宋体）
   - `roadshow.json` 产品路演/融资（深空，深底荧光强调）
@@ -39,7 +39,7 @@
 
 ### WorkBuddy 客户端（本地自用）
 
-1. 把 `pptx-automation/` 整个文件夹压成 zip（**压缩文件夹本身**，zip 第一层能看到 `SKILL.md`）；
+1. 把 `pptx-automation/` 整个文件夹压成 zip（**压缩文件夹本身**：zip 解开后第一层是 `pptx-automation/`，`SKILL.md` 就在它下面，不要只塞一个裸的 `SKILL.md`）；
 2. 「专家·技能·连接器」→「技能」→「添加技能」→「上传技能」；
 3. 新对话直接说："把这份大纲做成工作汇报 PPT"。
 
@@ -82,7 +82,9 @@ pptx-automation/
 ├── templates/scenes/           # 场景预设（页序+规则+主题色）
 │   ├── weekly-report.json
 │   ├── defense.json
-│   └── roadshow.json
+│   ├── roadshow.json
+│   ├── teaching.json
+│   └── gov-report.json
 └── scripts/                    # 自研工具链（8 个）
 ```
 
