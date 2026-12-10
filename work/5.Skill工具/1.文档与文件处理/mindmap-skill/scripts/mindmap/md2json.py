@@ -12,9 +12,12 @@ import sys
 
 
 def to_detail(node):
-    return {"content": node["content"], "level": node["level"],
-            "type": node["type"],
-            "children": [to_detail(c) for c in node["children"]]}
+    out = {"content": node["content"], "level": node["level"],
+           "type": node["type"],
+           "children": [to_detail(c) for c in node["children"]]}
+    if "checked" in node:
+        out["checked"] = node["checked"]
+    return out
 
 
 def to_markmap(node):

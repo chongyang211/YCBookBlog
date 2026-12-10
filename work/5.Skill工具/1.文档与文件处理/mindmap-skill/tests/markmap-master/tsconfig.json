@@ -1,0 +1,16 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/core" },
+    { "path": "./packages/parse" },
+    { "path": "./packages/render" },
+    { "path": "./packages/view" },
+    { "path": "./packages/plugin-math" },
+    { "path": "./packages/canvas" },
+    { "path": "./packages/toolbar" },
+    { "path": "./packages/element" },
+    { "path": "./packages/autoloader" },
+    { "path": "./packages/page" },
+    { "path": "./packages/cli" }
+  ]
+}

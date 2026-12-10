@@ -1,0 +1,5 @@
+node_modules
+*.log
+packages/*/dist
+packages/*/coverage
+*.tsbuildinfo

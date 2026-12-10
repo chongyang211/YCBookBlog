@@ -1,0 +1,30 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "types": ["node"]
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"],
+  "references": [
+    {
+      "path": "../canvas"
+    },
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../page"
+    },
+    {
+      "path": "../parse"
+    },
+    {
+      "path": "../plugin-math"
+    },
+    {
+      "path": "../render"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+# markmap
+
+## Parse
+
+- remark + **gfm**
+- frontmatter
+- _Notes_ collected
+
+## Render
+
+- Measure
+  - Canvas in the browser
+  - Approximation in Node
+- Layout with flextree
+- Classic theme
+  - Underlines
+  - Curved edges
+  - Fold circles
+
+## View
+
+- Zoom and pan
+- Fold and fit
+
+## 中文标题
+
+- 支持中日韩文字换行，这是一段比较长的文本，用来测试自动换行是否正常工作
+
+## Inline
+
+- `inline code` and [a link][docs]
+- ~~strikethrough~~ and ==highlight==
+- [x] Done task
+- [ ] Open task with **==bold highlight==**
+
+## Notes
+
+- Notes under a node
+
+  Extra paragraphs, `code`, ==highlights== and [links](https://markmap.js.org) open in a popover.
+
+  ```js
+  const mm = Markmap.create(svg, root);
+  ```
+
+  | Block | Shown in    |
+  | ----- | ----------- |
+  | Table | the popover |
+
+[docs]: https://markmap.js.org

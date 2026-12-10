@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>markmap playground</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        /* Dark mode comes with themes in M2. */
+        color-scheme: light;
+        background: #fff;
+        color: #222;
+      }
+      body {
+        display: grid;
+        grid-template-columns: minmax(280px, 1fr) 2fr;
+        grid-template-rows: auto 1fr;
+      }
+      header {
+        grid-column: 1 / -1;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 8px 12px;
+        border-bottom: 1px solid #ddd;
+      }
+      header h1 {
+        margin: 0 auto 0 0;
+        font-size: 16px;
+      }
+      textarea {
+        width: 100%;
+        height: 100%;
+        padding: 12px;
+        border: 0;
+        border-right: 1px solid #ddd;
+        font:
+          14px/1.5 ui-monospace,
+          monospace;
+        resize: none;
+        outline: none;
+      }
+      #stage {
+        position: relative;
+        min-width: 0;
+        min-height: 0;
+      }
+      .markmap-toolbar {
+        position: absolute;
+        right: 12px;
+        bottom: 12px;
+      }
+      svg,
+      canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        /* Theme tokens live on the element, so its background follows theme and scheme. */
+        background: var(--mm-bg);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>markmap</h1>
+      <span id="stats"></span>
+      <select id="renderer" title="Renderer">
+        <option value="svg">SVG</option>
+        <option value="canvas">Canvas</option>
+      </select>
+      <select id="layout" title="Layout">
+        <option value="tree">Tree</option>
+        <option value="two-sided">Two-sided</option>
+        <option value="org-chart">Org chart</option>
+      </select>
+      <select id="theme" title="Theme">
+        <option value="classic">Classic</option>
+        <option value="cards">Cards</option>
+        <option value="minimal">Minimal</option>
+      </select>
+      <select id="scheme" title="Color scheme">
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+        <option value="auto">Auto</option>
+      </select>
+      <button id="download">Download SVG</button>
+      <button id="download-png">Download PNG</button>
+    </header>
+    <textarea id="editor" spellcheck="false"></textarea>
+    <div id="stage"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

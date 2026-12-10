@@ -86,10 +86,72 @@ def test_html_basic():
     out = TMP / "sample.html"
     run([sys.executable, "md2html.py", str(src), str(out)])
     page = out.read_text(encoding="utf-8")
-    assert "cdn.jsdelivr.net/npm/@markmap/autoloader" in page, "缺 autoloader 引用"
+    assert "cdn.jsdelivr.net" not in page, "离线模式不应引用 CDN"
+    assert "data-markmap-pending" in page, "缺内嵌官方 bundle"
     assert 'class="markmap"' in page and "text/markdown" in page, "缺导图块"
     assert 'data-theme="cards"' in page and "data-toolbar" in page, "默认属性缺失"
-    return "autoloader 引用、导图块、默认主题与工具栏"
+    assert "导出 SVG" in page and "导出 PNG" in page, "缺导出按钮"
+    return "离线内嵌 bundle、导图块、默认主题/工具栏/导出按钮"
+
+
+def test_html_cdn_mode():
+    src = write("cdn.md", "# T\n\n- a")
+    out = TMP / "cdn.html"
+    run([sys.executable, "md2html.py", str(src), str(out), "--cdn"])
+    page = out.read_text(encoding="utf-8")
+    assert "cdn.jsdelivr.net/npm/@markmap/autoloader" in page, "CDN 模式缺 autoloader 引用"
+    assert len(page) < 20000, "CDN 模式应轻量（不含内嵌 bundle）"
+    return "CDN 轻量模式"
+
+
+def test_html_math():
+    src = write("math.md", "# T\n\n- 公式 $E=mc^2$")
+    out = TMP / "math.html"
+    run([sys.executable, "md2html.py", str(src), str(out), "--math"])
+    page = out.read_text(encoding="utf-8")
+    assert ' data-math>' in page, "缺 data-math 属性"
+    assert "MathJax" in page, "math bundle 未内嵌"
+    base = TMP / "nomath.html"
+    run([sys.executable, "md2html.py", str(src), str(base)])
+    assert ' data-math>' not in base.read_text(encoding="utf-8"), "默认不应启用 math"
+    return "--math 内嵌 MathJax 并写 data-math；默认不启用"
+
+
+def test_html_renderer():
+    src = write("r.md", "# T\n\n- a")
+    out = TMP / "canvas.html"
+    run([sys.executable, "md2html.py", str(src), str(out), "--renderer", "canvas"])
+    assert 'data-renderer="canvas"' in out.read_text(encoding="utf-8"), "缺 renderer 属性"
+    return "--renderer canvas"
+
+
+def test_parser_inline_segments():
+    from _parser import parse_inline, strip_inline
+    segs = parse_inline("A **粗** `码` ~~删~~ *斜* [文](u) ![图](x)")
+    styles = [s for _, s in segs]
+    assert styles == ["plain", "bold", "plain", "code", "plain", "del",
+                      "plain", "italic", "plain", "link", "plain"], styles
+    assert strip_inline("![图](x.png) 去 [留](u)") == "去 留", "图片/链接剥离错误"
+    return "行内六种样式段 + 图片丢弃 + 链接取文本"
+
+
+def test_parser_checkbox():
+    tree = parse_markdown("# 任务\n\n## 清单\n\n- [ ] 待办\n- [x] 完成\n- 普通")
+    items = tree["children"][0]["children"]
+    assert [i.get("checked") for i in items] == [False, True, None], items
+    assert items[0]["content"] == "待办" and items[1]["content"] == "完成"
+    return "任务列表 checked 解析"
+
+
+def test_parser_table():
+    tree = parse_markdown(
+        "# T\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 \\| x | 4 |")
+    head = tree["children"][0]
+    assert head["type"] == "table" and head["content"] == "a · b", head
+    rows = head["children"]
+    assert [r["content"] for r in rows] == ["1 · 2", "3 | x · 4"], rows
+    assert all(r["type"] == "tableRow" for r in rows)
+    return "表格转节点（含 \\| 转义、分隔行跳过）"
 
 
 def test_html_escape():
@@ -190,7 +252,10 @@ def main():
     print(f"临时目录：{TMP}")
 
     tests_all = [
-        ("md", "html转md", test_html_basic),
+        ("md", "html离线", test_html_basic),
+        ("md", "html_cdn模式", test_html_cdn_mode),
+        ("md", "html_math", test_html_math),
+        ("md", "html渲染器", test_html_renderer),
         ("md", "转义_脚本标签", test_html_escape),
         ("md", "html选项", test_html_options),
         ("md", "json层级", test_json_levels),
@@ -198,6 +263,9 @@ def main():
         ("md", "json_frontmatter与内联", test_json_frontmatter_inline),
         ("md", "json_markmap格式", test_json_markmap_format),
         ("md", "svg合法", test_svg_valid),
+        ("md", "解析_行内富文本", test_parser_inline_segments),
+        ("md", "解析_任务列表", test_parser_checkbox),
+        ("md", "解析_表格", test_parser_table),
         ("md", "错误路径", test_errors),
     ]
     only = {m.strip() for m in args.only.split(",") if m.strip()}

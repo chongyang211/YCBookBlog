@@ -25,14 +25,60 @@ def text_width(s):
     return sum(CHAR_W_CN if ord(c) > 0x2E80 else CHAR_W_ASCII for c in s)
 
 
+# 行内样式 → tspan 属性；done/todo 为任务列表前缀色
+SEG_STYLES = {
+    "plain":  "",
+    "bold":   'font-weight="600"',
+    "italic": 'font-style="italic"',
+    "code":   'font-family="ui-monospace, Menlo, Consolas, monospace" fill="#0f766e"',
+    "del":    'fill="#999999" text-decoration="line-through"',
+    "link":   'fill="#2563eb" text-decoration="underline"',
+    "done":   'fill="#2e7d32"',
+    "todo":   'fill="#888888"',
+}
+
+CHECK_EXTRA_W = FONT_SIZE * 1.6  # ☐/☑ 前缀占宽
+
+
 def escape(s):
     return (s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
              .replace('"', "&quot;"))
 
 
+def node_prefix(node):
+    """任务列表前缀：checked=True → ☑，False → ☐。"""
+    if node.get("checked") is True:
+        return "\u2611 ", "done"
+    if node.get("checked") is False:
+        return "\u2610 ", "todo"
+    return "", None
+
+
+def render_node_text(node):
+    """节点文本 → tspan 序列（富文本：bold/italic/code/del/link/任务前缀）。"""
+    parts = []
+    prefix, pstyle = node_prefix(node)
+    if prefix:
+        parts.append((prefix, pstyle))
+    segs = node.get("segments") or [(node["content"], "plain")]
+    parts.extend(segs)
+    out = []
+    for t, s in parts:
+        style = SEG_STYLES.get(s, "")
+        attr = f" {style}" if style else ""
+        out.append(f'<tspan{attr}>{escape(t)}</tspan>')
+    return "".join(out)
+
+
+def node_text_width(node):
+    prefix, _ = node_prefix(node)
+    extra = CHECK_EXTRA_W if prefix else 0
+    return text_width(node["content"]) + extra + 2 * PAD_X
+
+
 def layout(node, depth, color, positions, x0=40):
     """后序布局：返回子树总高；把 (x, y_center, w, color) 写进 positions。"""
-    w = text_width(node["content"]) + 2 * PAD_X
+    w = node_text_width(node)
     if node["children"]:
         child_h = 0
         for i, c in enumerate(node["children"]):
@@ -94,7 +140,7 @@ def render_svg(root):
         parts.append(
             f'<text x="{x + PAD_X:.0f}" y="{cy + FONT_SIZE * 0.36:.0f}" '
             f'font-family="system-ui, sans-serif" font-size="{FONT_SIZE}" '
-            f'fill="#222">{escape(node["content"])}</text>')
+            f'fill="#222">{render_node_text(node)}</text>')
 
     parts.append("</svg>")
     return "\n".join(parts), W, H
