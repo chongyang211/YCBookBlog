@@ -391,6 +391,7 @@ def test_pdf_form_fill_fillable():
     c = canvas.Canvas(str(src))
     c.acroForm.textfield(name="name", x=100, y=700, width=200, height=20)
     c.acroForm.textfield(name="amount", x=100, y=650, width=200, height=20)
+    c.showPage()  # reportlab 5.x：纯 AcroForm 页面必须显式结束，否则 save 报 forward reference
     c.save()
     rc, out = run([sys.executable, "check_fillable_fields.py", src], cwd=SCRIPTS / "pdf", check=False)
     assert rc == 0 and ("2" in out or "fillable" in out.lower()), out[:400]
@@ -398,11 +399,14 @@ def test_pdf_form_fill_fillable():
     rc, out = run([sys.executable, "extract_form_field_info.py", src, info], cwd=SCRIPTS / "pdf", check=False)
     assert rc == 0, out[:400]
     data = json.loads(info.read_text(encoding="utf-8"))
-    ids = [f.get("id") or f.get("name") for f in data.get("fields", data if isinstance(data, list) else [])]
+    fields = data if isinstance(data, list) else data.get("fields", [])
+    ids = [f.get("id") or f.get("field_id") or f.get("name") for f in fields]
     assert any("name" in str(i) for i in ids), data
-    values = {("name"): "张三", ("amount"): "1000"}
     vals = TMP / "values.json"
-    vals.write_text(json.dumps({"name": "张三", "amount": "1000"}), encoding="utf-8")
+    vals.write_text(json.dumps([
+        {"field_id": "name", "page": 1, "value": "张三"},
+        {"field_id": "amount", "page": 1, "value": "1000"},
+    ], ensure_ascii=False), encoding="utf-8")
     rc, out = run([sys.executable, "fill_fillable_fields.py", src, vals, TMP / "filled.pdf"], cwd=SCRIPTS / "pdf", check=False)
     assert rc == 0, out[:600]
     from pypdf import PdfReader
