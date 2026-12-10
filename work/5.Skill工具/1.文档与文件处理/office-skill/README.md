@@ -1,14 +1,17 @@
 # Office 文档工具箱（office-skill）
 
-> 一句话：让 AI 直接搞定 **Word、Excel、PPT、PDF** 四类 Office 文件的创建、读取、编辑与表单填写，附通用格式转 Markdown 与结构化文档协作写作流程。
-> 五个模块（docx / xlsx / pptx / pdf / doc-coauthoring）迁移自 Anthropic 官方 [skills](https://github.com/anthropics/skills) 仓库（Apache-2.0），脚本与参考文档原文未改动；md 模块转换器迁移自 [Microsoft markitdown](https://github.com/microsoft/markitdown)（MIT）；中文组织与说明 © 2026 杨充。
+一句话：让 AI 直接搞定 **Word、Excel、PPT、PDF** 四类 Office 文件的创建、读取、编辑与表单填写，附通用格式转 Markdown 与结构化文档协作写作流程。
 
 ## 目录结构
 
 ```text
 office-skill/
-├── SKILL.md                 # 技能定义：frontmatter + 模块路由 + 通用纪律
+├── SKILL.md                 # 技能定义：frontmatter + 能力地图 + 思维图 + 纪律
 ├── README.md                # 本文件
+├── pack.sh                  # 打包脚本：生成 office-skill.zip（排除 tests/ 与开发产物）
+├── doc/                     # 给人读的梳理文档（背景/设计/功能/使用，每模块一篇）
+│   └── 06.自测发布指南.md    # 自测与三条发布路线
+├── tests/                   # 自动化测试（22 用例，run_tests.py）
 ├── references/              # 各模块详细参考（渐进式披露，按需加载）
 │   ├── docx.md              # Word 模块完整指令
 │   ├── xlsx.md              # Excel 模块完整指令
@@ -53,7 +56,3 @@ office-skill/
 - [ ] 新对话说"做个 Word/Excel/PPT/PDF 任务"确认技能能自动调起；
 - [ ] `python3 -c "import yaml;yaml.safe_load(open('SKILL.md').read().split('---')[1])"` 解析通过；
 - [ ] zip 第一层是 `office-skill/` 目录，不含 `__pycache__`、`.pyc`、`.DS_Store`。
-
-## 版权
-
-docx、xlsx、pptx、pdf、doc-coauthoring 模块的原始内容版权归 Anthropic PBC（Apache-2.0，许可全文在 `references/licenses/Apache-License-2.0.txt`）；md 模块的转换器框架与六个转换器版权归 Microsoft Corporation（MIT，许可副本 `references/licenses/markitdown-LICENSE`，适配改写点见 `references/md.md`）；md 模块统一 CLI 入口与本技能的目录组织、中文说明、`SKILL.md` 正文 © 2026 杨充。
