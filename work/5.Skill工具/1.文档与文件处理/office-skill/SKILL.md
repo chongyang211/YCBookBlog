@@ -5,7 +5,7 @@ display_name_en: "Office Suite Toolkit"
 description: "处理 Word、Excel、PPT、PDF 四类 Office 文件时使用，也用于方案、技术文档、决策文档等结构化协作写作，以及把网页、CSV、EPUB、RSS/Atom、Jupyter 笔记本等通用格式转成 Markdown。覆盖：创建与编辑 .docx/.dotx、.xlsx/.xlsm/.xltx/.csv/.tsv、.pptx/.potx；PDF 读取、合并拆分、旋转、水印、表单填写、加解密、OCR；从这些文件提取文字、表格、图表数据与备注。用户提到 Word、Excel、PPT、幻灯片、表格、文档、PDF、格式转换或给出上述扩展名文件时触发，无论后续拿这些内容做什么。"
 description_zh: "Word、Excel、PPT、PDF 四类 Office 文件的创建、读取、编辑与 PDF 表单填写，附结构化文档协作写作流程"
 description_en: "Create, read and edit Word, Excel, PowerPoint and PDF files, fill PDF forms, and co-author structured documents"
-version: 1.0.0
+version: 1.1.0
 author: "杨充"
 examples_zh:
   - "把这份季度数据整理成 Excel 表格并加上图表"
@@ -57,6 +57,12 @@ examples_en:
 ## 依赖总览
 
 Python 3 与各模块参考文档列出的 pip 包（python-docx、openpyxl、python-pptx、pypdf 等）；md 模块需 beautifulsoup4、markdownify、defusedxml（charset_normalizer 可选，缺失时字符集探测自动降级）；LibreOffice（公式重算与文件转图）；Node.js（pptx 主题脚本）。云端或受限环境先跑一轮小样验证依赖齐全，再接正式任务。
+
+## 本地自测与打包
+
+- **自动化测试**：`python3 tests/run_tests.py` 覆盖五个模块 22 个场景（正常路径、错误路径、编码边界、坐标校验拦截），依赖缺失自动 SKIP 并给原因；`--only md,docx` 可单跑模块，`--keep` 保留临时产物调试。交付涉及某个模块前，先单跑该模块的测试确认环境可用。
+- **打包发布**：仓库根目录 `./pack.sh` 生成 `office-skill.zip`（压缩目录本身，含顶层 `SKILL.md`；自动排除 `tests/`、`__pycache__`、`.DS_Store`）。发布到 WorkBuddy 的三条路线（本地自用 / SkillHub 社区 / 开放平台市场）与自检清单见 `doc/自测发布指南`。
+- **发布前必查**：`name` 与目录名一致、frontmatter 冒号后有空格、`description` 含触发词、包内引用文件齐全、无硬编码密钥与个人路径。
 
 ## 出处与许可
 

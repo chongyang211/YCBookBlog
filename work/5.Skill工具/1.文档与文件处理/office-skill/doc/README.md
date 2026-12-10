@@ -11,11 +11,12 @@ office-skill 是一个 Office 文件处理一体化技能：**Word、Excel、PPT
 | 模块 | 一句话 | 梳理文档 | 执行细节（references） |
 |---|---|---|---|
 | docx | Word 文件的生成与外科手术 | [01.Word工具](./01.Word工具.md) | `references/docx.md` |
+| pptx | 结构化 PPT 的生成与 QA | [02.PPT演示文稿](./02.PPT演示文稿.md) | `references/pptx.md` |
+| md | 通用格式 → Markdown | [03.通用格式转换](./03.通用格式转换.md) | `references/md.md` |
 | xlsx | Excel 表格与财务模型 | [04.Excel工具](./04.Excel工具.md) | `references/xlsx.md` |
-| pptx | 结构化 PPT 的生成与 QA | [02.PPT工具](./02.PPT工具.md) | `references/pptx.md` |
-| pdf | PDF 的读取、合并、表单与校验 | [05.PDF工具](./05.PDF工具.md) | `references/pdf.md`、`pdf-forms.md`、`pdf-reference.md` |
-| md | 通用格式 → Markdown | [03.通用格式转Markdown](./03.通用格式转Markdown.md) | `references/md.md` |
+| pdf | PDF 的读取、合并、表单与校验 | [05.PDF处理工具](./05.PDF处理工具.md) | `references/pdf.md`、`pdf-forms.md`、`pdf-reference.md` |
 | doc-coauthoring | 文档协作写作方法论（无脚本） | 见下方"方法论" | `references/doc-coauthoring.md` |
+| 自测与发布 | 本地调试 / 自动化测试 / 打包上架 | [06.自测发布指南](./06.自测发布指南.md) | `tests/run_tests.py`、`../pack.sh` |
 
 ## 统一工作流
 
@@ -24,6 +25,10 @@ office-skill 是一个 Office 文件处理一体化技能：**Word、Excel、PPT
 - 新建文件走生成库（python-docx / openpyxl / pptxgenjs / reportlab）；
 - 修改现有文件走「解包 → 改 XML → 回包」（docx / pptx 共享这套方法论，xlsx 用 openpyxl 直改）；
 - 交付前必跑各模块的校验脚本（`scripts/office/validate.py`、`recalc.py`、QA 渲染）——**校验通过不等于内容正确，但校验不通过一定不能交付**。
+
+## 本地调试与自动化测试
+
+改完本技能后，先跑 `python3 tests/run_tests.py`（22 个场景，覆盖正常路径、错误路径、编码边界；依赖缺失自动 SKIP 并给原因），再按 [06.自测发布指南](./06.自测发布指南.md) 走「本地调试 → 打包 → 发布」。各模块梳理文档末尾都有「本地调试」小节，写明该模块的测试子集与依赖。
 
 ## 技术来源
 
