@@ -2,7 +2,7 @@
 name: office-skill
 display_name: "Office 文档工具箱"
 display_name_en: "Office Suite Toolkit"
-description: "处理 Word、Excel、PPT、PDF 四类 Office 文件以及 Markdown 与它们互转时使用，也用于方案、技术文档、决策文档等结构化协作写作。覆盖：创建与编辑 .docx/.dotx、.xlsx/.xlsm/.xltx/.csv/.tsv、.pptx/.potx；PDF 读取、合并拆分、旋转、水印、表单填写、加解密、OCR；Markdown 转 Word/PPT/Excel 表格及反向提取；从这些文件提取文字、表格、图表数据与备注。用户提到 Word、Excel、PPT、幻灯片、表格、文档、PDF、Markdown 转换或给出上述扩展名文件时触发，无论后续拿这些内容做什么。"
+description: "处理 Word、Excel、PPT、PDF 四类 Office 文件以及 Markdown 与它们互转时使用，也用于方案、技术文档、决策文档等结构化协作写作。覆盖：创建与编辑 .docx/.dotx、.xlsx/.xlsm/.xltx/.csv/.tsv、.pptx/.potx；PDF 读取、合并拆分、旋转、水印、表单填写、加解密、OCR；Markdown 转 Word/PPT/Excel 表格及反向提取；网页 HTML、CSV、EPUB、RSS/Atom、Jupyter notebook 转为 Markdown；从这些文件提取文字、表格、图表数据与备注。用户提到 Word、Excel、PPT、幻灯片、表格、文档、PDF、Markdown、网页/EPUB/订阅转换或给出上述扩展名文件时触发，无论后续拿这些内容做什么。"
 description_zh: "Word、Excel、PPT、PDF 四类 Office 文件的创建、读取、编辑与 PDF 表单填写，附结构化文档协作写作流程"
 description_en: "Create, read and edit Word, Excel, PowerPoint and PDF files, fill PDF forms, and co-author structured documents"
 version: 1.0.0
@@ -32,6 +32,7 @@ examples_en:
 | PDF 表单：识别可填字段并填写 | `references/pdf-forms.md` | `scripts/pdf/` |
 | 协作写作：方案、技术 spec、决策文档等结构化长文 | `references/doc-coauthoring.md` | 无（纯方法论） |
 | Markdown ↔ Office：.md 与 .docx/.pptx 互转、md 表格与 .xlsx 互转、PPT 讲稿提取 | `references/convert.md` | `scripts/convert/`（自研） |
+| 通用格式 → Markdown：网页 .html/.htm、CSV、EPUB、RSS/Atom、.ipynb、纯文本/JSON 提取为 Markdown | `references/md.md` | `scripts/md/`（迁移自 Microsoft markitdown） |
 
 **触发判定**：用户提到 Word/Excel/PPT/PDF/幻灯片/表格/文档，或给出上述扩展名的文件，一律走本技能；一个任务涉及多类文件时，分别读对应参考文档。反向排除：以 Word/HTML/独立脚本为主要交付物时不要套用表格模块。
 
@@ -51,13 +52,14 @@ examples_en:
 - **pptx**：`scripts/pptx/` 下 `add_slide.py`、`clean.py`、`thumbnail.py`、`slide_text.py`、`apply_theme.js`（需 Node.js）+ 共享校验库 `office/`；
 - **pdf**：`scripts/pdf/` 下 8 个脚本，覆盖表单字段提取/填写、边界与结构检查、PDF 转逐页图片；
 - **convert（自研）**：`scripts/convert/` 下 6 个脚本，md↔docx、md→pptx、pptx→md、md↔xlsx；pandoc 系三个脚本缺 pandoc 时会给中文安装提示。
+- **md（迁移自 Microsoft markitdown，MIT）**：统一入口 `scripts/md/md_convert.py`，覆盖网页/CSV/EPUB/RSS/Atom/ipynb/纯文本 → Markdown；缺依赖时报错并给中文安装提示，细节见 `references/md.md`。
 
 以上是速记，**细节与命令用法以 references/ 对应文档为准**，不要凭本节猜参数。
 
 ## 依赖总览
 
-Python 3 与各模块参考文档列出的 pip 包（python-docx、openpyxl、python-pptx、pypdf 等）；LibreOffice（公式重算与文件转图）；Node.js（pptx 主题脚本）。云端或受限环境先跑一轮小样验证依赖齐全，再接正式任务。
+Python 3 与各模块参考文档列出的 pip 包（python-docx、openpyxl、python-pptx、pypdf 等）；md 模块需 beautifulsoup4、markdownify、defusedxml（charset_normalizer 可选，缺失时字符集探测自动降级）；LibreOffice（公式重算与文件转图）；Node.js（pptx 主题脚本）。云端或受限环境先跑一轮小样验证依赖齐全，再接正式任务。
 
 ## 出处与许可
 
-docx、xlsx、pptx、pdf、doc-coauthoring 五个模块的脚本与参考文档来自 [anthropics/skills](https://github.com/anthropics/skills)（Apache License 2.0），原文未改动；许可声明与 NOTICE 见 `references/licenses/`。convert 模块与中文组织说明为本技能原创，© 2026 杨充。
+docx、xlsx、pptx、pdf、doc-coauthoring 五个模块的脚本与参考文档来自 [anthropics/skills](https://github.com/anthropics/skills)（Apache License 2.0），原文未改动；md 模块的转换器迁移自 [Microsoft markitdown](https://github.com/microsoft/markitdown)（MIT License，适配改写点见 `references/md.md`），许可全文见 `references/licenses/markitdown-LICENSE`。convert 模块、md 模块统一 CLI 入口与中文组织说明为本技能原创，© 2026 杨充。
