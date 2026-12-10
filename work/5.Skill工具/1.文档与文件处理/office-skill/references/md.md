@@ -5,7 +5,7 @@
 
 覆盖 Office 之外的常见输入：网页 HTML、CSV、EPUB 电子书、RSS/Atom 订阅、Jupyter notebook、纯文本/JSON。统一入口一个脚本，按扩展名与内容嗅探派发。
 
-**与 convert 模块的分工**：convert 模块管 Markdown 与 Word/PPT/Excel 的互转；本模块管「其他格式 → Markdown」这一侧。两模块可串联，如 EPUB → md →（`convert/md2docx`）→ docx。
+本模块只管「其他格式 → Markdown」这一侧；`.docx/.xlsx/.pptx/.pdf` 的内容读取与编辑见对应模块的参考文档（docx/xlsx/pptx/pdf）。
 
 ## 用法速查
 
@@ -39,7 +39,7 @@ pip install 'beautifulsoup4' 'markdownify' 'defusedxml' 'charset_normalizer'
 - `-o` 未指定时输出到标准输出；`-o` 指定时目录不存在会自动创建，文件以 UTF-8 写出。
 - 二进制或无扩展名的未知文件报错退出（exit=3），并列出支持列表；文件不存在 exit=1，缺依赖 exit=2。
 - EPUB 内嵌字体/图片不导出，只取文本；图片位置以 `![alt](...)` 占位。
-- `.docx/.xlsx/.pptx/.pdf → Markdown` 不走本模块：用 convert 模块的对应脚本（pandoc/python-pptx/openpyxl 路线）。
+- `.docx/.xlsx/.pptx/.pdf → Markdown` 不走本模块：docx 用 `pandoc`，xlsx 用 `markitdown file.xlsx`，pptx 用 `scripts/pptx/slide_text.py`，pdf 用 `pdfplumber`/`pypdf`（详见对应模块参考文档）。
 
 ## Python 调用
 

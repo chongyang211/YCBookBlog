@@ -1,140 +1,143 @@
 > **PDF 表单专题参考**
-> 来源：[anthropics/skills](https://github.com/anthropics/skills)（Apache-2.0），原文未改动；原文中的 `scripts/` 指本技能的 `scripts/pdf/`。
+> 来源：[anthropics/skills](https://github.com/anthropics/skills)（Apache-2.0），本文件为中文译本，命令、代码与 JSON 结构原文未改动；原文中的 `scripts/` 指本技能的 `scripts/pdf/`。
 
-**CRITICAL: You MUST complete these steps in order. Do not skip ahead to writing code.**
+**关键纪律：必须按顺序完成以下步骤。不许跳步直接写代码。**
 
-If you need to fill out a PDF form, first check to see if the PDF has fillable form fields. Run this script from this file's directory:
- `python scripts/check_fillable_fields.py <file.pdf>`, and depending on the result go to either the "Fillable fields" or "Non-fillable fields" and follow those instructions.
+要填写 PDF 表单，先检查 PDF 是否有可填写的表单字段。在本文件所在目录运行：
+`python scripts/check_fillable_fields.py <file.pdf>`，根据结果进入「可填字段」或「不可填字段」章节，按各自指引操作。
 
-# Fillable fields
-If the PDF has fillable form fields:
-- Run this script from this file's directory: `python scripts/extract_form_field_info.py <input.pdf> <field_info.json>`. It will create a JSON file with a list of fields in this format:
+# 可填字段（Fillable fields）
+
+如果 PDF 有可填写的表单字段：
+
+- 在本文件所在目录运行 `python scripts/extract_form_field_info.py <input.pdf> <field_info.json>`。它会生成一个 JSON 文件，字段列表格式如下：
 ```
 [
   {
-    "field_id": (unique ID for the field),
-    "page": (page number, 1-based),
-    "rect": ([left, bottom, right, top] bounding box in PDF coordinates, y=0 is the bottom of the page),
-    "type": ("text", "checkbox", "radio_group", or "choice"),
+    "field_id": (字段的唯一 ID),
+    "page": (页码，从 1 计),
+    "rect": ([left, bottom, right, top] PDF 坐标系下的包围盒，y=0 在页面底部),
+    "type": ("text" / "checkbox" / "radio_group" / "choice"),
   },
-  // Checkboxes have "checked_value" and "unchecked_value" properties:
+  // 复选框有 "checked_value" 和 "unchecked_value" 属性：
   {
-    "field_id": (unique ID for the field),
-    "page": (page number, 1-based),
+    "field_id": (字段的唯一 ID),
+    "page": (页码，从 1 计),
     "type": "checkbox",
-    "checked_value": (Set the field to this value to check the checkbox),
-    "unchecked_value": (Set the field to this value to uncheck the checkbox),
+    "checked_value": (把字段设为该值即勾选),
+    "unchecked_value": (把字段设为该值即取消勾选),
   },
-  // Radio groups have a "radio_options" list with the possible choices.
+  // 单选组有 "radio_options" 列表列出可选项。
   {
-    "field_id": (unique ID for the field),
-    "page": (page number, 1-based),
+    "field_id": (字段的唯一 ID),
+    "page": (页码，从 1 计),
     "type": "radio_group",
     "radio_options": [
       {
-        "value": (set the field to this value to select this radio option),
-        "rect": (bounding box for the radio button for this option)
+        "value": (把字段设为该值即选中此选项),
+        "rect": (此选项单选按钮的包围盒)
       },
-      // Other radio options
+      // 其他单选选项
     ]
   },
-  // Multiple choice fields have a "choice_options" list with the possible choices:
+  // 多选字段有 "choice_options" 列表：
   {
-    "field_id": (unique ID for the field),
-    "page": (page number, 1-based),
+    "field_id": (字段的唯一 ID),
+    "page": (页码，从 1 计),
     "type": "choice",
     "choice_options": [
       {
-        "value": (set the field to this value to select this option),
-        "text": (display text of the option)
+        "value": (把字段设为该值即选中此选项),
+        "text": (选项显示文本)
       },
-      // Other choice options
+      // 其他选项
     ],
   }
 ]
 ```
-- Convert the PDF to PNGs (one image for each page) with this script (run from this file's directory):
+- 用下面脚本把 PDF 转成 PNG（每页一张图），同样在本文件所在目录运行：
 `python scripts/convert_pdf_to_images.py <file.pdf> <output_directory>`
-Then analyze the images to determine the purpose of each form field (make sure to convert the bounding box PDF coordinates to image coordinates).
-- Create a `field_values.json` file in this format with the values to be entered for each field:
+然后分析图片，判断每个表单字段的用途（注意把 PDF 坐标的包围盒换算成图片坐标）。
+- 按如下格式创建 `field_values.json`，写入每个字段要填入的值：
 ```
 [
   {
-    "field_id": "last_name", // Must match the field_id from `extract_form_field_info.py`
-    "description": "The user's last name",
-    "page": 1, // Must match the "page" value in field_info.json
+    "field_id": "last_name", // 必须与 extract_form_field_info.py 输出的 field_id 一致
+    "description": "用户的姓",
+    "page": 1, // 必须与 field_info.json 中的 "page" 一致
     "value": "Simpson"
   },
   {
     "field_id": "Checkbox12",
-    "description": "Checkbox to be checked if the user is 18 or over",
+    "description": "用户年满 18 岁时勾选的复选框",
     "page": 1,
-    "value": "/On" // If this is a checkbox, use its "checked_value" value to check it. If it's a radio button group, use one of the "value" values in "radio_options".
+    "value": "/On" // 复选框用它的 "checked_value" 勾选；单选组用 "radio_options" 里某个选项的 "value"
   },
-  // more fields
+  // 更多字段
 ]
 ```
-- Run the `fill_fillable_fields.py` script from this file's directory to create a filled-in PDF:
+- 在本文件所在目录运行 `fill_fillable_fields.py` 生成已填写的 PDF：
 `python scripts/fill_fillable_fields.py <input pdf> <field_values.json> <output pdf>`
-This script will verify that the field IDs and values you provide are valid; if it prints error messages, correct the appropriate fields and try again.
+脚本会校验你提供的字段 ID 与值是否有效；打印报错就修正对应字段后重试。
 
-# Non-fillable fields
-If the PDF doesn't have fillable form fields, you'll add text annotations. First try to extract coordinates from the PDF structure (more accurate), then fall back to visual estimation if needed.
+# 不可填字段（Non-fillable fields）
 
-## Step 1: Try Structure Extraction First
+如果 PDF 没有可填写的表单字段，就添加文本注释（annotation）。先尝试从 PDF 结构提取坐标（更精确），必要时再退回目视估计。
 
-Run this script to extract text labels, lines, and checkboxes with their exact PDF coordinates:
+## 第一步：优先尝试结构提取
+
+运行下面脚本，提取文本标签、横线与复选框及其精确 PDF 坐标：
 `python scripts/extract_form_structure.py <input.pdf> form_structure.json`
 
-This creates a JSON file containing:
-- **labels**: Every text element with exact coordinates (x0, top, x1, bottom in PDF points)
-- **lines**: Horizontal lines that define row boundaries
-- **checkboxes**: Small square rectangles that are checkboxes (with center coordinates)
-- **row_boundaries**: Row top/bottom positions calculated from horizontal lines
+生成的 JSON 包含：
+- **labels**：每个文本元素及其精确坐标（PDF 点为单位，x0、top、x1、bottom）
+- **lines**：定义行边界的横线
+- **checkboxes**：识别为复选框的小方块（含中心坐标）
+- **row_boundaries**：由横线推算的行顶/行底位置
 
-**Check the results**: If `form_structure.json` has meaningful labels (text elements that correspond to form fields), use **Approach A: Structure-Based Coordinates**. If the PDF is scanned/image-based and has few or no labels, use **Approach B: Visual Estimation**.
+**核对结果**：`form_structure.json` 里有有效标签（与表单字段对应的文本元素）就用**方案 A：基于结构的坐标**；PDF 是扫描件/图片型、几乎没有标签，用**方案 B：目视估计**。
 
 ---
 
-## Approach A: Structure-Based Coordinates (Preferred)
+## 方案 A：基于结构的坐标（首选）
 
-Use this when `extract_form_structure.py` found text labels in the PDF.
+适用于 `extract_form_structure.py` 在 PDF 中找到了文本标签的情况。
 
-### A.1: Analyze the Structure
+### A.1：分析结构
 
-Read form_structure.json and identify:
+读取 form_structure.json，识别：
 
-1. **Label groups**: Adjacent text elements that form a single label (e.g., "Last" + "Name")
-2. **Row structure**: Labels with similar `top` values are in the same row
-3. **Field columns**: Entry areas start after label ends (x0 = label.x1 + gap)
-4. **Checkboxes**: Use the checkbox coordinates directly from the structure
+1. **标签组**：相邻文本元素拼成一个标签（如 "Last" + "Name"）
+2. **行结构**：`top` 值相近的标签属于同一行
+3. **字段列**：填写区从标签结束处开始（x0 = label.x1 + 间距）
+4. **复选框**：直接用结构里的复选框坐标
 
-**Coordinate system**: PDF coordinates where y=0 is at TOP of page, y increases downward.
+**坐标系**：PDF 坐标，y=0 在页面**顶部**，y 向下增大。
 
-### A.2: Check for Missing Elements
+### A.2：检查漏检元素
 
-The structure extraction may not detect all form elements. Common cases:
-- **Circular checkboxes**: Only square rectangles are detected as checkboxes
-- **Complex graphics**: Decorative elements or non-standard form controls
-- **Faded or light-colored elements**: May not be extracted
+结构提取可能识别不出全部表单元素。常见情况：
+- **圆形复选框**：只有方块会被识别为复选框
+- **复杂图形**：装饰元素或非标准表单控件
+- **浅色/淡化元素**：可能提取不到
 
-If you see form fields in the PDF images that aren't in form_structure.json, you'll need to use **visual analysis** for those specific fields (see "Hybrid Approach" below).
+如果 PDF 图片里有 form_structure.json 没有的字段，对这部分字段改用**目视分析**（见下文「混合方案」）。
 
-### A.3: Create fields.json with PDF Coordinates
+### A.3：用 PDF 坐标创建 fields.json
 
-For each field, calculate entry coordinates from the extracted structure:
+对每个字段，从提取的结构推算填写坐标：
 
-**Text fields:**
-- entry x0 = label x1 + 5 (small gap after label)
-- entry x1 = next label's x0, or row boundary
-- entry top = same as label top
-- entry bottom = row boundary line below, or label bottom + row_height
+**文本字段：**
+- entry x0 = label x1 + 5（标签后留小间距）
+- entry x1 = 下一标签的 x0，或行边界
+- entry top = 与标签 top 相同
+- entry bottom = 下方行边界线，或 label bottom + 行高
 
-**Checkboxes:**
-- Use the checkbox rectangle coordinates directly from form_structure.json
+**复选框：**
+- 直接用 form_structure.json 里的复选框矩形坐标
 - entry_bounding_box = [checkbox.x0, checkbox.top, checkbox.x1, checkbox.bottom]
 
-Create fields.json using `pdf_width` and `pdf_height` (signals PDF coordinates):
+用 `pdf_width` 和 `pdf_height`（表示 PDF 坐标系）创建 fields.json：
 ```json
 {
   "pages": [
@@ -161,72 +164,72 @@ Create fields.json using `pdf_width` and `pdf_height` (signals PDF coordinates):
 }
 ```
 
-**Important**: Use `pdf_width`/`pdf_height` and coordinates directly from form_structure.json.
+**重要**：使用 `pdf_width`/`pdf_height` 与 form_structure.json 的原始坐标。
 
-### A.4: Validate Bounding Boxes
+### A.4：校验包围盒
 
-Before filling, check your bounding boxes for errors:
+填写前检查包围盒错误：
 `python scripts/check_bounding_boxes.py fields.json`
 
-This checks for intersecting bounding boxes and entry boxes that are too small for the font size. Fix any reported errors before filling.
+它检查包围盒相交、以及填写框相对字号过小的问题。全部修复后再填。
 
 ---
 
-## Approach B: Visual Estimation (Fallback)
+## 方案 B：目视估计（回退）
 
-Use this when the PDF is scanned/image-based and structure extraction found no usable text labels (e.g., all text shows as "(cid:X)" patterns).
+适用于扫描件/图片型 PDF、结构提取找不到可用文本标签的情况（如所有文本显示为 "(cid:X)" 模式）。
 
-### B.1: Convert PDF to Images
+### B.1：PDF 转图片
 
 `python scripts/convert_pdf_to_images.py <input.pdf> <images_dir/>`
 
-### B.2: Initial Field Identification
+### B.2：初步识别字段
 
-Examine each page image to identify form sections and get **rough estimates** of field locations:
-- Form field labels and their approximate positions
-- Entry areas (lines, boxes, or blank spaces for text input)
-- Checkboxes and their approximate locations
+逐页查看图片，识别表单分区并**粗估**字段位置：
+- 字段标签及其大致位置
+- 填写区（供输入的横线、方框或空白）
+- 复选框及其大致位置
 
-For each field, note approximate pixel coordinates (they don't need to be precise yet).
+每个字段记下大致像素坐标（此时不必精确）。
 
-### B.3: Zoom Refinement (CRITICAL for accuracy)
+### B.3：放大精修（对精度至关重要）
 
-For each field, crop a region around the estimated position to refine coordinates precisely.
+对每个字段，在粗估位置周围裁剪一块区域，精修坐标。
 
-**Create a zoomed crop using ImageMagick:**
+**用 ImageMagick 生成放大裁剪图：**
 ```bash
 magick <page_image> -crop <width>x<height>+<x>+<y> +repage <crop_output.png>
 ```
 
-Where:
-- `<x>, <y>` = top-left corner of crop region (use your rough estimate minus padding)
-- `<width>, <height>` = size of crop region (field area plus ~50px padding on each side)
+其中：
+- `<x>, <y>` = 裁剪区左上角（用粗估值减去余量）
+- `<width>, <height>` = 裁剪区尺寸（字段区域四周各留约 50px）
 
-**Example:** To refine a "Name" field estimated around (100, 150):
+**示例**：精修估在 (100, 150) 附近的 "Name" 字段：
 ```bash
 magick images_dir/page_1.png -crop 300x80+50+120 +repage crops/name_field.png
 ```
 
-(Note: if the `magick` command isn't available, try `convert` with the same arguments).
+（若 `magick` 命令不可用，改用 `convert`，参数相同。）
 
-**Examine the cropped image** to determine precise coordinates:
-1. Identify the exact pixel where the entry area begins (after the label)
-2. Identify where the entry area ends (before next field or edge)
-3. Identify the top and bottom of the entry line/box
+**查看裁剪图**确定精确坐标：
+1. 找到填写区起点像素（标签之后）
+2. 找到填写区终点（下一字段或页边之前）
+3. 找到填写横线/方框的上下沿
 
-**Convert crop coordinates back to full image coordinates:**
+**把裁剪坐标换算回整图坐标：**
 - full_x = crop_x + crop_offset_x
 - full_y = crop_y + crop_offset_y
 
-Example: If the crop started at (50, 120) and the entry box starts at (52, 18) within the crop:
+例：裁剪起点 (50, 120)，填写框在裁剪图内起于 (52, 18)：
 - entry_x0 = 52 + 50 = 102
 - entry_top = 18 + 120 = 138
 
-**Repeat for each field**, grouping nearby fields into single crops when possible.
+**对每个字段重复**，相邻字段尽量合并进一次裁剪。
 
-### B.4: Create fields.json with Refined Coordinates
+### B.4：用精修坐标创建 fields.json
 
-Create fields.json using `image_width` and `image_height` (signals image coordinates):
+用 `image_width` 和 `image_height`（表示图片坐标系）创建 fields.json：
 ```json
 {
   "pages": [
@@ -245,53 +248,53 @@ Create fields.json using `image_width` and `image_height` (signals image coordin
 }
 ```
 
-**Important**: Use `image_width`/`image_height` and the refined pixel coordinates from the zoom analysis.
+**重要**：使用 `image_width`/`image_height` 与放大分析得到的精修像素坐标。
 
-### B.5: Validate Bounding Boxes
+### B.5：校验包围盒
 
-Before filling, check your bounding boxes for errors:
+填写前检查包围盒错误：
 `python scripts/check_bounding_boxes.py fields.json`
 
-This checks for intersecting bounding boxes and entry boxes that are too small for the font size. Fix any reported errors before filling.
+它检查包围盒相交、以及填写框相对字号过小的问题。全部修复后再填。
 
 ---
 
-## Hybrid Approach: Structure + Visual
+## 混合方案：结构 + 目视
 
-Use this when structure extraction works for most fields but misses some elements (e.g., circular checkboxes, unusual form controls).
+适用于结构提取覆盖大部分字段但漏检部分元素（如圆形复选框、非常规控件）的情况。
 
-1. **Use Approach A** for fields that were detected in form_structure.json
-2. **Convert PDF to images** for visual analysis of missing fields
-3. **Use zoom refinement** (from Approach B) for the missing fields
-4. **Combine coordinates**: For fields from structure extraction, use `pdf_width`/`pdf_height`. For visually-estimated fields, you must convert image coordinates to PDF coordinates:
+1. form_structure.json 里检测到的字段用**方案 A**
+2. **PDF 转图片**，对漏检字段做目视分析
+3. 漏检字段用**放大精修**（方案 B 的方法）
+4. **合并坐标**：来自结构提取的字段用 `pdf_width`/`pdf_height`；目视估计的字段必须把图片坐标换算成 PDF 坐标：
    - pdf_x = image_x * (pdf_width / image_width)
    - pdf_y = image_y * (pdf_height / image_height)
-5. **Use a single coordinate system** in fields.json - convert all to PDF coordinates with `pdf_width`/`pdf_height`
+5. fields.json 里**统一坐标系**——全部换算成带 `pdf_width`/`pdf_height` 的 PDF 坐标
 
 ---
 
-## Step 2: Validate Before Filling
+## 第二步：填写前校验
 
-**Always validate bounding boxes before filling:**
+**填写前务必校验包围盒：**
 `python scripts/check_bounding_boxes.py fields.json`
 
-This checks for:
-- Intersecting bounding boxes (which would cause overlapping text)
-- Entry boxes that are too small for the specified font size
+它检查：
+- 包围盒相交（会导致文字重叠）
+- 填写框相对指定字号过小
 
-Fix any reported errors in fields.json before proceeding.
+fields.json 里报出的错误全部修复后再继续。
 
-## Step 3: Fill the Form
+## 第三步：填写表单
 
-The fill script auto-detects the coordinate system and handles conversion:
+填写脚本自动检测坐标系并完成换算：
 `python scripts/fill_pdf_form_with_annotations.py <input.pdf> fields.json <output.pdf>`
 
-## Step 4: Verify Output
+## 第四步：核验产出
 
-Convert the filled PDF to images and verify text placement:
+把填写后的 PDF 转成图片，核验文字位置：
 `python scripts/convert_pdf_to_images.py <output.pdf> <verify_images/>`
 
-If text is mispositioned:
-- **Approach A**: Check that you're using PDF coordinates from form_structure.json with `pdf_width`/`pdf_height`
-- **Approach B**: Check that image dimensions match and coordinates are accurate pixels
-- **Hybrid**: Ensure coordinate conversions are correct for visually-estimated fields
+文字位置不对时：
+- **方案 A**：检查是否用了 form_structure.json 的 PDF 坐标并配 `pdf_width`/`pdf_height`
+- **方案 B**：检查图片尺寸是否一致、坐标是否为精确像素
+- **混合**：检查目视估计字段的坐标换算是否正确

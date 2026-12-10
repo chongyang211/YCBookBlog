@@ -1,257 +1,250 @@
 > **模块：PowerPoint 演示文稿处理（pptx）**
-> 来源：[anthropics/skills](https://github.com/anthropics/skills)（Apache-2.0），正文为原文未改动。
-> 路径适配：原文中的 `scripts/` 在本技能中位于 `scripts/pptx/`；原文中的 `references/` 内联于本文件及其它 references 文档。
+> 来源：[anthropics/skills](https://github.com/anthropics/skills)（Apache-2.0），本文件为中文译本，命令、代码与脚本原文未改动。
+> 路径适配：原文中的 `scripts/` 在本技能中位于 `scripts/pptx/`；原文中的 `references/` 内联于 references 各文档。
 
-# PPTX creation, editing, and analysis
+# PPTX 创建、编辑与分析
 
-A `.pptx` is a ZIP archive of XML files. Choose your approach by task:
+一个 `.pptx` 就是一组 XML 打成的 ZIP 包。按任务选路径：
 
-| Task | Approach |
+| 任务 | 做法 |
 |---|---|
-| **Create** a new deck | Write a `pptxgenjs` script — see gotchas below — and build it as a [structured deck](#structured-decks) unless the user asks for a quick throwaway |
-| **Edit** an existing deck, or build from a template | unpack → edit `ppt/slides/slideN.xml` → zip |
-| **Read** content | `python scripts/slide_text.py deck.pptx` (one block per slide under `<!-- Slide number: N -->` markers); visual grid: `python scripts/thumbnail.py deck.pptx` |
+| **新建**演示文稿 | 写 `pptxgenjs` 脚本——见下方翻车点——并按[结构化演示文稿](#结构化演示文稿)搭建，除非用户只要一个快速随手稿 |
+| **编辑**现有演示文稿，或基于模板构建 | 解包 → 改 `ppt/slides/slideN.xml` → 回包 |
+| **读取**内容 | `python scripts/slide_text.py deck.pptx`（每页幻灯片输出一个块，以 `<!-- Slide number: N -->` 为标记）；可视化网格：`python scripts/thumbnail.py deck.pptx` |
 
-## Scripts
+## 脚本
 
-Paths are relative to this skill's directory. Everything else is plain Python, `node`, or shell.
+路径均相对本技能目录。其余都是普通 Python、`node` 或 shell。
 
-| Script | What it does |
+| 脚本 | 功能 |
 |---|---|
-| `scripts/slide_text.py deck.pptx` | Every slide's title, text, tables, chart data (scatter and bubble charts: series names only), picture alt text and speaker notes, as markdown. Reads `.potx` too |
-| `scripts/thumbnail.py deck.pptx [prefix]` | Labeled grid of every slide, for picking template layouts. `.pptx` only. Pass `prefix` — it defaults to `thumbnails`, which overwrites the grids of any other deck done in the same directory |
-| `scripts/add_slide.py unpacked/ slide2.xml [--after slideN.xml]` | Duplicate a slide (or a `slideLayoutN.xml`) with all the package bookkeeping. Also takes a `.pptx` directly with `-o out.pptx` |
-| `scripts/clean.py unpacked/` | Delete slides, media, and rels no longer referenced. Run **after** `<p:sldIdLst>` is final |
-| `scripts/apply_theme.js` | Node module: `const { applyTheme } = require("<this skill's directory>/scripts/apply_theme.js")`. `await applyTheme("deck.pptx", THEME)` after `pres.writeFile()` writes `THEME`'s colors and name (escaped for XML) into the deck's theme, for [structured decks](#structured-decks). Also a CLI: `node scripts/apply_theme.js deck.pptx theme.json` |
-| `scripts/office/validate.py deck.pptx [--original src.pptx]` | Schema, relationship, content-type, chart and slide checks; each failure names its fix. Pass `--original` for any template-derived deck — it baselines the schema checks against the template, so the template's own XSD errors don't read as yours |
-| `scripts/office/soffice.py --headless --convert-to pdf deck.pptx` | LibreOffice wrapper — bare `soffice` hangs in this sandbox |
+| `scripts/slide_text.py deck.pptx` | 输出每页幻灯片的标题、文本、表格、图表数据（散点与气泡图只给系列名）、图片替代文本与演讲备注，Markdown 格式。也支持 `.potx` |
+| `scripts/thumbnail.py deck.pptx [prefix]` | 生成每页幻灯片的带标签网格图，用于挑选模板版式。仅支持 `.pptx`。要传 `prefix`——默认 `thumbnails`，会覆盖同目录里其他演示文稿的同名网格 |
+| `scripts/add_slide.py unpacked/ slide2.xml [--after slideN.xml]` | 复制一页幻灯片（或 `slideLayoutN.xml`），包登记全部自动完成。也可直接对 `.pptx` 操作：加 `-o out.pptx` |
+| `scripts/clean.py unpacked/` | 删除不再被引用的幻灯片、媒体与关系文件。在 `<p:sldIdLst>` 定稿**之后**运行 |
+| `scripts/apply_theme.js` | Node 模块：`const { applyTheme } = require("<本技能目录>/scripts/apply_theme.js")`。在 `pres.writeFile()` 之后执行 `await applyTheme("deck.pptx", THEME)`，把 `THEME` 的颜色与名称（已做 XML 转义）写进演示文稿主题，用于[结构化演示文稿](#结构化演示文稿)。也有 CLI：`node scripts/apply_theme.js deck.pptx theme.json` |
+| `scripts/office/validate.py deck.pptx [--original src.pptx]` | schema、关系、内容类型、图表与幻灯片检查；每个失败都给出修复方法。凡模板衍生的演示文稿都传 `--original`——它把模板自身的 XSD 错误设为基线，避免读作你的问题 |
+| `scripts/office/soffice.py --headless --convert-to pdf deck.pptx` | LibreOffice 包装——沙箱里裸 `soffice` 会挂起 |
 
-## Creating with pptxgenjs — gotchas
+## 用 pptxgenjs 创建——翻车点
 
-`pptxgenjs` is preinstalled — do not run `npm install` first; write the script and `require('pptxgenjs')` directly. Only if that require fails: `npm install pptxgenjs`. The model knows the API; these are the footguns:
+`pptxgenjs` 已预装——不要先跑 `npm install`；直接写脚本 `require('pptxgenjs')`。仅当 require 失败再 `npm install pptxgenjs`。模型熟悉 API，坑在下面：
 
-- **Set `pres.layout` before adding slides.** The default canvas is `LAYOUT_16x9` = **10" × 5.625"**, not 13.3" wide. Coordinates past the edge are written, not clamped — the shape just isn't on the slide. (`LAYOUT_WIDE` is 13.3" × 7.5".)
-- **Hex colors: never `#`, never 8 digits.** `color: "FF0000"`. Both `"#FF0000"` and alpha baked into the hex (`"00000020"`) **corrupt the file**. For translucency: `transparency: 0-100` on fills and images, `opacity: 0.0-1.0` on shadows — each is silently ignored on the other.
-- **pptxgenjs mutates option objects in place** (converts values to EMU on first use). Never share one `shadow`/options object across two `add*` calls — build a fresh object each time.
-- **Shadow `offset` must be ≥ 0** — a negative offset corrupts the file. To cast a shadow upward, use `angle: 270` with a positive offset.
-- **`letterSpacing` is silently ignored** — the real option is `charSpacing`.
-- **Lists:** `bullet: true` on each item, never a literal `•` (renders double bullets). Set `breakLine: true` on every array item except the last. Space bulleted paragraphs with `paraSpaceAfter`, not `lineSpacing` (huge gaps).
-- **One `new pptxgen()` per output file** — never reuse an instance.
-- **`rectRadius` only works on `ROUNDED_RECTANGLE`**, not `RECTANGLE`.
-- **Gradient fills aren't supported** — use a gradient image as the background instead.
-- **Every `addText` call without a `placeholder` needs `isTextBox: true`** — without it the shape lacks `txBox="1"`, so screen readers announce the text as a "graphic" instead of a text box. No visual change.
-- **Text boxes have built-in internal padding** — set `margin: 0` whenever text must align with a shape, line, or icon at the same x.
-- **Speaker notes go in `slide.addNotes("...")`** (plain text, once per slide), never in a text box on the slide.
-- **Keep charts native.** Use `addChart()` for everything PowerPoint can chart (pass an array of `{type, data, options}` for combos). For PowerPoint-native features the library doesn't expose (trendlines, error bars), compute the extra series yourself or post-process the generated OOXML — do not fall back to a rendered image. Only chart types PowerPoint has no native form for (Sankey, network, chord) go in as images.
-- **Default charts render bare** — no title, no data labels, dated palette. Set `showTitle` + `title`, `showValue: true` + `dataLabelPosition`, `chartColors: [...]` from your palette, and quiet the frame (`catAxisLabelColor`/`valAxisLabelColor`, `valGridLine: { color, size }`, `catGridLine: { style: "none" }`, `showLegend: false` for a single series).
-- **On a stacked bar or column chart, `dataLabelPosition` must be `ctr`, `inEnd`, or `inBase`.** `outEnd` **corrupts the file**.
-- **A combo series using `secondaryValAxis`/`secondaryCatAxis` needs both `valAxes` and `catAxes` on the chart options, two entries each.** Without them pptxgenjs writes axis *ids* it never declares, and PowerPoint **discards that chart** and reports the file as corrupt. Supplying only `valAxes` is not enough.
-- **After `writeFile()`, run `python scripts/office/validate.py deck.pptx`.** It reports many of the chart and slide-XML faults PowerPoint refuses or repairs, the two above among them, and names the fix for each. Fix them in your generator, not by hand-editing the packed XML.
-- **Never reorder the children of `<p:presentation>`.** pptxgenjs writes `<p:notesMasterIdLst>` right after `<p:sldIdLst>` and points both masters at one theme part. PowerPoint reads that happily — move the element and the same deck becomes unopenable.
-- **Icons:** render `react-icons` to SVG (`ReactDOMServer.renderToStaticMarkup`), rasterize with `sharp` at ≥256px, and insert via `addImage({ data: "image/png;base64," + buf.toString("base64") })` — the `image/png;base64,` prefix is required (`react-icons`, `react`, `react-dom`, and `sharp` are preinstalled — `npm install react-icons react react-dom sharp` only if a require fails).
-- **`defineSlideMaster()` creates a slide *layout*, not a master** — one `slideLayoutN.xml` per call, under a single master you cannot change. Call them layouts when talking to the user.
-- **`pres.company` and a `defineSlideMaster()` `title` are written into the XML unescaped** — an `&` in either (`"Harrow & Sons"`) leaves `docProps/app.xml` or the layout unparseable, and `validate.py` fails. Write `&amp;` there, and in the matching `masterName`. `title`, `subject`, `author`, section titles, `objectName`, notes and slide text are escaped for you.
+- **加幻灯片前先设 `pres.layout`。**默认画布 `LAYOUT_16x9` = **10" × 5.625"**，不是 13.3" 宽。越界坐标会照写不裁——形状直接不在画布上。（`LAYOUT_WIDE` 是 13.3" × 7.5"。）
+- **十六进制色：不加 `#`、不给 8 位。**`color: "FF0000"`。`"#FF0000"` 和把 alpha 揉进十六进制（`"00000020"`）都会**损坏文件**。半透明：填充与图片用 `transparency: 0-100`，阴影用 `opacity: 0.0-1.0`——用在对方身上会被静默忽略。
+- **pptxgenjs 会原地改写选项对象**（首次使用时把值转成 EMU）。绝不在两个 `add*` 调用间共用一个 `shadow`/选项对象——每次新建。
+- **阴影 `offset` 必须 ≥ 0**——负值损坏文件。要向上投影用 `angle: 270` 配正偏移。
+- **`letterSpacing` 被静默忽略**——真选项叫 `charSpacing`。
+- **列表**：每项设 `bullet: true`，绝不手打 `•`（会渲染成双项目符号）。除最后一项外每个数组项都设 `breakLine: true`。项目符号段落间距用 `paraSpaceAfter`，不用 `lineSpacing`（间距巨大）。
+- **每个输出文件一个 `new pptxgen()`**——绝不复用实例。
+- **`rectRadius` 只对 `ROUNDED_RECTANGLE` 生效**，`RECTANGLE` 无效。
+- **不支持渐变填充**——用渐变图片当背景。
+- **每个不带 `placeholder` 的 `addText` 都要 `isTextBox: true`**——否则形状缺 `txBox="1"`，读屏器会把文字播报成"图形"而不是文本框。视觉上无差别。
+- **文本框自带内边距**——文字要与形状、线条或图标对齐到同一 x 时，设 `margin: 0`。
+- **演讲备注走 `slide.addNotes("...")`**（纯文本，每页一次），绝不放在幻灯片上的文本框里。
+- **图表保持原生。**PowerPoint 能画的都走 `addChart()`（组合图传 `{type, data, options}` 数组）。库没暴露的原生特性（趋势线、误差线）就自己算出补充系列，或对生成的 OOXML 做后处理——不要退化成贴图。只有 PowerPoint 没有原生形式的图（桑基图、网络图、弦图）才用图片。
+- **默认图表渲染得很秃**——无标题、无数据标签、配色老气。设 `showTitle` + `title`、`showValue: true` + `dataLabelPosition`、从你的色板取 `chartColors: [...]`，并调静边框（`catAxisLabelColor`/`valAxisLabelColor`、`valGridLine: { color, size }`、`catGridLine: { style: "none" }`、单系列设 `showLegend: false`）。
+- **堆叠柱/条形图上 `dataLabelPosition` 只能是 `ctr`、`inEnd`、`inBase`。**`outEnd` 会**损坏文件**。
+- **使用 `secondaryValAxis`/`secondaryCatAxis` 的组合图系列，图表选项必须同时给 `valAxes` 和 `catAxes` 各两项。**缺了它们 pptxgenjs 会写出从未声明的轴 *id*，PowerPoint **丢弃那张图**并报文件损坏。只给 `valAxes` 不够。
+- **`writeFile()` 之后跑 `python scripts/office/validate.py deck.pptx`。**它能查出 PowerPoint 拒开或自动修复的大量图表与幻灯片 XML 缺陷（含上面两条），且每个失败都给修复方法。在生成器里修，不要手改打包后的 XML。
+- **绝不重排 `<p:presentation>` 的子元素。**pptxgenjs 把 `<p:notesMasterIdLst>` 写在 `<p:sldIdLst>` 之后，并让两个母版共用一个主题部件。PowerPoint 照读不误——挪动该元素后，同一份文件就打不开了。
+- **图标：**把 `react-icons` 渲染成 SVG（`ReactDOMServer.renderToStaticMarkup`），用 `sharp` 栅格化到 ≥256px，经 `addImage({ data: "image/png;base64," + buf.toString("base64") })` 插入——`image/png;base64,` 前缀必须带（`react-icons`、`react`、`react-dom`、`sharp` 已预装——仅当 require 失败才 `npm install react-icons react react-dom sharp`）。
+- **`defineSlideMaster()` 创建的是版式（layout），不是母版**——每次调用产出一个 `slideLayoutN.xml`，都挂在一个改不了的母版下。跟用户交流时请称"版式"。
+- **`pres.company` 与 `defineSlideMaster()` 的 `title` 会未转义地写进 XML**——任一处出现 `&`（`"Harrow & Sons"`）都会让 `docProps/app.xml` 或版式无法解析，`validate.py` 失败。在那里写 `&amp;`，对应的 `masterName` 也是。`title`、`subject`、`author`、节标题、`objectName`、备注与幻灯片文本已自动转义。
 
-### Structured decks
+### 结构化演示文稿
 
-A deck built on a theme, layouts, placeholders and sections can be restyled in one place and edited in PowerPoint without fighting it. Build every new deck this way unless the user asks for a quick throwaway.
+建立在主题、版式、占位符与分节之上的演示文稿，改风格只需改一处，在 PowerPoint 里编辑也不打架。除非用户只要快速随手稿，每个新文稿都这么搭。
 
-1. **Theme first:** `const THEME = { name, headFontFace, bodyFontFace, colors: { dk1, lt1, dk2, lt2, accent1 … accent6, hlink, folHlink } }`, colors in hex. `pres.theme` takes the two fonts and nothing else. Name no font after that — titles get the heading font, other text the body font — except on chart text, which is hard-coded Arial: give its `*FontFace` options `"+mn-lt"` (theme body font; `"+mj-lt"` is the heading font).
-2. **`const C = pres.SchemeColor` for every color** — `C.text1`/`C.text2` are `dk1`/`dk2`, `C.background1`/`C.background2` are `lt1`/`lt2`. These take hex only, read from `THEME`: `valGridLine.color`, `catGridLine.color`, `shadow.color`, and on a one-series bar chart `invertedColors` or more than one `chartColors`. A scheme color there is written as `<a:srgbClr val="bg2"/>` without complaint, and being hex, these will not follow a later change of theme.
-3. **Sections:** `pres.addSection({ title })` just before that section's first slide, then `sectionTitle` on every `addSlide`. A slide without one — or, when sections are all declared up front, a table's auto-paged continuation slides — lands in a stray "Default-N" section.
-4. **One layout per slide frame** (`defineSlideMaster()`): title, section divider, title only, chart + commentary, table; dark and light variants if the design alternates. Text regions are named placeholders carrying position, size, weight and `color` — chart, image and table placeholders need a `color` too, or prompt text and arrays of runs come out hard-coded `000000`. Footer text, logo and `slideNumber` go on the layout, never on a slide.
-5. **Fill by name:** `addSlide({ masterName, sectionTitle })`, then `addText("…", { placeholder: "title" })` with no position, size or color — the placeholder's own options win, and anything it doesn't set (italic, `align`, `fontFace`) still applies; style one run with `[{ text, options }]`. A misspelt `placeholder` or `masterName` fails silently (a stray text box at 0,0; the blank layout). Only `title`, `body` and `chart` placeholders fill by name alone: `addImage({ placeholder })` takes the placeholder's x and y but not its size (a 1" × 1" picture) — pass `w`/`h` too. `addTable({ placeholder })` takes its x and y only — always pass `w`; when it auto-pages it ignores the placeholder and runs off the slide, so also pass `x`, `y` and `autoPageSlideStartY` (same as `y`, or continuation pages are laid out from the top margin), give the layout a `margin` whose bottom clears the footer, and fill the continuation slides' titles through `slide.newAutoPagedSlides`.
-6. **A layout is the frame, not the "layout" Design Ideas means.** Cards, icons, stat callouts and images are still composed slide by slide on top of it, in scheme colors, each with an `objectName` — every Design Idea applies, and most content slides sit on the title-only layout.
-7. **Write, then apply the theme:** `await pres.writeFile({ fileName: "deck.pptx" })`, then `await applyTheme("deck.pptx", THEME)`. pptxgenjs cannot write theme colors: until this runs, scheme colors resolve to Office's stock palette. It throws, changing nothing, on a scheme color in a hex-only option — fix what it names and rebuild.
+1. **主题先行：**`const THEME = { name, headFontFace, bodyFontFace, colors: { dk1, lt1, dk2, lt2, accent1 … accent6, hlink, folHlink } }`，颜色用十六进制。`pres.theme` 只收两个字体。此后不再点名任何字体——标题自动用标题字体，其余文字用正文字体——例外是图表文字被硬编码为 Arial：给它的 `*FontFace` 选项传 `"+mn-lt"`（主题正文字体；`"+mj-lt"` 是标题字体）。
+2. **所有颜色走 `const C = pres.SchemeColor`**——`C.text1`/`C.text2` 对应 `dk1`/`dk2`，`C.background1`/`C.background2` 对应 `lt1`/`lt2`。下列选项只收十六进制色、必须从 `THEME` 读：`valGridLine.color`、`catGridLine.color`、`shadow.color`，以及单系列柱状图的 `invertedColors` 或多于一个的 `chartColors`。在这些位置传主题色会静默写成 `<a:srgbClr val="bg2"/>`，而它们是十六进制，后续改主题不会跟着变。
+3. **分节：**在该节第一页幻灯片前 `pres.addSection({ title })`，之后每个 `addSlide` 带 `sectionTitle`。没带的一页——或者全部小节前置声明时，表格自动分页产生的续页——会落进游离的"Default-N"节。
+4. **一种页面框架一个版式**（`defineSlideMaster()`）：标题页、分节页、仅标题、图表+点评、表格；设计有明暗交替就各做一版。文本区域是带位置、尺寸、字重与 `color` 的命名占位符——图表、图片与表格占位符也要给 `color`，否则提示文本与 run 数组会硬编码成 `000000`。页脚、logo 与 `slideNumber` 放在版式上，绝不放幻灯片上。
+5. **按名填充：**`addSlide({ masterName, sectionTitle })`，然后 `addText("…", { placeholder: "title" })`，不传位置、尺寸与颜色——占位符自身的选项优先，它没设的（斜体、`align`、`fontFace`）依然生效；要给单个 run 加样式用 `[{ text, options }]`。`placeholder` 或 `masterName` 拼错会静默失败（一个落在 (0,0) 的游离文本框；或整页空白版式）。只有 `title`、`body`、`chart` 占位符能仅凭名字填充：`addImage({ placeholder })` 只取占位符的 x、y 不取尺寸（变成 1" × 1"）——请同时传 `w`/`h`。`addTable({ placeholder })` 只取 x、y——务必传 `w`；表格自动分页时会无视占位符直接冲出画布，所以还要传 `x`、`y`、`autoPageSlideStartY`（与 `y` 相同，否则续页从上边距开始排版），给版式配一个底部让开页脚的 `margin`，并经 `slide.newAutoPagedSlides` 给续页填标题。
+6. **版式是页面框架，不是 Design Ideas 说的那种"版式"。**卡片、图标、数据大字与图片仍要逐页在其上组合，用主题色，并各自带 `objectName`——每条设计要点依然适用，多数内容页就落在仅标题版式上。
+7. **写完再套主题：**`await pres.writeFile({ fileName: "deck.pptx" })`，然后 `await applyTheme("deck.pptx", THEME)`。pptxgenjs 写不了主题色：这一步跑之前，主题色会解析成 Office 出厂色板。它在"只收十六进制的选项里出现主题色"时抛错且不改动——修它点名的地方再重建。
 
-## Editing existing decks and templates
+## 编辑现有演示文稿与模板
 
-Pick layouts first: `python scripts/thumbnail.py template.pptx template-thumbs` writes a labeled grid of every slide and prints the file(s) it created — `template-thumbs.jpg`, split into `template-thumbs-N.jpg` past 12 slides. **Always pass that second argument, named after the deck.** It defaults to `thumbnails`, so two decks thumbnailed in one directory silently overwrite each other's grids — the first deck's are simply gone (template analysis only — visual QA needs the full-resolution renders from [Converting to Images](#converting-to-images); it only accepts `.pptx`, so copy a `.potx` to a `.pptx` name first). Use it with `slide_text.py` to map each content section onto a template slide, and vary the layouts — don't put every section on the same title-and-bullets slide.
+先挑版式：`python scripts/thumbnail.py template.pptx template-thumbs` 生成每页幻灯片的带标签网格并打印产出的文件名——12 页以上拆成 `template-thumbs-N.jpg`。**务必传第二个参数、以该文稿命名。**默认 `thumbnails`，同一目录里给两个文稿截图会静默互相覆盖网格——先截的那个直接消失（只用于模板分析——视觉 QA 需要[转图片](#转图片)的全分辨率渲染；该脚本只收 `.pptx`，`.potx` 先复制成 `.pptx` 文件名）。配合 `slide_text.py` 把每段内容映射到模板页，并变换版式——别把每段内容都塞进同一个"标题+项目符号"页。
 
 ```bash
 python3 -c "import sys,zipfile; zipfile.ZipFile(sys.argv[1]).extractall('unpacked')" deck.pptx
-python scripts/add_slide.py unpacked/ slide2.xml --after slide2.xml   # duplicate a slide (or slideLayoutN.xml); prints the new slide's path
-# reorder / delete slides = edit <p:sldIdLst> in ppt/presentation.xml
-python scripts/clean.py unpacked/                                     # after deletions: removes orphaned slides, media, rels
-# edit slide content in ppt/slides/slideN.xml
-(cd unpacked && rm -f ../out.pptx && zip -XrDy ../out.pptx .)         # zip from INSIDE the dir; rm first or deleted parts survive
+python scripts/add_slide.py unpacked/ slide2.xml --after slide2.xml   # 复制一页（或 slideLayoutN.xml）；打印新页路径
+# 调序 / 删页 = 编辑 ppt/presentation.xml 里的 <p:sldIdLst>
+python scripts/clean.py unpacked/                                     # 删页之后：清掉孤儿幻灯片、媒体与关系
+# 在 ppt/slides/slideN.xml 里编辑内容
+(cd unpacked && rm -f ../out.pptx && zip -XrDy ../out.pptx .)         # 在目录内部打包；先 rm，否则已删除的部件会残留
 python scripts/office/validate.py out.pptx --original deck.pptx
 ```
 
-- **Do all structural work — add, delete, reorder — before editing any slide's content.** `add_slide.py` copies a slide file verbatim, so duplicating after you edit clones the edited content; and `clean.py` deletes any slide missing from `<p:sldIdLst>`, including one you just wrote.
-- **Never copy a slide file by hand** — `add_slide.py` does every registration a new slide needs and reports what it made (`Created ppt/slides/slide17.xml from slide2.xml`). It also works directly on a file: `add_slide.py deck.pptx slide2.xml -o out.pptx` — **pass `-o`, or it rewrites the input deck in place.** A duplicated slide still *references* its source's chart/SmartArt/embedded-object parts rather than cloning them, so editing one slide's chart changes the other's.
-- **If you use `python-pptx`**, three things it won't do: duplicate a slide (its only entry point is `add_slide(layout)`), preserve formatting through `text_frame.text = "..."` (that collapses the paragraph to a single unstyled run — assign `run.text` instead), or read the SVG/EMF most template art uses (`add_picture` raises `UnidentifiedImageError`).
-- Legacy `.ppt` must be converted first: `python scripts/office/soffice.py --headless --convert-to pptx file.ppt`. `.potx` templates unpack and pack identically — keep the `.potx` extension on the output.
-- To reuse a template icon or image, duplicate a slide or layout that already contains it.
+- **所有结构调整——加、删、调序——都要在编辑任何幻灯片内容之前完成。**`add_slide.py` 原样复制幻灯片文件，编辑后再复制会把已改内容克隆进去；`clean.py` 会删除 `<p:sldIdLst>` 里没有的幻灯片，包括你刚写的那页。
+- **绝不手动复制幻灯片文件**——新幻灯片需要的登记 `add_slide.py` 全部代劳并报告产出（`Created ppt/slides/slide17.xml from slide2.xml`）。它也能直接操作文件：`add_slide.py deck.pptx slide2.xml -o out.pptx`——**必须传 `-o`，否则原地改写输入文稿。**复制出的幻灯片仍然*引用*源页的图表/SmartArt/内嵌对象部件而非克隆它们，所以改一页的图表会改到另一页。
+- **如果用 `python-pptx`**，它有三件事做不到：复制幻灯片（唯一入口是 `add_slide(layout)`）、`text_frame.text = "..."` 保持格式（会把段落塌缩成单个无样式 run——改用给 `run.text` 赋值）、读取大多数模板美术用的 SVG/EMF（`add_picture` 抛 `UnidentifiedImageError`）。
+- 旧版 `.ppt` 必须先转格式：`python scripts/office/soffice.py --headless --convert-to pptx file.ppt`。`.potx` 模板解包回包方式相同——输出保留 `.potx` 扩展名。
+- 要复用模板里的图标或图片，复制一份已经包含它的幻灯片或版式。
 
-When filling in a template:
+往模板里填内容时：
 
-- If you script an XML transform, parse with `defusedxml.minidom` — round-tripping OOXML through `xml.etree.ElementTree` rewrites namespace prefixes and corrupts the deck.
-- **Template slots ≠ source items.** If the template shows 4 team members and you have 3, delete the 4th member's entire group (image + text boxes), not just its text — then check for orphaned visuals in QA.
-- One `<a:p>` per list item — never concatenate items into a single paragraph. Copy the sibling `<a:pPr>` to preserve spacing, and put `b="1"` on the `<a:rPr>` of titles, section headers, and inline labels (`Status:`, `Owner:`).
-- Let bullets inherit from the layout; only add `<a:buChar>`, `<a:buAutoNum>` (numbered), or `<a:buNone>` to override — never a literal `•` in the text.
-- Text with leading or trailing spaces needs `xml:space="preserve"` on its `<a:t>`.
+- 写 XML 变换脚本请用 `defusedxml.minidom` 解析——OOXML 经 `xml.etree.ElementTree` 往返会重写命名空间前缀并损坏演示文稿。
+- **模板槽位 ≠ 内容条目数。**模板展示 4 个团队成员而你只有 3 个时，删除第 4 人的整个组合（图片 + 文本框），不是只删文字——然后在 QA 里查残留的孤儿视觉元素。
+- 每个列表项一个 `<a:p>`——绝不把多项拼进一个段落。复制同级的 `<a:pPr>` 保持间距；标题、小节头与行内标签（`Status:`、`Owner:`）的 `<a:rPr>` 加 `b="1"`。
+- 项目符号从版式继承；只有要覆盖时才加 `<a:buChar>`、`<a:buAutoNum>`（编号）或 `<a:buNone>`——绝不在文本里手打 `•`。
+- 首尾带空格的文本要在 `<a:t>` 上加 `xml:space="preserve"`。
 
-## Deck content and flow
+## 内容与叙事流
 
-- **One message per slide.** A deck goes theme by theme, message by message.
-- **A common structure is the pyramid:** the main message up front, an executive summary that previews the sections, the sections themselves, then a conclusion, usually with next steps that act on the findings.
-- **Match the structure to the size of the deck.** A short deck might not need an introduction and a conclusion; a long deck might need dividers between topics.
-- **Build toward what the deck is for:** a decision, consensus, a celebration, resolving a disagreement, or opening a discussion.
-- **Build for how it will be used.** A live deck gets narration and possibly discussion; a pre-read has to carry the whole narrative itself. An executive audience in a live meeting needs few words and highly visual slides. Detailed, word-heavy slides are sometimes right for subject-matter experts or for a deck read offline. Analytical reports lean on charts and tables.
-- **Size a live deck to the talk:** about 1.5 to 2 minutes per slide, with time left for questions if there will be any.
+- **一页一个信息。**演示文稿按主题推进、按信息推进。
+- **常见结构是金字塔**：先给主信息，摘要预览各节，然后是各节本体，最后结论，通常附基于发现的下一步行动。
+- **结构匹配体量。**短篇可以不要引言与结论；长篇可能需要话题分隔页。
+- **向演示文稿的目的收束**：一个决策、一次共识、一场庆祝、化解分歧，或开启讨论。
+- **按使用方式设计**。现场演讲的文稿要配讲述，可能还有讨论；预读文档必须自己扛住全部叙事。现场会议的高管听众需要少文字、强视觉。细节多、文字密的页面对领域专家或离线阅读才合适。分析型报告靠图表与表格撑。
+- **现场演讲的页数配时长**：每页约 1.5-2 分钟，留出问答时间（如果有）。
 
-## Design Ideas
+## 设计要点
 
-**Don't create boring slides.** Plain bullets on a white background won't impress anyone. Consider ideas from this list for each slide.
+**别做无聊的幻灯片。**白底纯项目符号页打动不了任何人。每页从下面找想法。
 
-### Before Starting
+### 动手前
 
-- **Pick a bold, content-informed color palette**: The palette should feel designed for THIS topic. If swapping your colors into a completely different presentation would still "work," you haven't made specific enough choices.
-- **Dominance over equality**: One color should dominate (60-70% visual weight), with 1-2 supporting tones and one sharp accent. Never give all colors equal weight.
-- **Dark/light contrast**: Dark backgrounds for title + conclusion slides, light for content ("sandwich" structure). Or commit to dark throughout for a premium feel.
-- **Commit to a visual motif**: Pick ONE distinctive element and repeat it — rounded image frames, icons in colored circles. Carry it across every slide. **Do not use a color bar or accent stripe as your motif** (see Avoid list).
+- **选一套大胆、贴合内容的配色**：色板要让人觉得"就是为这个主题设计的"。把你的配色换到另一份完全不同的演示文稿里还"能用"，说明选得不够具体。
+- **主次分明，不是平分秋色**：一个主色占主导（60-70% 视觉权重），1-2 个辅助色，一个锐利的强调色。绝不平均分配。
+- **明暗对比**：标题页 + 结论页用深色，内容页用浅色（"三明治"结构）。或全程深色走高级感。
+- **坚持一个视觉母题**：选一个有辨识度的元素并贯穿全篇——圆角图片框、彩色圆底图标。**不要拿色条或装饰条当母题**（见"避免"清单）。
 
-### Color Palettes
+### 配色方案
 
-Choose colors that match your topic — don't default to generic blue. Use these palettes as inspiration:
+选贴合主题的颜色——别默认蓝。以下供参考：
 
-| Theme | Primary | Secondary | Accent |
+| 主题 | 主色 | 辅色 | 强调色 |
 |-------|---------|-----------|--------|
-| **Midnight Executive** | `1E2761` (navy) | `CADCFC` (ice blue) | `FFFFFF` (white) |
-| **Forest & Moss** | `2C5F2D` (forest) | `97BC62` (moss) | `F5F5F5` (cream) |
-| **Coral Energy** | `F96167` (coral) | `F9E795` (gold) | `2F3C7E` (navy) |
-| **Warm Terracotta** | `B85042` (terracotta) | `E7E8D1` (sand) | `A7BEAE` (sage) |
-| **Ocean Gradient** | `065A82` (deep blue) | `1C7293` (teal) | `21295C` (midnight) |
-| **Charcoal Minimal** | `36454F` (charcoal) | `F2F2F2` (off-white) | `212121` (black) |
-| **Teal Trust** | `028090` (teal) | `00A896` (seafoam) | `02C39A` (mint) |
-| **Berry & Cream** | `6D2E46` (berry) | `A26769` (dusty rose) | `ECE2D0` (cream) |
-| **Sage Calm** | `84B59F` (sage) | `69A297` (eucalyptus) | `50808E` (slate) |
-| **Cherry Bold** | `990011` (cherry) | `FCF6F5` (off-white) | `2F3C7E` (navy) |
+| **午夜高管** | `1E2761`（藏青） | `CADCFC`（冰蓝） | `FFFFFF`（白） |
+| **森林苔藓** | `2C5F2D`（森绿） | `97BC62`（苔绿） | `F5F5F5`（米白） |
+| **珊瑚活力** | `F96167`（珊瑚） | `F9E795`（金黄） | `2F3C7E`（藏青） |
+| **暖陶土** | `B85042`（陶土） | `E7E8D1`（沙色） | `A7BEAE`（鼠尾草绿） |
+| **海洋渐层** | `065A82`（深蓝） | `1C7293`（青蓝） | `21295C`（午夜蓝） |
+| **炭黑极简** | `36454F`（炭灰） | `F2F2F2`（灰白） | `212121`（黑） |
+| **青碧信赖** | `028090`（青碧） | `00A896`（海沫绿） | `02C39A`（薄荷绿） |
+| **莓果奶油** | `6D2E46`（莓红） | `A26769`（灰玫） | `ECE2D0`（奶油白） |
+| **鼠尾草安宁** | `84B59F`（鼠尾草） | `69A297`（桉叶绿） | `50808E`（板岩蓝） |
+| **樱桃醒目** | `990011`（樱桃红） | `FCF6F5`（灰白） | `2F3C7E`（藏青） |
 
-### For Each Slide
+### 每一页
 
-**Every slide needs a visual element** — image, chart, icon, or shape. Text-only slides are forgettable.
+**每页都要有视觉元素**——图片、图表、图标或形状。纯文字页留不住记忆。
 
-**Layout options:**
-- Two-column (text left, illustration on right)
-- Icon + text rows (icon in colored circle, bold header, description below)
-- 2x2 or 2x3 grid (image on one side, grid of content blocks on other)
-- Half-bleed image (full left or right side) with content overlay
+**布局选项：**
+- 双栏（左文字、右配图）
+- 图标 + 文本行（彩色圆底图标、加粗小标题、下方说明）
+- 2×2 或 2×3 网格（一侧图片、另一侧内容块）
+- 半出血图片（占满左或右半边）叠内容
 
-**Data display:**
-- Large stat callouts (big numbers 60-72pt with small labels below)
-- Comparison columns (before/after, pros/cons, side-by-side options)
-- Timeline or process flow (numbered steps, arrows)
+**数据呈现：**
+- 大数字标注（60-72pt 大数字，下方小标签）
+- 对比栏（前后、优劣、并排选项）
+- 时间线或流程图（编号步骤、箭头）
 
-**Visual polish:**
-- Icons in small colored circles next to section headers
-- Italic accent text for key stats or taglines
+**视觉润饰：**
+- 小节标题旁配彩色圆底小图标
+- 关键数字或口号用斜体强调
 
-### Typography
+### 字体排印
 
-**Font names you write into the .pptx are rendered by the user's PowerPoint, not by this environment.** Your visual QA renders via LibreOffice, which substitutes fonts it doesn't have — and for some fonts the substitute has different widths, so your QA preview can show text overflow (or fit) that the real deck won't have. To keep your QA trustworthy:
+**你写进 .pptx 的字体名由用户的 PowerPoint 渲染，不是本环境。**你的视觉 QA 经 LibreOffice 渲染，缺的字体会被替换——部分替换字体宽度不同，QA 预览可能出现真实文件里没有的溢出（或塞得下）。让 QA 可信的办法：
 
-- **Safe fonts** (render true-to-width in QA *and* ship with Office): **Arial, Calibri, Cambria, Times New Roman, Courier New, Bookman Old Style, Century Schoolbook**. Use these for body text and anything where fit matters.
-- **Headers with personality at zero QA risk**: pair a safe-list serif header (Cambria, Bookman Old Style, Century Schoolbook) with a safe-list sans body (Calibri or Arial). You get visual contrast without giving up reliable overflow checks.
-- **If the user asks for a font outside the safe list** (e.g. Georgia or Trebuchet MS): use it where the user asked, but size those containers with extra slack (~10%) and don't trust QA text-fit on those elements — the preview of that font is approximate. If the user hasn't specified, prefer safe-list fonts for body text.
-- **QA-unreliable fonts** (substitute has different widths — overflow checks can be wrong): Georgia, Trebuchet MS, Impact, Arial Black, Garamond, Consolas, Palatino Linotype. Calibri Light substitution varies by environment; treat as QA-unreliable. Fine for titles/accents with slack; don't trust QA text-fit on these.
-- **Never default to Aptos** — Office's post-2023 default has no metric-compatible substitute here *and* is missing from older Office installs, so it's unreliable on both ends.
+- **安全字体**（QA 宽度保真*且*Office 自带）：**Arial、Calibri、Cambria、Times New Roman、Courier New、Bookman Old Style、Century Schoolbook**。正文与一切"必须放得下"的内容用这些。
+- **零 QA 风险的个性化标题**：安全清单里的衬线标题（Cambria、Bookman Old Style、Century Schoolbook）配安全清单无衬线正文（Calibri 或 Arial）。视觉有对比，溢出检查依然可靠。
+- **用户点名安全清单之外的字体**（如 Georgia、Trebuchet MS）：用户要求处照用，但容器尺寸留 ~10% 余量，且不要相信这些元素的 QA 文字适排——预览只是近似。用户未指定时，正文优先安全清单。
+- **QA 不可信字体**（替换字体宽度不同——溢出检查可能出错）：Georgia、Trebuchet MS、Impact、Arial Black、Garamond、Consolas、Palatino Linotype。Calibri Light 的替换因环境而异，同样按不可信处理。配余量当标题/强调色可用；别信它们的 QA 适排。
+- **绝不默认 Aptos**——Office 2023 后的默认字体既没有度量兼容的替换字体，旧版 Office 也不带，两头都不可靠。
 
-| Element | Size |
+| 元素 | 字号 |
 |---------|------|
-| Slide title | 36-44pt bold |
-| Section header | 20-24pt bold |
-| Body text | 14-16pt |
-| Captions | 10-12pt muted |
+| 页标题 | 36-44pt 加粗 |
+| 小节标题 | 20-24pt 加粗 |
+| 正文 | 14-16pt |
+| 说明文字 | 10-12pt 弱化 |
 
-### Spacing
+### 间距
 
-- 0.5" minimum margins
-- 0.3-0.5" between content blocks
-- Leave breathing room—don't fill every inch
+- 边距至少 0.5"
+- 内容块之间 0.3-0.5"
+- 留呼吸感——别填满每一寸
 
-### Avoid (Common Mistakes)
+### 避免（常见错误）
 
-- **Don't repeat the same layout** — vary columns, cards, and callouts across slides
-- **Don't end a slide title with a period**
-- **Don't let titles drift between slides of the same type** — content slides with the title at the top put it at the same position, font, size, and alignment on every slide; a different slide type (a section divider with the title mid-slide) can place it differently
-- **Don't change how chart labels look from chart to chart** — axis and data labels use the same color, font, and size on every chart in the deck; vary one only where a chart needs it (a second axis, a highlighted series, a label sitting on a dark bar)
-- **Don't center body text** — left-align paragraphs and lists; center only titles
-- **Don't skimp on size contrast** — titles need 36pt+ to stand out from 14-16pt body
-- **Don't default to blue** — pick colors that reflect the specific topic
-- **Don't mix spacing randomly** — choose 0.3" or 0.5" gaps and use consistently
-- **Don't style one slide and leave the rest plain** — commit fully or keep it simple throughout
-- **Don't create text-only slides** — add images, icons, charts, or visual elements; avoid plain title + bullets
-- **Don't forget text box padding** — when aligning lines or shapes with text edges, set `margin: 0` on the text box or offset the shape to account for padding
-- **Don't use low-contrast elements** — icons AND text need strong contrast against the background; avoid light text on light backgrounds or dark text on dark backgrounds
-- **NEVER use accent lines under titles** — these are a hallmark of AI-generated slides; use whitespace or background color instead
-- **NEVER add decorative color bars or accent stripes** — this includes: header/footer bars spanning the slide width, vertical sidebar stripes down one edge of the slide, thin accent stripes along one edge of a card or content block, and "single-side borders" on rectangles. These read as AI-generated filler. If you want to set a card apart, use a subtle background tint, a drop shadow, or an icon — not an edge stripe.
-- **Don't default to cream/beige backgrounds** — when no background is specified, use white (`FFFFFF`) or the user's brand palette; avoid warm-neutral defaults like `F5F5DC`, `FAF0E6`, `FAEBD7`, `FFF8E1`
-- **Don't ship text that overflows its shape** — if text doesn't fit, reduce font size, split across slides, or enlarge the container; never leave content cut off or spilling past bounds. **Don't shrink below the sizes in the Typography table** (body text 14pt, captions 10pt) in a deck you create — once you reach that floor, cut words, enlarge the container, or split the slide instead; when editing an existing deck or template, match its sizes
+- **不要重复同一版式**——跨页变换栏式、卡片与标注
+- **页标题不要以句号结尾**
+- **同类型页面的标题位置不要漂移**——标题在顶部的内容页，每一页的位置、字体、字号与对齐都一致；不同类型的页（标题居中的分节页）可以另设
+- **图表标签的样式不要图表各异**——轴标签与数据标签在全篇每张图上同色、同字体、同字号；只有图确实需要时才变（第二坐标轴、强调系列、落在深色柱上的标签）
+- **正文不要居中**——段落与列表左对齐；只有标题可居中
+- **字号对比别吝啬**——标题要 36pt+ 才压得住 14-16pt 正文
+- **别默认蓝色**——选反映具体主题的颜色
+- **间距不要随意混搭**——0.3" 或 0.5" 选一个贯穿全篇
+- **不要只做一页精美其余平淡**——要么全套到位，要么全篇从简
+- **不要做纯文字页**——加图片、图标、图表或视觉元素；避免纯"标题+项目符号"
+- **别忘文本框内边距**——线条或形状要与文字边缘对齐时，给文本框设 `margin: 0`，或给形状偏移留出内边距
+- **不要低对比元素**——图标和文字都要与背景强对比；避免浅色字配浅背景、深色字配深背景
+- **绝不给标题下加装饰线**——这是 AI 生成幻灯片的标志性痕迹；改用留白或背景色
+- **绝不加装饰色条**——包括：横贯整页的页眉/页脚色条、页边缘的竖向侧栏条纹、卡片或内容块边缘的细装饰条、矩形的"单边描边"。这些读起来就是 AI 填充物。想让卡片突出，用淡背景色、投影或图标——不是边缘条纹
+- **别默认米黄/米色背景**——未指定背景时用白（`FFFFFF`）或用户品牌色；避免 `F5F5DC`、`FAF0E6`、`FAEBD7`、`FFF8E1` 这类暖中性默认色
+- **不要交付溢出的文字**——放不下就减字号、拆页或放大容器；绝不留被截断或越界的内容。**自制文稿不要缩到字体表下限以下**（正文 14pt、说明 10pt）——到下限就删字、放大容器或拆页；编辑现有文稿或模板时随它的字号
 
-## QA (Required)
+## QA（必做）
 
-Your first render usually has a few real issues — overlaps, overflow, misalignment. Find and fix those, re-render only the slides you changed, and stop.
+第一次渲染通常都有几个真实问题——重叠、溢出、错位。找出并修复，只重渲染改过的页，然后停止。
 
-### Content QA (required)
+### 内容 QA（必做）
 
 ```bash
 python scripts/slide_text.py output.pptx
 ```
 
-Check for missing content, typos, wrong order.
+查缺内容、错别字、顺序错误。
 
-**When using templates, check for leftover placeholder text:**
+**用模板时查残留占位文本：**
 
 ```bash
 python scripts/slide_text.py output.pptx | grep -iE "\bx{3,}\b|lorem|ipsum|\bTODO|\[insert|this.*(page|slide).*layout"
 ```
 
-If grep returns results, fix them before declaring success.
+grep 有结果就修掉，再宣布完成。
 
-### File QA (required)
+### 文件 QA（必做）
 
 ```bash
-python scripts/office/validate.py output.pptx                      # built from scratch
-python scripts/office/validate.py output.pptx --original src.pptx  # built from a template
+python scripts/office/validate.py output.pptx                      # 从零构建
+python scripts/office/validate.py output.pptx --original src.pptx  # 基于模板构建
 ```
 
-**If the deck came from a template, always pass `--original`.** A template may itself
-contain parts the XSD rejects, so a bare run can report failures you never caused — and
-a genuine regression can hide among them. `--original` baselines
-the schema and slide checks against the template, suppressing errors it already had.
-The structural checks — relationships, content types, charts — ignore `--original` and
-report template-inherited problems either way, so read those on their own merits.
+**凡模板衍生的文稿一律传 `--original`。**模板自身可能就带 XSD 拒收的部件，裸跑会报出一堆不是你造成的失败——而真正的回归又会藏在其间。`--original` 把 schema 与幻灯片检查以模板为基线，压掉它本来就有错误。结构类检查——关系、内容类型、图表——不受 `--original` 影响，模板遗留的问题照样报，需单独研判。
 
-pptxgenjs emits chart XML PowerPoint refuses to open, and every other tool
-accepts: python-pptx opens those decks, LibreOffice renders them, the XSD
-passes them. Every failure names its fix. Fix it in the generator and rebuild.
+pptxgenjs 会产出 PowerPoint 拒开、其他工具全都放行的图表 XML：python-pptx 打得开，LibreOffice 渲得了染，XSD 也放行。每个失败都写明修复方法，在生成器里修完重建。
 
-**A pass is not proof of a valid file:** `validate.py` does not catch everything PowerPoint repairs (a chart element repeated past its limit passes); when you delete an animated shape from a template slide, delete the slide's `<p:timing>` element too (its animations go with it), or PowerPoint offers to repair the deck.
+**通过不等于文件有效**：`validate.py` 查不出 PowerPoint 会自动修复的所有问题（图表元素超限重复也能通过）；从模板页删除带动画的形状时，连幻灯片的 `<p:timing>` 一起删（动画随之消失），否则 PowerPoint 会提示修复。
 
-### Visual QA (required)
+### 视觉 QA（必做）
 
-Convert the slides to images (see [Converting to Images](#converting-to-images)) and inspect every one. After staring at the generating code you tend to see what you expect rather than what rendered, so look at the images fresh (a subagent works well for this if you have one). User-visible defects to look for:
+把幻灯片转成图片（见[转图片](#转图片)）逐张检查。盯着生成代码久了容易看见"预期"而非"渲染结果"，要用新鲜眼光看图（有子代理的话交给子代理正合适）。要抓的用户可见缺陷：
 
-- **Text overflow or text cut off at a box or slide boundary — check this first.** It is the most common defect and always user-visible. (For a font the previewer renders unreliably per Typography, the preview is approximate: trust the ~10% slack you left, not its apparent fit.)
-- Overlapping elements (text through shapes, lines through words, stacked elements)
-- Source citations or footers colliding with content above
-- Elements too close (< 0.3" gaps) or cards/sections nearly touching
-- Uneven gaps (large empty area in one place, cramped in another)
-- Insufficient margin from slide edges (< 0.5")
-- Columns or similar elements not aligned consistently
-- Low-contrast text (e.g., light gray text on cream-colored background)
-- Template decoration mispositioned after text replacement — e.g., a title underline positioned for one line, but the replaced title wrapped to two
-- Low-contrast icons (e.g., dark icons on dark backgrounds without a contrasting circle)
-- Text boxes too narrow causing excessive wrapping
-- Titles at different heights, or chart labels that look different from chart to chart, across slides of the same type — compare slides with each other, not only each slide with itself
-- A word or number broken across two lines — a word split mid-word, or a figure separated from its unit ("26" on one line, "M" on the next)
-- Leftover placeholder content
+- **文字溢出或在文本框/页面边界被截断——最先查。**最常见且必然用户可见。（字体排印里标记为预览不可信的字体，预览只是近似：信你留的 ~10% 余量，别信它表面上放得下。）
+- 元素重叠（文字穿过形状、线条压字、元素堆叠）
+- 来源标注或页脚与上方内容相撞
+- 元素过近（< 0.3"）或卡片/分区几乎贴上
+- 间距不均（一处大片空白、另一处拥挤）
+- 页边距不足（< 0.5"）
+- 栏式或同类元素对齐不一致
+- 低对比文字（如奶油底上浅灰字）
+- 换文本后模板装饰错位——如标题下划线按一行定位，替换后的标题折成两行
+- 低对比图标（如深底深色图标又没有对比色圆底）
+- 文本框过窄导致过度折行
+- 同类型页面标题高度不一，或图表标签各图样式不一——把同类页互相对比，不只跟自己比
+- 单词或数字被拆成两行——词中断行，或数字与单位分离（上一行"26"、下一行"M"）
+- 残留占位内容
 
-## Converting to Images
+## 转图片
 
-Convert presentations to individual slide images for visual inspection:
+把演示文稿转成逐页图片做视觉检查：
 
 ```bash
 python scripts/office/soffice.py --headless --convert-to pdf output.pptx
@@ -260,10 +253,10 @@ pdftoppm -jpeg -r 150 output.pdf slide
 ls -1 "$PWD"/slide-*.jpg
 ```
 
-**Pass the absolute paths printed above directly to the view tool.** The `rm` clears stale images from prior runs. `pdftoppm` zero-pads based on page count: `slide-1.jpg` for decks under 10 pages, `slide-01.jpg` for 10-99, `slide-001.jpg` for 100+.
+**把上面打印出的绝对路径直接交给看图工具。**`rm` 清掉上一轮的旧图。`pdftoppm` 按页数补零：10 页以内 `slide-1.jpg`，10-99 页 `slide-01.jpg`，100+ 页 `slide-001.jpg`。
 
-**After fixes, rerun all four commands above** — the PDF must be regenerated from the edited `.pptx` before `pdftoppm` can reflect your changes.
+**修复之后重跑上面全部四条命令**——必须先从改过的 `.pptx` 重新生成 PDF，`pdftoppm` 才能反映你的修改。
 
-## Dependencies
+## 依赖
 
-`pptxgenjs` (npm, preinstalled — install only if `require('pptxgenjs')` fails) · `python-pptx`, `Pillow`, `defusedxml`, `lxml` (pip — slide_text, thumbnail, clean, validate) · LibreOffice (`soffice`, auto-configured for sandboxed environments via `scripts/office/soffice.py`) · `pdftoppm` (Poppler)
+`pptxgenjs`（npm，已预装——仅当 `require('pptxgenjs')` 失败才安装）· `python-pptx`、`Pillow`、`defusedxml`、`lxml`（pip——slide_text、thumbnail、clean、validate 使用）· LibreOffice（`soffice`，沙箱环境经 `scripts/office/soffice.py` 自动配置）· `pdftoppm`（Poppler）

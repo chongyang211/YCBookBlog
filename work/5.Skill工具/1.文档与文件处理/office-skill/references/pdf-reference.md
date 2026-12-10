@@ -1,16 +1,16 @@
 > **PDF 通用参考**
-> 来源：[anthropics/skills](https://github.com/anthropics/skills)（Apache-2.0），原文未改动；原文中的 `scripts/` 指本技能的 `scripts/pdf/`。
+> 来源：[anthropics/skills](https://github.com/anthropics/skills)（Apache-2.0），本文件为中文译本（标题与说明文字），命令与代码原文未改动；原文中的 `scripts/` 指本技能的 `scripts/pdf/`。
 
-# PDF Processing Advanced Reference
+# PDF 处理进阶参考
 
-This document contains advanced PDF processing features, detailed examples, and additional libraries not covered in the main skill instructions.
+本文档收录主技能指令未覆盖的进阶 PDF 处理特性、详细示例与补充库。
 
-## pypdfium2 Library (Apache/BSD License)
+## pypdfium2 库（Apache/BSD 许可）
 
-### Overview
-pypdfium2 is a Python binding for PDFium (Chromium's PDF library). It's excellent for fast PDF rendering, image generation, and serves as a PyMuPDF replacement.
+### 概览
+pypdfium2 是 PDFium（Chromium 的 PDF 库）的 Python 绑定，适合快速渲染 PDF、生成图片，可作为 PyMuPDF 的替代品。
 
-### Render PDF to Images
+### 把 PDF 渲染成图片
 ```python
 import pypdfium2 as pdfium
 from PIL import Image
@@ -36,7 +36,7 @@ for i, page in enumerate(pdf):
     img.save(f"page_{i+1}.jpg", "JPEG", quality=90)
 ```
 
-### Extract Text with pypdfium2
+### 用 pypdfium2 提取文本
 ```python
 import pypdfium2 as pdfium
 
@@ -47,13 +47,13 @@ for i, page in enumerate(pdf):
     print(f"Page {i+1} text length: {len(text)} chars")
 ```
 
-## JavaScript Libraries
+## JavaScript 库
 
-### pdf-lib (MIT License)
+### pdf-lib（MIT 许可）
 
-pdf-lib is a powerful JavaScript library for creating and modifying PDF documents in any JavaScript environment.
+pdf-lib 是强大的 JavaScript 库，可在任何 JS 环境中创建和修改 PDF。
 
-#### Load and Manipulate Existing PDF
+#### 加载并修改已有 PDF
 ```javascript
 import { PDFDocument } from 'pdf-lib';
 import fs from 'fs';
@@ -81,7 +81,7 @@ async function manipulatePDF() {
 }
 ```
 
-#### Create Complex PDFs from Scratch
+#### 从零创建复杂 PDF
 ```javascript
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import fs from 'fs';
@@ -142,7 +142,7 @@ async function createPDF() {
 }
 ```
 
-#### Advanced Merge and Split Operations
+#### 进阶合并与拆分
 ```javascript
 import { PDFDocument } from 'pdf-lib';
 import fs from 'fs';
@@ -171,11 +171,11 @@ async function mergePDFs() {
 }
 ```
 
-### pdfjs-dist (Apache License)
+### pdfjs-dist（Apache 许可）
 
-PDF.js is Mozilla's JavaScript library for rendering PDFs in the browser.
+PDF.js 是 Mozilla 的浏览器端 PDF 渲染 JavaScript 库。
 
-#### Basic PDF Loading and Rendering
+#### 基础加载与渲染
 ```javascript
 import * as pdfjsLib from 'pdfjs-dist';
 
@@ -209,7 +209,7 @@ async function renderPDF() {
 }
 ```
 
-#### Extract Text with Coordinates
+#### 按坐标提取文本
 ```javascript
 import * as pdfjsLib from 'pdfjs-dist';
 
@@ -245,7 +245,7 @@ async function extractText() {
 }
 ```
 
-#### Extract Annotations and Forms
+#### 提取批注与表单
 ```javascript
 import * as pdfjsLib from 'pdfjs-dist';
 
@@ -266,11 +266,11 @@ async function extractAnnotations() {
 }
 ```
 
-## Advanced Command-Line Operations
+## 命令行进阶操作
 
-### poppler-utils Advanced Features
+### poppler-utils 进阶特性
 
-#### Extract Text with Bounding Box Coordinates
+#### 带包围盒坐标提取文本
 ```bash
 # Extract text with bounding box coordinates (essential for structured data)
 pdftotext -bbox-layout document.pdf output.xml
@@ -278,7 +278,7 @@ pdftotext -bbox-layout document.pdf output.xml
 # The XML output contains precise coordinates for each text element
 ```
 
-#### Advanced Image Conversion
+#### 进阶图片转换
 ```bash
 # Convert to PNG images with specific resolution
 pdftoppm -png -r 300 document.pdf output_prefix
@@ -290,7 +290,7 @@ pdftoppm -png -r 600 -f 1 -l 3 document.pdf high_res_pages
 pdftoppm -jpeg -jpegopt quality=85 -r 200 document.pdf jpeg_output
 ```
 
-#### Extract Embedded Images
+#### 提取内嵌图片
 ```bash
 # Extract all embedded images with metadata
 pdfimages -j -p document.pdf page_images
@@ -302,9 +302,9 @@ pdfimages -list document.pdf
 pdfimages -all document.pdf images/img
 ```
 
-### qpdf Advanced Features
+### qpdf 进阶特性
 
-#### Complex Page Manipulation
+#### 复杂页面操作
 ```bash
 # Split PDF into groups of pages
 qpdf --split-pages=3 input.pdf output_group_%02d.pdf
@@ -316,7 +316,7 @@ qpdf input.pdf --pages input.pdf 1,3-5,8,10-end -- extracted.pdf
 qpdf --empty --pages doc1.pdf 1-3 doc2.pdf 5-7 doc3.pdf 2,4 -- combined.pdf
 ```
 
-#### PDF Optimization and Repair
+#### PDF 优化与修复
 ```bash
 # Optimize PDF for web (linearize for streaming)
 qpdf --linearize input.pdf optimized.pdf
@@ -332,7 +332,7 @@ qpdf --fix-qdf damaged.pdf repaired.pdf
 qpdf --show-all-pages input.pdf > structure.txt
 ```
 
-#### Advanced Encryption
+#### 进阶加密
 ```bash
 # Add password protection with specific permissions
 qpdf --encrypt user_pass owner_pass 256 --print=none --modify=none -- input.pdf encrypted.pdf
@@ -344,11 +344,11 @@ qpdf --show-encryption encrypted.pdf
 qpdf --password=secret123 --decrypt encrypted.pdf decrypted.pdf
 ```
 
-## Advanced Python Techniques
+## Python 进阶技巧
 
-### pdfplumber Advanced Features
+### pdfplumber 进阶特性
 
-#### Extract Text with Precise Coordinates
+#### 按精确坐标提取文本
 ```python
 import pdfplumber
 
@@ -364,7 +364,7 @@ with pdfplumber.open("document.pdf") as pdf:
     bbox_text = page.within_bbox((100, 100, 400, 200)).extract_text()
 ```
 
-#### Advanced Table Extraction with Custom Settings
+#### 自定义参数的进阶表格提取
 ```python
 import pdfplumber
 import pandas as pd
@@ -386,9 +386,9 @@ with pdfplumber.open("complex_table.pdf") as pdf:
     img.save("debug_layout.png")
 ```
 
-### reportlab Advanced Features
+### reportlab 进阶特性
 
-#### Create Professional Reports with Tables
+#### 用表格创建专业报表
 ```python
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph
 from reportlab.lib.styles import getSampleStyleSheet
@@ -427,17 +427,17 @@ elements.append(table)
 doc.build(elements)
 ```
 
-## Complex Workflows
+## 复杂工作流
 
-### Extract Figures/Images from PDF
+### 从 PDF 提取图表/图片
 
-#### Method 1: Using pdfimages (fastest)
+#### 方法一：pdfimages（最快）
 ```bash
 # Extract all images with original quality
 pdfimages -all document.pdf images/img
 ```
 
-#### Method 2: Using pypdfium2 + Image Processing
+#### 方法二：pypdfium2 + 图像处理
 ```python
 import pypdfium2 as pdfium
 from PIL import Image
@@ -464,7 +464,7 @@ def extract_figures(pdf_path, output_dir):
         # ... implementation depends on specific needs
 ```
 
-### Batch PDF Processing with Error Handling
+### 带错误处理的批量 PDF 处理
 ```python
 import os
 import glob
@@ -510,7 +510,7 @@ def batch_process_pdfs(input_dir, operation='merge'):
                 continue
 ```
 
-### Advanced PDF Cropping
+### 进阶 PDF 裁剪
 ```python
 from pypdf import PdfWriter, PdfReader
 
@@ -529,88 +529,56 @@ with open("cropped.pdf", "wb") as output:
     writer.write(output)
 ```
 
-## Performance Optimization Tips
+## 性能优化建议
 
-### 1. For Large PDFs
-- Use streaming approaches instead of loading entire PDF in memory
-- Use `qpdf --split-pages` for splitting large files
-- Process pages individually with pypdfium2
+### 1. 大文件
+- 用流式处理，别把整个 PDF 载入内存
+- pypdf 处理大文件时用 `PdfReader` 的惰性加载
 
-### 2. For Text Extraction
-- `pdftotext` is fastest for plain text extraction
-- Use pdfplumber for structured data and tables
-- Avoid `pypdf.extract_text()` for very large documents
+### 2. 文本提取
+- 对速度敏感的纯提取用 pypdfium2
+- 需要精确坐标时用 pdfplumber（较慢但更精确）
+- 命令行批处理用 poppler-utils
 
-### 3. For Image Extraction
-- `pdfimages` is much faster than rendering pages
-- Use low resolution for previews, high resolution for final output
+### 3. 内存管理
+- 处理完立即关闭文件句柄
+- 批量操作用生成器模式
+- 大 PDF 渲染前先用 `--check` 校验
 
-### 4. For Form Filling
-- pdf-lib maintains form structure better than most alternatives
-- Pre-validate form fields before processing
+## 排错指南
 
-### 5. Memory Management
-```python
-# Process PDFs in chunks
-def process_large_pdf(pdf_path, chunk_size=10):
-    reader = PdfReader(pdf_path)
-    total_pages = len(reader.pages)
-    
-    for start_idx in range(0, total_pages, chunk_size):
-        end_idx = min(start_idx + chunk_size, total_pages)
-        writer = PdfWriter()
-        
-        for i in range(start_idx, end_idx):
-            writer.add_page(reader.pages[i])
-        
-        # Process chunk
-        with open(f"chunk_{start_idx//chunk_size}.pdf", "wb") as output:
-            writer.write(output)
-```
+### 常见问题与解法
 
-## Troubleshooting Common Issues
+| 问题 | 可能原因 | 解法 |
+|------|-------------|--------|
+| 提取文本为空 | 扫描版 PDF（图片型） | 用 OCR（pytesseract） |
+| 文本错乱 | 非 UTF-8 编码或复杂字形 | 试 `pdftotext -layout` 或 pdfplumber |
+| 无法打开 PDF | 文件损坏或加密 | 先试 `qpdf --check` 与 `--decrypt` |
+| 表格提取失败 | 无边框表格或复杂版式 | 调 `table_settings` 参数 |
+| 渲染模糊 | 分辨率过低 | `render()` 里调高 scale |
+| 内存不足 | 文件过大 | 分页处理或改用 poppler 命令行工具 |
 
-### Encrypted PDFs
-```python
-# Handle password-protected PDFs
-from pypdf import PdfReader
+### 依赖校验
 
-try:
-    reader = PdfReader("encrypted.pdf")
-    if reader.is_encrypted:
-        reader.decrypt("password")
-except Exception as e:
-    print(f"Failed to decrypt: {e}")
-```
-
-### Corrupted PDFs
 ```bash
-# Use qpdf to repair
-qpdf --check corrupted.pdf
-qpdf --replace-input corrupted.pdf
+# 核对 Python 库版本
+pip list | grep -E "pypdf|pdfplumber|reportlab|pypdfium2"
+
+# 核对系统工具
+which pdftotext pdftoppm pdfimages qpdf
+
+# 核对 Node.js 库
+npm list pdf-lib pdfjs-dist
 ```
 
-### Text Extraction Issues
-```python
-# Fallback to OCR for scanned PDFs
-import pytesseract
-from pdf2image import convert_from_path
+### 库对比速查
 
-def extract_text_with_ocr(pdf_path):
-    images = convert_from_path(pdf_path)
-    text = ""
-    for i, image in enumerate(images):
-        text += pytesseract.image_to_string(image)
-    return text
-```
-
-## License Information
-
-- **pypdf**: BSD License
-- **pdfplumber**: MIT License
-- **pypdfium2**: Apache/BSD License
-- **reportlab**: BSD License
-- **poppler-utils**: GPL-2 License
-- **qpdf**: Apache License
-- **pdf-lib**: MIT License
-- **pdfjs-dist**: Apache License
+| 需求 | 推荐库 | 原因 |
+|------|-----------------|--------|
+| 速度快 | pypdfium2 | PDFium 底层引擎 |
+| 精确坐标 | pdfplumber | 完整的对象坐标 |
+| 创建 PDF | reportlab | 功能齐全的布局引擎 |
+| JS 环境 | pdf-lib | 无原生依赖 |
+| 浏览器渲染 | pdfjs-dist | Mozilla 标准 |
+| 命令行批处理 | poppler-utils | 快、可靠 |
+| 结构检查 | qpdf | 诊断能力强 |

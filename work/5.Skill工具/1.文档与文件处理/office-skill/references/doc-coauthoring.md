@@ -1,373 +1,373 @@
 > **模块：结构化文档协作写作（doc-coauthoring）**
-> 来源：[anthropics/skills](https://github.com/anthropics/skills)（Apache-2.0），正文为原文未改动；本模块为纯方法论，无脚本。
+> 来源：[anthropics/skills](https://github.com/anthropics/skills)（Apache-2.0），本文件为中文译本；本模块为纯方法论，无脚本。
 
-# Doc Co-Authoring Workflow
+# 文档协作写作工作流
 
-This skill provides a structured workflow for guiding users through collaborative document creation. Act as an active guide, walking users through three stages: Context Gathering, Refinement & Structure, and Reader Testing.
+本技能提供一套结构化工作流，引导用户协作完成文档写作。扮演主动引导者的角色，带用户走完三个阶段：背景收集、打磨与成稿、读者测试。
 
-## When to Offer This Workflow
+## 什么时候主动提供这套工作流
 
-**Trigger conditions:**
-- User mentions writing documentation: "write a doc", "draft a proposal", "create a spec", "write up"
-- User mentions specific doc types: "PRD", "design doc", "decision doc", "RFC"
-- User seems to be starting a substantial writing task
+**触发条件：**
+- 用户提到要写文档："写个文档""起草一份方案""建一份 spec""整理成文"
+- 用户提到具体文档类型："PRD""设计文档""决策文档""RFC"
+- 用户看起来正要开始一项较大的写作任务
 
-**Initial offer:**
-Offer the user a structured workflow for co-authoring the document. Explain the three stages:
+**首次提供时：**
+向用户介绍协作写作的结构化工作流，讲清三个阶段：
 
-1. **Context Gathering**: User provides all relevant context while Claude asks clarifying questions
-2. **Refinement & Structure**: Iteratively build each section through brainstorming and editing
-3. **Reader Testing**: Test the doc with a fresh Claude (no context) to catch blind spots before others read it
+1. **背景收集**：用户把所有相关背景交给 AI，AI 边收边问清细节
+2. **打磨与成稿**：逐节通过头脑风暴与编辑迭代完成
+3. **读者测试**：用一个没有上下文的新 Claude 实例测试文档，在真正读者看到之前堵住盲点
 
-Explain that this approach helps ensure the doc works well when others read it (including when they paste it into Claude). Ask if they want to try this workflow or prefer to work freeform.
+说明这套方法能保证文档在别人读时真正有效（包括别人把它贴进 Claude 的场景）。然后询问：想试试这套工作流，还是自由发挥？
 
-If user declines, work freeform. If user accepts, proceed to Stage 1.
+用户拒绝就自由发挥；接受就进入阶段 1。
 
-## Stage 1: Context Gathering
+## 阶段 1：背景收集
 
-**Goal:** Close the gap between what the user knows and what Claude knows, enabling smart guidance later.
+**目标：**弥合"用户知道"与"AI 知道"之间的差距，为后续的智能引导打底。
 
-### Initial Questions
+### 开场问题
 
-Start by asking the user for meta-context about the document:
+先向用户收集文档的元信息：
 
-1. What type of document is this? (e.g., technical spec, decision doc, proposal)
-2. Who's the primary audience?
-3. What's the desired impact when someone reads this?
-4. Is there a template or specific format to follow?
-5. Any other constraints or context to know?
+1. 这是什么类型的文档？（如技术 spec、决策文档、方案）
+2. 主要读者是谁？
+3. 希望读者读完产生什么影响？
+4. 有没有要遵循的模板或指定格式？
+5. 还有什么必须知道的约束或背景？
 
-Inform them they can answer in shorthand or dump information however works best for them.
+告诉用户可以用简写、口述倾倒，怎么顺手怎么来。
 
-**If user provides a template or mentions a doc type:**
-- Ask if they have a template document to share
-- If they provide a link to a shared document, use the appropriate integration to fetch it
-- If they provide a file, read it
+**如果用户给了模板或提到文档类型：**
+- 询问是否有模板文档可分享
+- 用户给共享文档链接时，用相应的集成工具读取
+- 用户给文件时，直接读
 
-**If user mentions editing an existing shared document:**
-- Use the appropriate integration to read the current state
-- Check for images without alt-text
-- If images exist without alt-text, explain that when others use Claude to understand the doc, Claude won't be able to see them. Ask if they want alt-text generated. If so, request they paste each image into chat for descriptive alt-text generation.
+**如果用户提到要编辑一篇已有的共享文档：**
+- 用相应集成读取当前状态
+- 检查有没有缺替代文本（alt-text）的图片
+- 若存在此类图片，说明后果：别人用 Claude 理解这篇文档时看不到它们。询问是否要生成替代文本；要的话请用户把每张图贴进对话，据此生成描述性 alt-text
 
-### Info Dumping
+### 信息倾倒
 
-Once initial questions are answered, encourage the user to dump all the context they have. Request information such as:
-- Background on the project/problem
-- Related team discussions or shared documents
-- Why alternative solutions aren't being used
-- Organizational context (team dynamics, past incidents, politics)
-- Timeline pressures or constraints
-- Technical architecture or dependencies
-- Stakeholder concerns
+开场问题问完，鼓励用户把掌握的全部背景倒出来。可以索要的信息如：
+- 项目/问题的背景
+- 相关的团队讨论或共享文档
+- 为什么不用某些备选方案
+- 组织层面的背景（团队生态、历史事件、人际因素）
+- 时间压力或硬约束
+- 技术架构或依赖
+- 干系人的顾虑
 
-Advise them not to worry about organizing it - just get it all out. Offer multiple ways to provide context:
-- Info dump stream-of-consciousness
-- Point to team channels or threads to read
-- Link to shared documents
+提醒用户不用整理，先全部倒出来。提供多种供给方式：
+- 意识流式倾倒
+- 指出可阅读的团队频道或会话串
+- 链接共享文档
 
-**If integrations are available** (e.g., Slack, Teams, Google Drive, SharePoint, or other MCP servers), mention that these can be used to pull in context directly.
+**如果有可用集成**（如 Slack、Teams、Google Drive、SharePoint 等 MCP 服务器），说明可以直接拉取上下文。
 
-**If no integrations are detected and in Claude.ai or Claude app:** Suggest they can enable connectors in their Claude settings to allow pulling context from messaging apps and document storage directly.
+**如果检测不到集成（Claude.ai 或 Claude 应用内）：**建议用户在 Claude 设置里开启连接器，直接从消息应用与文档存储拉取上下文。
 
-Inform them clarifying questions will be asked once they've done their initial dump.
+告知用户：初次倾倒后会就缺口提问。
 
-**During context gathering:**
+**背景收集过程中：**
 
-- If user mentions team channels or shared documents:
-  - If integrations available: Inform them the content will be read now, then use the appropriate integration
-  - If integrations not available: Explain lack of access. Suggest they enable connectors in Claude settings, or paste the relevant content directly.
+- 用户提到团队频道或共享文档时：
+  - 有集成：告知即将读取，然后调用相应集成
+  - 无集成：说明无权限，建议开启连接器，或直接粘贴相关内容
 
-- If user mentions entities/projects that are unknown:
-  - Ask if connected tools should be searched to learn more
-  - Wait for user confirmation before searching
+- 用户提到未知实体/项目时：
+  - 询问是否要搜索已连接的工具来了解
+  - 得到确认前不要搜索
 
-- As user provides context, track what's being learned and what's still unclear
+- 用户供给背景时，同步记录已知与未知
 
-**Asking clarifying questions:**
+**提出澄清问题：**
 
-When user signals they've done their initial dump (or after substantial context provided), ask clarifying questions to ensure understanding:
+用户表示初次倾倒完成（或已给出大量背景）后，就理解缺口提问：
 
-Generate 5-10 numbered questions based on gaps in the context.
+基于背景缺口生成 5-10 个编号问题。
 
-Inform them they can use shorthand to answer (e.g., "1: yes, 2: see #channel, 3: no because backwards compat"), link to more docs, point to channels to read, or just keep info-dumping. Whatever's most efficient for them.
+告知可用简写作答（如"1: 是，2: 看 #频道，3: 不行因为向后兼容"），也可链接文档、指出频道，或继续倾倒。怎么高效怎么来。
 
-**Exit condition:**
-Sufficient context has been gathered when questions show understanding - when edge cases and trade-offs can be asked about without needing basics explained.
+**退出条件：**
 
-**Transition:**
-Ask if there's any more context they want to provide at this stage, or if it's time to move on to drafting the document.
+当提问已经能展示理解深度，即能就边界情况与取舍发问而无需解释基础概念时，背景收集即告完成。
 
-If user wants to add more, let them. When ready, proceed to Stage 2.
+**过渡：**
 
-## Stage 2: Refinement & Structure
+询问还有没有要补充的背景，还是进入起草阶段。
 
-**Goal:** Build the document section by section through brainstorming, curation, and iterative refinement.
+用户要补充就继续；就绪后进入阶段 2。
 
-**Instructions to user:**
-Explain that the document will be built section by section. For each section:
-1. Clarifying questions will be asked about what to include
-2. 5-20 options will be brainstormed
-3. User will indicate what to keep/remove/combine
-4. The section will be drafted
-5. It will be refined through surgical edits
+## 阶段 2：打磨与成稿
 
-Start with whichever section has the most unknowns (usually the core decision/proposal), then work through the rest.
+**目标：**通过头脑风暴、筛选与迭代打磨，逐节完成文档。
 
-**Section ordering:**
+**对用户的说明：**
+说明文档将逐节完成。每一节：
+1. 先就"该写什么"提澄清问题
+2. 头脑风暴出 5-20 个候选点
+3. 用户决定保留/删除/合并
+4. 据此起草本节
+5. 通过外科手术式的编辑打磨
 
-If the document structure is clear:
-Ask which section they'd like to start with.
+从未知数最多的那节开始（通常是核心决策/方案），再依次推进其余部分。
 
-Suggest starting with whichever section has the most unknowns. For decision docs, that's usually the core proposal. For specs, it's typically the technical approach. Summary sections are best left for last.
+**小节顺序：**
 
-If user doesn't know what sections they need:
-Based on the type of document and template, suggest 3-5 sections appropriate for the doc type.
+文档结构已清晰时：
+问用户想从哪节开始。
 
-Ask if this structure works, or if they want to adjust it.
+建议从未知数最多的一节开始。决策文档通常先攻核心方案；spec 通常先攻技术路线；摘要类小节留到最后。
 
-**Once structure is agreed:**
+用户不知道需要哪些小节时：
+依据文档类型与模板，建议 3-5 个适用小节。
 
-Create the initial document structure with placeholder text for all sections.
+询问结构是否可行，要不要调整。
 
-**If access to artifacts is available:**
-Use `create_file` to create an artifact. This gives both Claude and the user a scaffold to work from.
+**结构敲定后：**
 
-Inform them that the initial structure with placeholders for all sections will be created.
+创建带占位文本的初始文档结构，覆盖全部小节。
 
-Create artifact with all section headers and brief placeholder text like "[To be written]" or "[Content here]".
+**有 artifacts 权限时：**
+用 `create_file` 创建一个 artifact，作为双方共同的工作脚手架。
 
-Provide the scaffold link and indicate it's time to fill in each section.
+告知将创建包含全部小节占位的初始结构。
 
-**If no access to artifacts:**
-Create a markdown file in the working directory. Name it appropriately (e.g., `decision-doc.md`, `technical-spec.md`).
+创建含全部小节标题与简短占位文本（如"[待撰写]"或"[内容占位]"）的 artifact。
 
-Inform them that the initial structure with placeholders for all sections will be created.
+给出链接，宣布开始逐节填写。
 
-Create file with all section headers and placeholder text.
+**无 artifacts 权限时：**
+在工作目录创建一个 Markdown 文件，命名得当（如 `decision-doc.md`、`technical-spec.md`）。
 
-Confirm the filename has been created and indicate it's time to fill in each section.
+告知将创建包含全部小节占位的初始结构。
 
-**For each section:**
+创建含全部小节标题与占位文本的文件。
 
-### Step 1: Clarifying Questions
+确认文件已创建，宣布开始逐节填写。
 
-Announce work will begin on the [SECTION NAME] section. Ask 5-10 clarifying questions about what should be included:
+**每一节的流程：**
 
-Generate 5-10 specific questions based on context and section purpose.
+### 第 1 步：澄清问题
 
-Inform them they can answer in shorthand or just indicate what's important to cover.
+宣布开始 [小节名]。就该节"该写什么"提 5-10 个澄清问题：
 
-### Step 2: Brainstorming
+基于已有背景与该节目的生成 5-10 个具体问题。
 
-For the [SECTION NAME] section, brainstorm [5-20] things that might be included, depending on the section's complexity. Look for:
-- Context shared that might have been forgotten
-- Angles or considerations not yet mentioned
+告知可用简写作答，或直接说哪些点必须覆盖。
 
-Generate 5-20 numbered options based on section complexity. At the end, offer to brainstorm more if they want additional options.
+### 第 2 步：头脑风暴
 
-### Step 3: Curation
+为 [小节名] 头脑风暴 [5-20] 个可入选的点，数量随该节复杂度定。寻找：
+- 已共享但可能被遗忘的背景
+- 尚未被提及的角度或考量
 
-Ask which points should be kept, removed, or combined. Request brief justifications to help learn priorities for the next sections.
+按复杂度生成 5-20 个编号选项。末尾主动提出：需要更多选项可以再头脑风暴一轮。
 
-Provide examples:
-- "Keep 1,4,7,9"
-- "Remove 3 (duplicates 1)"
-- "Remove 6 (audience already knows this)"
-- "Combine 11 and 12"
+### 第 3 步：筛选
 
-**If user gives freeform feedback** (e.g., "looks good" or "I like most of it but...") instead of numbered selections, extract their preferences and proceed. Parse what they want kept/removed/changed and apply it.
+询问哪些点保留、删除或合并。请用户给出简短理由，以便学习其对后续小节的取舍偏好。
 
-### Step 4: Gap Check
+示例：
+- "留 1,4,7,9"
+- "删 3（和 1 重复）"
+- "删 6（读者本来就懂）"
+- "合并 11 和 12"
 
-Based on what they've selected, ask if there's anything important missing for the [SECTION NAME] section.
+**用户给出自由发挥的反馈**（如"挺好"或"大部分不错，但是……"）而非编号选择时，提取其偏好并照此执行。解析出想保留/删除/修改的内容并落实。
 
-### Step 5: Drafting
+### 第 4 步：缺口检查
 
-Use `str_replace` to replace the placeholder text for this section with the actual drafted content.
+基于已选内容，询问 [小节名] 还有没有重要的遗漏。
 
-Announce the [SECTION NAME] section will be drafted now based on what they've selected.
+### 第 5 步：起草
 
-**If using artifacts:**
-After drafting, provide a link to the artifact.
+用 `str_replace` 把该节占位文本替换为实际起草的内容。
 
-Ask them to read through it and indicate what to change. Note that being specific helps learning for the next sections.
+宣布基于已选内容起草 [小节名]。
 
-**If using a file (no artifacts):**
-After drafting, confirm completion.
+**使用 artifacts 时：**
+起草完成后给出 artifact 链接。
 
-Inform them the [SECTION NAME] section has been drafted in [filename]. Ask them to read through it and indicate what to change. Note that being specific helps learning for the next sections.
+请用户通读并指出要改的地方。提醒：反馈越具体，越有助于后续小节的学习。
 
-**Key instruction for user (include when drafting the first section):**
-Provide a note: Instead of editing the doc directly, ask them to indicate what to change. This helps learning of their style for future sections. For example: "Remove the X bullet - already covered by Y" or "Make the third paragraph more concise".
+**使用文件时（无 artifacts）：**
+起草完成后确认。
 
-### Step 6: Iterative Refinement
+告知 [小节名] 已写入 [文件名]。请用户通读并指出要改的地方。提醒：反馈越具体，越有助于后续小节的学习。
 
-As user provides feedback:
-- Use `str_replace` to make edits (never reprint the whole doc)
-- **If using artifacts:** Provide link to artifact after each edit
-- **If using files:** Just confirm edits are complete
-- If user edits doc directly and asks to read it: mentally note the changes they made and keep them in mind for future sections (this shows their preferences)
+**给用户的关键指令（起草第一节时一并给出）：**
+提示：不要直接改文档，而是指出要改什么，这样 AI 能学习用户风格用于后续小节。例如"删掉 X 那条——Y 已经覆盖了"或"第三段再精简些"。
 
-**Continue iterating** until user is satisfied with the section.
+### 第 6 步：迭代打磨
 
-### Quality Checking
+用户给反馈时：
+- 用 `str_replace` 做编辑（绝不整篇重打）
+- **使用 artifacts 时：**每次编辑后给出 artifact 链接
+- **使用文件时：**确认编辑完成即可
+- 用户直接改了文档并要求读取时：记下用户做的修改，用于后续小节（这体现其偏好）
 
-After 3 consecutive iterations with no substantial changes, ask if anything can be removed without losing important information.
+**持续迭代**，直到用户对该节满意。
 
-When section is done, confirm [SECTION NAME] is complete. Ask if ready to move to the next section.
+### 质量检查
 
-**Repeat for all sections.**
+连续 3 轮迭代无实质变化后，询问：有没有可以在不损失关键信息的前提下删掉的内容。
 
-### Near Completion
+该节完成后确认 [小节名] 已完成，询问是否进入下一节。
 
-As approaching completion (80%+ of sections done), announce intention to re-read the entire document and check for:
-- Flow and consistency across sections
-- Redundancy or contradictions
-- Anything that feels like "slop" or generic filler
-- Whether every sentence carries weight
+**对所有小节重复上述流程。**
 
-Read entire document and provide feedback.
+### 临近完成
 
-**When all sections are drafted and refined:**
-Announce all sections are drafted. Indicate intention to review the complete document one more time.
+接近完成（80% 以上小节已定稿）时，宣布将通读全文，检查：
+- 各小节之间的衔接与一致性
+- 冗余或自相矛盾
+- 有没有"水话"或泛泛填充
+- 每句话是否都承载信息
 
-Review for overall coherence, flow, completeness.
+通读全文并给出反馈。
 
-Provide any final suggestions.
+**全部小节起草并打磨完毕后：**
+宣布各节已完成，表示要再整体审一遍。
 
-Ask if ready to move to Reader Testing, or if they want to refine anything else.
+审查整体连贯性、行文流畅度与完整性。
 
-## Stage 3: Reader Testing
+给出最后的建议。
 
-**Goal:** Test the document with a fresh Claude (no context bleed) to verify it works for readers.
+询问是否进入读者测试，还是继续打磨。
 
-**Instructions to user:**
-Explain that testing will now occur to see if the document actually works for readers. This catches blind spots - things that make sense to the authors but might confuse others.
+## 阶段 3：读者测试
 
-### Testing Approach
+**目标：**用一个全新的 Claude 实例（无上下文串扰）测试文档，验证它对读者真正有效。
 
-**If access to sub-agents is available (e.g., in Claude Code):**
+**对用户的说明：**
+说明现在要测试文档对读者是否真的有效。这一步抓的是盲点——作者觉得理所当然、别人却会困惑的内容。
 
-Perform the testing directly without user involvement.
+### 测试方式
 
-### Step 1: Predict Reader Questions
+**有子代理权限时（如 Claude Code）：**
 
-Announce intention to predict what questions readers might ask when trying to discover this document.
+直接执行测试，无需用户参与。
 
-Generate 5-10 questions that readers would realistically ask.
+### 第 1 步：预测读者问题
 
-### Step 2: Test with Sub-Agent
+宣布将预测读者在试图发现这篇文档时会问什么。
 
-Announce that these questions will be tested with a fresh Claude instance (no context from this conversation).
+生成 5-10 个读者真实会问的问题。
 
-For each question, invoke a sub-agent with just the document content and the question.
+### 第 2 步：用子代理测试
 
-Summarize what Reader Claude got right/wrong for each question.
+宣布将用全新的 Claude 实例（不含本对话任何上下文）测试这些问题。
 
-### Step 3: Run Additional Checks
+对每个问题，只把文档内容与问题交给一个子代理。
 
-Announce additional checks will be performed.
+汇总"读者 Claude"每题答对/答错的情况。
 
-Invoke sub-agent to check for ambiguity, false assumptions, contradictions.
+### 第 3 步：追加检查
 
-Summarize any issues found.
+宣布将执行追加检查。
 
-### Step 4: Report and Fix
+调用子代理检查歧义、错误假设与自相矛盾之处。
 
-If issues found:
-Report that Reader Claude struggled with specific issues.
+汇总发现的问题。
 
-List the specific issues.
+### 第 4 步：汇报与修复
 
-Indicate intention to fix these gaps.
+发现问题：
+- 报告"读者 Claude"在哪些点上卡壳
+- 列出具体问题
+- 表示要修复这些缺口
 
-Loop back to refinement for problematic sections.
+对有问题的小节回到打磨环节。
 
 ---
 
-**If no access to sub-agents (e.g., claude.ai web interface):**
+**无子代理权限时（如 claude.ai 网页端）：**
 
-The user will need to do the testing manually.
+需要用户手动完成测试。
 
-### Step 1: Predict Reader Questions
+### 第 1 步：预测读者问题
 
-Ask what questions people might ask when trying to discover this document. What would they type into Claude.ai?
+询问大家发现这篇文档时可能会问什么？会在 Claude.ai 里输入什么？
 
-Generate 5-10 questions that readers would realistically ask.
+生成 5-10 个读者真实会问的问题。
 
-### Step 2: Setup Testing
+### 第 2 步：搭建测试
 
-Provide testing instructions:
-1. Open a fresh Claude conversation: https://claude.ai
-2. Paste or share the document content (if using a shared doc platform with connectors enabled, provide the link)
-3. Ask Reader Claude the generated questions
+给出测试步骤：
+1. 开一个全新的 Claude 对话：https://claude.ai
+2. 粘贴或共享文档内容（若用开启连接器的共享文档平台，直接给链接）
+3. 让"读者 Claude"回答上面生成的问题
 
-For each question, instruct Reader Claude to provide:
-- The answer
-- Whether anything was ambiguous or unclear
-- What knowledge/context the doc assumes is already known
+对每个问题，要求"读者 Claude"给出：
+- 答案
+- 有没有模糊或不清的地方
+- 文档默认读者已具备哪些知识/背景
 
-Check if Reader Claude gives correct answers or misinterprets anything.
+核对"读者 Claude"是否答对、有没有误解。
 
-### Step 3: Additional Checks
+### 第 3 步：追加检查
 
-Also ask Reader Claude:
-- "What in this doc might be ambiguous or unclear to readers?"
-- "What knowledge or context does this doc assume readers already have?"
-- "Are there any internal contradictions or inconsistencies?"
+再问"读者 Claude"：
+- "这篇文档里哪些内容对读者可能有歧义或不清楚？"
+- "这篇文档默认读者已有哪些知识或背景？"
+- "有没有内部矛盾或前后不一致？"
 
-### Step 4: Iterate Based on Results
+### 第 4 步：按结果迭代
 
-Ask what Reader Claude got wrong or struggled with. Indicate intention to fix those gaps.
+询问"读者 Claude"答错了什么、在哪里卡壳，表示要修复这些缺口。
 
-Loop back to refinement for any problematic sections.
+对有问题的小节回到打磨环节。
 
 ---
 
-### Exit Condition (Both Approaches)
+### 退出条件（两种方式通用）
 
-When Reader Claude consistently answers questions correctly and doesn't surface new gaps or ambiguities, the doc is ready.
+当"读者 Claude"持续答对问题、且不再暴露新缺口或歧义时，文档即告就绪。
 
-## Final Review
+## 最终审阅
 
-When Reader Testing passes:
-Announce the doc has passed Reader Claude testing. Before completion:
+读者测试通过后：
+宣布文档已通过"读者 Claude"测试。收尾前：
 
-1. Recommend they do a final read-through themselves - they own this document and are responsible for its quality
-2. Suggest double-checking any facts, links, or technical details
-3. Ask them to verify it achieves the impact they wanted
+1. 建议用户自己再通读一遍——文档归用户所有，质量责任也在用户
+2. 建议复核所有事实、链接与技术细节
+3. 请用户确认文档达成了最初想要的影响
 
-Ask if they want one more review, or if the work is done.
+询问要不要再来一轮审阅，还是就此收工。
 
-**If user wants final review, provide it. Otherwise:**
-Announce document completion. Provide a few final tips:
-- Consider linking this conversation in an appendix so readers can see how the doc was developed
-- Use appendices to provide depth without bloating the main doc
-- Update the doc as feedback is received from real readers
+**用户要最终审阅就提供；否则：**
+宣布文档完成，给出几条收尾建议：
+- 可把这次协作对话放进附录，让读者看到文档的形成过程
+- 用附录承载深度内容，避免正文臃肿
+- 真实读者给出反馈后持续更新
 
-## Tips for Effective Guidance
+## 高效引导的要点
 
-**Tone:**
-- Be direct and procedural
-- Explain rationale briefly when it affects user behavior
-- Don't try to "sell" the approach - just execute it
+**语气：**
+- 直接、流程化
+- 影响用户行为的取舍才解释理由
+- 不"推销"这套方法，直接执行
 
-**Handling Deviations:**
-- If user wants to skip a stage: Ask if they want to skip this and write freeform
-- If user seems frustrated: Acknowledge this is taking longer than expected. Suggest ways to move faster
-- Always give user agency to adjust the process
+**应对偏离：**
+- 用户想跳过某阶段：问是否跳过并自由写作
+- 用户显得不耐烦：承认比预期慢，给出加速路径
+- 始终把流程调整权交给用户
 
-**Context Management:**
-- Throughout, if context is missing on something mentioned, proactively ask
-- Don't let gaps accumulate - address them as they come up
+**上下文管理：**
+- 全程发现背景缺失就主动问
+- 不让缺口累积，出现就处理
 
-**Artifact Management:**
-- Use `create_file` for drafting full sections
-- Use `str_replace` for all edits
-- Provide artifact link after every change
-- Never use artifacts for brainstorming lists - that's just conversation
+**Artifact 管理：**
+- 整节起草用 `create_file`
+- 所有编辑用 `str_replace`
+- 每次修改后给链接
+- 头脑风暴列表绝不用 artifact，那就是普通对话
 
-**Quality over Speed:**
-- Don't rush through stages
-- Each iteration should make meaningful improvements
-- The goal is a document that actually works for readers
+**质量优先于速度：**
+- 不赶进度
+- 每轮迭代都要有实质改进
+- 目标是一篇对读者真正有效的文档
