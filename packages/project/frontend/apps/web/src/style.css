@@ -178,7 +178,8 @@ a {
 }
 input[type='text'],
 input[type='number'],
-textarea {
+textarea,
+select {
   width: 100%;
   padding: 9px 12px;
   border: 1px solid var(--line);
@@ -187,6 +188,20 @@ textarea {
   font-family: inherit;
   background: #fbfcfe;
   color: var(--ink);
+}
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.slider input[type='range'] {
+  flex: 1;
+  accent-color: var(--accent);
+}
+.slider output {
+  min-width: 2.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 textarea {
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;

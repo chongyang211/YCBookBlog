@@ -1,7 +1,7 @@
 # 百宝箱（ToolBox）
 
 覆盖 macOS / Windows / Linux / Web / Android / iOS 六端的分类别工具集应用。
-设计文档：00.百宝箱技术设计方案.md（v2，单一事实来源）。
+设计文档：plan/00.百宝箱技术设计方案.md（v2，单一事实来源）。
 
 ## 当前状态
 
@@ -17,7 +17,8 @@
 
 ```text
 project/
-├─ 00.百宝箱技术设计方案.md   # 单一事实来源
+├─ plan/
+│  └─ 00.百宝箱技术设计方案.md   # 单一事实来源
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/

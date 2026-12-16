@@ -20,6 +20,7 @@ watch(
     if (!m) return
     for (const p of m.params) {
       if (p.default !== undefined) form[p.name] = p.default
+      else if (p.options?.length) form[p.name] = p.options[0]
       else if (p.type === 'string') form[p.name] = ''
       else if (p.type === 'int') form[p.name] = p.min ?? 0
       else form[p.name] = false
@@ -51,7 +52,7 @@ async function run(): Promise<void> {
       return
     }
     if (v === '' && !p.required) continue // 空值不传，核心用默认
-    req[p.name] = p.type === 'int' ? Number(v) : v
+    req[p.name] = p.type === 'int' || p.type === 'number' ? Number(v) : v
   }
 
   busy.value = true
@@ -112,6 +113,13 @@ async function copyResult(): Promise<void> {
           rows="10"
           spellcheck="false"
         />
+        <select
+          v-else-if="p.type === 'string' && p.options?.length"
+          :id="`f-${p.name}`"
+          v-model="form[p.name] as string"
+        >
+          <option v-for="opt in p.options" :key="opt" :value="opt">{{ opt }}</option>
+        </select>
         <input
           v-else-if="p.type === 'string'"
           :id="`f-${p.name}`"
@@ -119,6 +127,17 @@ async function copyResult(): Promise<void> {
           type="text"
           spellcheck="false"
         />
+        <div v-else-if="p.type === 'int' && p.min !== undefined && p.max !== undefined" class="slider">
+          <input
+            :id="`f-${p.name}`"
+            v-model="form[p.name] as number"
+            type="range"
+            :min="p.min"
+            :max="p.max"
+            step="1"
+          />
+          <output class="muted">{{ form[p.name] }}</output>
+        </div>
         <input
           v-else-if="p.type === 'int'"
           :id="`f-${p.name}`"
@@ -126,6 +145,13 @@ async function copyResult(): Promise<void> {
           type="number"
           :min="p.min"
           :max="p.max"
+        />
+        <input
+          v-else-if="p.type === 'number'"
+          :id="`f-${p.name}`"
+          v-model="form[p.name] as number"
+          type="number"
+          step="any"
         />
         <label v-else-if="p.type === 'bool'" class="switch">
           <input

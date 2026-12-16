@@ -21,7 +21,7 @@ export interface BoxCategory {
   plan?: string[]
 }
 
-export type BoxParamType = 'string' | 'int' | 'bool'
+export type BoxParamType = 'string' | 'int' | 'bool' | 'number'
 
 export interface BoxParam {
   name: string
@@ -30,6 +30,8 @@ export interface BoxParam {
   /** string 型是否多行（textarea 渲染） */
   multiline?: boolean
   required?: boolean
+  /** string 型可选项（select 渲染） */
+  options?: string[]
   min?: number
   max?: number
   default?: string | number | boolean

@@ -11,8 +11,15 @@ option(BOX_BUILD_TESTS "Build tests and smoke app" ON)
 add_library(box_core OBJECT
     src/abi/box_api.cpp
     src/support/json.cpp
+    src/support/hash.cpp
     src/modules/devtools/hello.cpp
     src/modules/devtools/json_pretty.cpp
+    src/modules/devtools/hash.cpp
+    src/modules/devtools/codec.cpp
+    src/modules/calc/radix.cpp
+    src/modules/calc/unit.cpp
+    src/modules/text/wordcount.cpp
+    src/modules/text/passgen.cpp
 )
 add_library(box::core ALIAS box_core)
 
@@ -35,7 +42,9 @@ if(BOX_BUILD_TESTS)
 
     add_executable(box_tests
         tests/json_test.cpp
-        tests/abi_test.cpp)
+        tests/abi_test.cpp
+        tests/hash_test.cpp
+        tests/modules_test.cpp)
     target_link_libraries(box_tests PRIVATE box_core GTest::gtest_main)
     include(GoogleTest)
     gtest_discover_tests(box_tests)
