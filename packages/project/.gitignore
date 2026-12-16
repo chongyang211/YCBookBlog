@@ -1,0 +1,8 @@
+build/
+emsdk/
+frontend/node_modules/
+frontend/**/node_modules/
+frontend/**/dist/
+frontend/apps/web/src/wasm/box_core.js
+frontend/apps/web/src/wasm/box_core.wasm
+frontend/apps/web/public/wasm/*.wasm

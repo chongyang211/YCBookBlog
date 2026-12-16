@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# build-wasm.sh —— 编译 C++ 核心为 wasm，产出 web 应用所需的胶水与二进制
+#
+# 产物：
+#   frontend/apps/web/src/wasm/box_core.js      ESM 工厂（MODULARIZE + EXPORT_ES6，默认导出）
+#   frontend/apps/web/public/wasm/box_core.wasm wasm 本体（运行期经 BASE_URL+'wasm/' 加载）
+#
+# 产物不入库（.gitignore 已排除）；删掉重跑即可重建。
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)" # 项目根 packages/project/
+CORE="$ROOT/core"
+WEB="$ROOT/frontend/apps/web"
+OUT_JS="$WEB/src/wasm/box_core.js"
+OUT_WASM_DIR="$WEB/public/wasm"
+
+# 1) 定位 emcc：优先已激活环境，其次回退本仓库的 emsdk 安装
+if ! command -v emcc >/dev/null 2>&1; then
+  if [ -f "$ROOT/emsdk/emsdk_env.sh" ]; then
+    # shellcheck disable=SC1091
+    source "$ROOT/emsdk/emsdk_env.sh"
+  fi
+fi
+if ! command -v emcc >/dev/null 2>&1; then
+  EMCC="$ROOT/emsdk/upstream/emscripten/emcc"
+  if [ ! -x "$EMCC" ]; then
+    echo "未找到 emcc：请先安装 emsdk（emsdk/）或在系统上自行安装 emscripten" >&2
+    exit 1
+  fi
+  export PATH="$(dirname "$EMCC"):$PATH"
+fi
+
+# 2) 收集核心源码（ABI + 内置 JSON 支撑 + 全部模块，注册宏随静态初始化进注册表）
+SOURCES=$(find "$CORE/src" -name '*.cpp' | sort)
+
+# 3) 编译
+mkdir -p "$WEB/src/wasm" "$OUT_WASM_DIR"
+# em++ 而非 emcc：核心是 C++，需链接 libc++abi
+# shellcheck disable=SC2086
+em++ -O3 -std=c++17 -Wall \
+  -I"$CORE/include" -I"$CORE/src" $SOURCES \
+  -s MODULARIZE=1 \
+  -s EXPORT_ES6=1 \
+  -s EXPORT_NAME=BoxCore \
+  -s ALLOW_MEMORY_GROWTH=1 \
+  -s ENVIRONMENT=web \
+  -s EXPORTED_FUNCTIONS=_box_abi_version,_box_runtime_create,_box_runtime_destroy,_box_last_error,_box_free,_box_list_modules,_box_invoke,_box_game_create,_box_game_step,_box_game_snapshot,_box_game_restore,_box_game_destroy,_box_task_start,_box_task_poll,_box_task_result,_box_task_destroy \
+  -s EXPORTED_RUNTIME_METHODS=UTF8ToString,stringToNewUTF8 \
+  -o "$OUT_JS"
+
+# 4) 分离的 wasm 搬进 public/wasm（dev 与 build 都从同一路径取）
+if [ -f "$WEB/src/wasm/box_core.wasm" ]; then
+  mv "$WEB/src/wasm/box_core.wasm" "$OUT_WASM_DIR/box_core.wasm"
+fi
+
+echo "OK"
+ls -lh "$OUT_JS" "$OUT_WASM_DIR/box_core.wasm"

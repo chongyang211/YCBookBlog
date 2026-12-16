@@ -1,0 +1,130 @@
+// abi_test —— C ABI 契约与模块链路单测
+#include "box/box.h"
+#include "support/json.hpp"
+
+#include <gtest/gtest.h>
+#include <string>
+
+namespace j = box::json;
+
+namespace {
+
+class AbiTest : public ::testing::Test {
+protected:
+    void SetUp() override {
+        rt_ = box_runtime_create();
+        ASSERT_NE(rt_, nullptr);
+    }
+    void TearDown() override { box_runtime_destroy(rt_); }
+
+    static j::Value parse_or_fail(const char* s) {
+        std::string err;
+        j::Value v = j::Value::parse(s ? s : "", &err);
+        EXPECT_TRUE(err.empty()) << "bad json: " << err;
+        return v;
+    }
+
+    box_runtime* rt_ = nullptr;
+};
+
+} // namespace
+
+TEST_F(AbiTest, VersionMatchesContract) { EXPECT_EQ(box_abi_version(), BOX_ABI_VERSION); }
+
+TEST_F(AbiTest, ManifestListsCategoriesAndModules) {
+    char* raw = box_list_modules(rt_);
+    ASSERT_NE(raw, nullptr);
+    j::Value m = parse_or_fail(raw);
+    box_free(raw);
+
+    EXPECT_EQ(m.find("abi")->as_number(), double(BOX_ABI_VERSION));
+
+    const j::Value* cats = m.find("categories");
+    ASSERT_NE(cats, nullptr);
+    ASSERT_TRUE(cats->is_array());
+    EXPECT_EQ(cats->items().size(), 11u); // 6 上线 + 5 预留
+    const j::Value* media = nullptr;
+    const j::Value* network = nullptr;
+    for (const auto& c : cats->items()) {
+        if (c.find("id")->as_string() == "media") media = &c;
+        if (c.find("id")->as_string() == "network") network = &c;
+    }
+    ASSERT_NE(media, nullptr);
+    EXPECT_EQ(media->find("status")->as_string(), "live");
+    ASSERT_NE(network, nullptr);
+    EXPECT_EQ(network->find("status")->as_string(), "coming");
+    EXPECT_EQ(network->find("plan")->items().size(), 4u);
+
+    const j::Value* mods = m.find("modules");
+    ASSERT_NE(mods, nullptr);
+    bool has_hello = false, has_pretty = false;
+    for (const auto& mod : mods->items()) {
+        const std::string& id = mod.find("id")->as_string();
+        if (id == "devtools.hello") has_hello = true;
+        if (id == "devtools.json.pretty") has_pretty = true;
+    }
+    EXPECT_TRUE(has_hello);
+    EXPECT_TRUE(has_pretty);
+}
+
+TEST_F(AbiTest, InvokeHello) {
+    char* r = box_invoke(rt_, "devtools.hello", R"({"name":"百宝箱"})");
+    ASSERT_NE(r, nullptr);
+    j::Value v = parse_or_fail(r);
+    box_free(r);
+    EXPECT_EQ(v.find("message")->as_string(), "Hello, 百宝箱!");
+    EXPECT_EQ(v.find("abi")->as_number(), double(BOX_ABI_VERSION));
+}
+
+TEST_F(AbiTest, InvokeHelloDefaultName) {
+    char* r = box_invoke(rt_, "devtools.hello", "{}");
+    ASSERT_NE(r, nullptr);
+    j::Value v = parse_or_fail(r);
+    box_free(r);
+    EXPECT_EQ(v.find("message")->as_string(), "Hello, world!");
+}
+
+TEST_F(AbiTest, InvokeJsonPrettyFormats) {
+    char* r = box_invoke(rt_, "devtools.json.pretty",
+                         R"({"text":"{\"a\":1,\"b\":[true,null,\"x\"]}","indent":2})");
+    ASSERT_NE(r, nullptr);
+    j::Value v = parse_or_fail(r);
+    box_free(r);
+    ASSERT_TRUE(v.find("ok")->as_bool());
+    const std::string& text = v.find("text")->as_string();
+    EXPECT_NE(text.find("\n  \"a\": 1"), std::string::npos);
+    EXPECT_NE(text.find("\n    true"), std::string::npos);
+}
+
+TEST_F(AbiTest, InvokeJsonPrettyReportsInvalidText) {
+    char* r = box_invoke(rt_, "devtools.json.pretty", R"({"text":"{bad json"})");
+    ASSERT_NE(r, nullptr);
+    j::Value v = parse_or_fail(r);
+    box_free(r);
+    EXPECT_FALSE(v.find("ok")->as_bool());
+    EXPECT_NE(v.find("error")->as_string().find("offset"), std::string::npos);
+}
+
+TEST_F(AbiTest, UnknownModuleFailsWithError) {
+    EXPECT_EQ(box_invoke(rt_, "no.such.module", "{}"), nullptr);
+    const char* err = box_last_error(rt_);
+    ASSERT_NE(err, nullptr);
+    EXPECT_NE(std::string(err).find("module not found"), std::string::npos);
+}
+
+TEST_F(AbiTest, NullArgumentsRejected) {
+    EXPECT_EQ(box_invoke(nullptr, "devtools.hello", "{}"), nullptr);
+    EXPECT_EQ(box_invoke(rt_, nullptr, "{}"), nullptr);
+    EXPECT_EQ(box_invoke(rt_, "devtools.hello", nullptr), nullptr);
+    EXPECT_EQ(box_list_modules(nullptr), nullptr);
+    EXPECT_NE(box_last_error(rt_), nullptr);
+}
+
+TEST_F(AbiTest, GameAndTaskStubsReportNotImplemented) {
+    void* game = nullptr;
+    EXPECT_EQ(box_game_create(rt_, "games.snake", 42, &game), BOX_ERR_NOT_FOUND);
+    EXPECT_NE(box_last_error(rt_), nullptr);
+
+    EXPECT_EQ(box_task_start(rt_, "files.hash", "{}"), nullptr);
+    EXPECT_NE(box_last_error(rt_), nullptr);
+}

@@ -1,0 +1,45 @@
+cmake_minimum_required(VERSION 3.21)
+project(box_core VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(BOX_BUILD_TESTS "Build tests and smoke app" ON)
+
+# OBJECT 库：所有对象无条件链入最终产物，保证 BOX_REGISTER_MODULE 注册器不被裁剪
+add_library(box_core OBJECT
+    src/abi/box_api.cpp
+    src/support/json.cpp
+    src/modules/devtools/hello.cpp
+    src/modules/devtools/json_pretty.cpp
+)
+add_library(box::core ALIAS box_core)
+
+target_include_directories(box_core PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+target_compile_options(box_core PRIVATE
+    $<$<CXX_COMPILER_ID:MSVC>:/W4>
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra>)
+
+if(BOX_BUILD_TESTS)
+    enable_testing()
+
+    include(FetchContent)
+    FetchContent_Declare(googletest
+        GIT_REPOSITORY https://github.com/google/googletest.git
+        GIT_TAG v1.16.0)
+    FetchContent_MakeAvailable(googletest)
+
+    add_executable(box_tests
+        tests/json_test.cpp
+        tests/abi_test.cpp)
+    target_link_libraries(box_tests PRIVATE box_core GTest::gtest_main)
+    include(GoogleTest)
+    gtest_discover_tests(box_tests)
+
+    add_executable(box_smoke apps/smoke.cpp)
+    target_link_libraries(box_smoke PRIVATE box_core)
+endif()

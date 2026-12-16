@@ -1,0 +1,5 @@
+{
+  "name": "toolbox-frontend",
+  "private": true,
+  "workspaces": ["packages/*", "apps/*"]
+}
