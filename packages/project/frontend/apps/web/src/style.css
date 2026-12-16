@@ -252,3 +252,12 @@ button.ghost {
   background: #fdf3f3;
   color: var(--danger);
 }
+
+.qrcode {
+  display: block;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  image-rendering: pixelated;
+}

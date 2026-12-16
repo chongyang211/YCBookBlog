@@ -27,13 +27,24 @@ int main() {
     box_free(hello);
 
     char* pretty = box_invoke(
-        rt, "devtools.json.pretty",
+        rt, "devtools.json",
         R"({"text":"{\"name\":\"百宝箱\",\"items\":[1,2,3],\"ok\":true}","indent":2})");
     if (pretty) {
-        std::printf("json.pretty     : %s\n", pretty);
+        std::printf("devtools.json   : %s\n", pretty);
         box_free(pretty);
     } else {
-        std::fprintf(stderr, "json.pretty failed: %s\n", box_last_error(rt));
+        std::fprintf(stderr, "devtools.json failed: %s\n", box_last_error(rt));
+    }
+
+    // 冒烟无桥接熵注入，显式给 8 字节盐（16 个 hex 字符）
+    char* aes = box_invoke(
+        rt, "security.aes",
+        R"({"text":"冒烟测试","key":"smoke-pass","op":"encrypt","salt":"0102030405060708"})");
+    if (aes) {
+        std::printf("security.aes    : %.60s...\n", aes);
+        box_free(aes);
+    } else {
+        std::fprintf(stderr, "security.aes failed: %s\n", box_last_error(rt));
     }
 
     box_runtime_destroy(rt);

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(box_core VERSION 0.1.0 LANGUAGES CXX)
+project(box_core VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -12,10 +12,18 @@ add_library(box_core OBJECT
     src/abi/box_api.cpp
     src/support/json.cpp
     src/support/hash.cpp
+    src/support/crypto.cpp
+    third_party/yyjson/yyjson.c
+    third_party/qrcodegen/qrcodegen.cpp
     src/modules/devtools/hello.cpp
-    src/modules/devtools/json_pretty.cpp
+    src/modules/devtools/json.cpp
+    src/modules/devtools/json_diff.cpp
     src/modules/devtools/hash.cpp
     src/modules/devtools/codec.cpp
+    src/modules/devtools/uuid.cpp
+    src/modules/devtools/timestamp.cpp
+    src/modules/devtools/qrcode_gen.cpp
+    src/modules/security/aes.cpp
     src/modules/calc/radix.cpp
     src/modules/calc/unit.cpp
     src/modules/text/wordcount.cpp
@@ -24,6 +32,7 @@ add_library(box_core OBJECT
 add_library(box::core ALIAS box_core)
 
 target_include_directories(box_core PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
@@ -44,6 +53,7 @@ if(BOX_BUILD_TESTS)
         tests/json_test.cpp
         tests/abi_test.cpp
         tests/hash_test.cpp
+        tests/crypto_test.cpp
         tests/modules_test.cpp)
     target_link_libraries(box_tests PRIVATE box_core GTest::gtest_main)
     include(GoogleTest)

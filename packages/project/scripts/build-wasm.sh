@@ -30,15 +30,16 @@ if ! command -v emcc >/dev/null 2>&1; then
   export PATH="$(dirname "$EMCC"):$PATH"
 fi
 
-# 2) 收集核心源码（ABI + 内置 JSON 支撑 + 全部模块，注册宏随静态初始化进注册表）
+# 2) 收集核心源码（ABI + 支撑层 + 全部模块 + 第三方库，注册宏随静态初始化进注册表）
 SOURCES=$(find "$CORE/src" -name '*.cpp' | sort)
+SOURCES="$SOURCES $CORE/third_party/yyjson/yyjson.c $CORE/third_party/qrcodegen/qrcodegen.cpp"
 
 # 3) 编译
 mkdir -p "$WEB/src/wasm" "$OUT_WASM_DIR"
 # em++ 而非 emcc：核心是 C++，需链接 libc++abi
 # shellcheck disable=SC2086
 em++ -O3 -std=c++17 -Wall \
-  -I"$CORE/include" -I"$CORE/src" $SOURCES \
+  -I"$CORE" -I"$CORE/include" -I"$CORE/src" $SOURCES \
   -s MODULARIZE=1 \
   -s EXPORT_ES6=1 \
   -s EXPORT_NAME=BoxCore \

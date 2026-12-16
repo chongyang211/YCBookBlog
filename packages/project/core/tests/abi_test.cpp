@@ -45,26 +45,30 @@ TEST_F(AbiTest, ManifestListsCategoriesAndModules) {
     EXPECT_EQ(cats->items().size(), 11u); // 6 上线 + 5 预留
     const j::Value* media = nullptr;
     const j::Value* network = nullptr;
+    const j::Value* security = nullptr;
     for (const auto& c : cats->items()) {
         if (c.find("id")->as_string() == "media") media = &c;
         if (c.find("id")->as_string() == "network") network = &c;
+        if (c.find("id")->as_string() == "security") security = &c;
     }
     ASSERT_NE(media, nullptr);
     EXPECT_EQ(media->find("status")->as_string(), "live");
     ASSERT_NE(network, nullptr);
     EXPECT_EQ(network->find("status")->as_string(), "coming");
     EXPECT_EQ(network->find("plan")->items().size(), 4u);
+    ASSERT_NE(security, nullptr);
+    EXPECT_EQ(security->find("status")->as_string(), "live"); // P0：AES 上线后转正
 
     const j::Value* mods = m.find("modules");
     ASSERT_NE(mods, nullptr);
-    bool has_hello = false, has_pretty = false;
+    bool has_hello = false, has_json = false;
     for (const auto& mod : mods->items()) {
         const std::string& id = mod.find("id")->as_string();
         if (id == "devtools.hello") has_hello = true;
-        if (id == "devtools.json.pretty") has_pretty = true;
+        if (id == "devtools.json") has_json = true;
     }
     EXPECT_TRUE(has_hello);
-    EXPECT_TRUE(has_pretty);
+    EXPECT_TRUE(has_json);
 }
 
 TEST_F(AbiTest, InvokeHello) {
@@ -85,7 +89,7 @@ TEST_F(AbiTest, InvokeHelloDefaultName) {
 }
 
 TEST_F(AbiTest, InvokeJsonPrettyFormats) {
-    char* r = box_invoke(rt_, "devtools.json.pretty",
+    char* r = box_invoke(rt_, "devtools.json",
                          R"({"text":"{\"a\":1,\"b\":[true,null,\"x\"]}","indent":2})");
     ASSERT_NE(r, nullptr);
     j::Value v = parse_or_fail(r);
@@ -97,7 +101,7 @@ TEST_F(AbiTest, InvokeJsonPrettyFormats) {
 }
 
 TEST_F(AbiTest, InvokeJsonPrettyReportsInvalidText) {
-    char* r = box_invoke(rt_, "devtools.json.pretty", R"({"text":"{bad json"})");
+    char* r = box_invoke(rt_, "devtools.json", R"({"text":"{bad json"})");
     ASSERT_NE(r, nullptr);
     j::Value v = parse_or_fail(r);
     box_free(r);

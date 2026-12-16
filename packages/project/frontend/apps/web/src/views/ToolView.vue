@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { store } from '../store'
 import { getBox } from '../box/loader'
@@ -65,7 +65,7 @@ async function run(): Promise<void> {
   }
 }
 
-// 通用结果渲染：优先 text（如 json.pretty 的格式化输出），否则整体 JSON
+// 通用结果渲染：优先 text（如 json 的格式化输出），否则整体 JSON
 const resultText = computed(() => {
   const r = result.value
   if (r === null || r === undefined) return ''
@@ -76,6 +76,32 @@ const resultBad = computed(() => result.value?.valid === false)
 const badDetail = computed(() =>
   typeof result.value?.error === 'string' ? result.value.error : '',
 )
+
+// qrcode 结果：按 manifest 的 result.type 渲染点阵画布，而不是文本
+const resultKind = computed(() => mod.value?.result?.type ?? 'string')
+const qrCanvas = ref<HTMLCanvasElement | null>(null)
+
+watch([result, resultKind], async ([r, kind]) => {
+  if (kind !== 'qrcode' || !r?.modules) return
+  await nextTick()
+  const canvas = qrCanvas.value
+  if (!canvas) return
+  const size = Number(r.size) || 21
+  const scale = Math.max(4, Math.floor(320 / size))
+  canvas.width = size * scale
+  canvas.height = size * scale
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.fillStyle = '#000000'
+  const mods: string = r.modules
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (mods[y * size + x] === '1') ctx.fillRect(x * scale, y * scale, scale, scale)
+    }
+  }
+})
 
 async function copyResult(): Promise<void> {
   if (!resultText.value) return
@@ -171,6 +197,20 @@ async function copyResult(): Promise<void> {
     <div v-if="resultBad" class="panel bad">
       <p><strong>❌ 校验未通过</strong></p>
       <p class="mono">{{ badDetail }}</p>
+    </div>
+    <div
+      v-else-if="resultKind === 'qrcode' && result?.modules"
+      class="panel"
+    >
+      <div class="panel-head">
+        <strong>✅ 结果</strong>
+        <span class="muted"
+          >版本 {{ result.version }} · {{ result.size }}×{{ result.size }} · 纠错
+          {{ result.ecc }}</span
+        >
+      </div>
+      <canvas ref="qrCanvas" class="qrcode"></canvas>
+      <p class="muted">请用手机扫码验证内容。</p>
     </div>
     <div v-else-if="resultText" class="panel">
       <div class="panel-head">

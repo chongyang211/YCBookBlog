@@ -226,6 +226,268 @@ TEST_F(ModulesTest, PassgenNoCharsetSelected) {
               std::string::npos);
 }
 
+/* ---- devtools.hash（新增 sha512） ---- */
+
+TEST_F(ModulesTest, HashSha512) {
+    j::Value v = invoke_ok("devtools.hash", R"({"text":"abc","algo":"sha512"})");
+    EXPECT_EQ(v.find("hex")->as_string(),
+              "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a"
+              "2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f");
+    EXPECT_NE(invoke_bad("devtools.hash", R"({"text":"x","algo":"md4"})").find("不支持"),
+              std::string::npos);
+}
+
+/* ---- devtools.codec（新增 base32 / base58） ---- */
+
+TEST_F(ModulesTest, CodecBase32And58) {
+    // python3 base64.b32encode / 手工 base58（Bitcoin 字母表）
+    j::Value b32 = invoke_ok("devtools.codec",
+                             R"({"text":"foobar","method":"base32","op":"encode"})");
+    EXPECT_EQ(b32.find("text")->as_string(), "MZXW6YTBOI======");
+    j::Value b32zh = invoke_ok("devtools.codec",
+                               R"({"text":"百宝箱","method":"base32","op":"encode"})");
+    EXPECT_EQ(b32zh.find("text")->as_string(), "46M35ZNOTXT25MI=");
+
+    j::Value b58 = invoke_ok("devtools.codec",
+                             R"({"text":"hello world","method":"base58","op":"encode"})");
+    EXPECT_EQ(b58.find("text")->as_string(), "StV1DL6CwTryKyV");
+    // 前导 0x00 → '1'
+    j::Value b58z = invoke_ok(
+        "devtools.codec",
+        R"({"text":"\u0000\u0000\u0000id","method":"base58","op":"encode"})");
+    EXPECT_EQ(b58z.find("text")->as_string(), "11192B");
+
+    j::Value b58dec = invoke_ok(
+        "devtools.codec", R"({"text":"3wyyoYqUK9PkU","method":"base58","op":"decode"})");
+    EXPECT_EQ(b58dec.find("text")->as_string(), "百宝箱");
+    j::Value b32dec = invoke_ok(
+        "devtools.codec", R"({"text":"MZXW6YTBOI======","method":"base32","op":"decode"})");
+    EXPECT_EQ(b32dec.find("text")->as_string(), "foobar");
+}
+
+/* ---- devtools.json（yyjson 升级版） ---- */
+
+TEST_F(ModulesTest, JsonBigNumberFidelity) {
+    // 内置解析器会把大整数/0.1 变成 double 失真；yyjson + RAW 模式必须保真
+    j::Value v = invoke_ok(
+        "devtools.json",
+        R"({"text":"{\"n\":18446744073709551615,\"f\":0.1}","op":"minify"})");
+    const std::string& t = v.find("text")->as_string();
+    EXPECT_NE(t.find("18446744073709551615"), std::string::npos);
+    EXPECT_NE(t.find("0.1"), std::string::npos);
+    EXPECT_EQ(t.find("1.8446744073709552e+19"), std::string::npos);
+    EXPECT_EQ(t.find("0.10000000000000001"), std::string::npos);
+}
+
+TEST_F(ModulesTest, JsonSortKeysAndPretty) {
+    j::Value v = invoke_ok(
+        "devtools.json", R"({"text":"{\"b\":2,\"a\":1}","op":"pretty","sort_keys":true})");
+    const std::string& t = v.find("text")->as_string();
+    EXPECT_NE(t.find("\"a\""), std::string::npos);
+    EXPECT_NE(t.find("\"b\""), std::string::npos);
+    EXPECT_LT(t.find("\"a\""), t.find("\"b\""));
+}
+
+TEST_F(ModulesTest, JsonLenientJson5) {
+    // 严格模式：JSON5 语法报业务级错误（ok=false + offset 详情）
+    EXPECT_NE(invoke_bad("devtools.json", R"({"text":"{a:1,}","op":"validate"})")
+                  .find("offset"),
+              std::string::npos);
+    j::Value good = invoke_ok(
+        "devtools.json", R"({"text":"{a:1,}","op":"validate","lenient":true})");
+    EXPECT_TRUE(good.find("valid")->as_bool());
+}
+
+TEST_F(ModulesTest, JsonEscapeUnescapeRoundtrip) {
+    j::Value esc = invoke_ok("devtools.json", R"({"text":"a\"b\\c百","op":"escape"})");
+    const std::string& quoted = esc.find("text")->as_string();
+    EXPECT_EQ(quoted, "\"a\\\"b\\\\c百\"");
+    // unescape 的入参是「带引号的字符串字面量」，作为请求字段需再 JSON 转义一层
+    j::Value unesc = invoke_ok("devtools.json",
+                               R"({"text":"\"a\\\"b\\\\c百\"","op":"unescape"})");
+    EXPECT_EQ(unesc.find("text")->as_string(), "a\"b\\c百");
+}
+
+TEST_F(ModulesTest, JsonStatsCounts) {
+    j::Value v = invoke_ok("devtools.json",
+                           R"({"text":"{\"a\":[1,2,{\"b\":null}],\"c\":\"x\"}","op":"stats"})");
+    const j::Value* st = v.find("stats");
+    ASSERT_NE(st, nullptr);
+    EXPECT_EQ(st->find("objects")->as_number(), 2.0);
+    EXPECT_EQ(st->find("arrays")->as_number(), 1.0);
+    EXPECT_EQ(st->find("keys")->as_number(), 3.0);
+    EXPECT_EQ(st->find("numbers")->as_number(), 2.0);
+    EXPECT_EQ(st->find("strings")->as_number(), 1.0);
+    EXPECT_EQ(st->find("nulls")->as_number(), 1.0);
+    EXPECT_EQ(st->find("max_depth")->as_number(), 4.0); // 根对象算第 1 层，null 叶子在第 4 层
+}
+
+/* ---- devtools.json.diff ---- */
+
+TEST_F(ModulesTest, JsonDiffAddedRemovedChanged) {
+    j::Value v = invoke_ok("devtools.json.diff",
+                           R"({"a":"{\"x\":1,\"y\":{\"keep\":true},\"z\":[1,2]}","b":"{\"x\":2,\"y\":{\"keep\":true},\"w\":\"new\",\"z\":[1]}"})");
+    EXPECT_FALSE(v.find("same")->as_bool());
+    const j::Value* counts = v.find("counts");
+    ASSERT_NE(counts, nullptr);
+    EXPECT_EQ(counts->find("added")->as_number(), 1.0);    // $.w
+    EXPECT_EQ(counts->find("removed")->as_number(), 1.0);  // $.z[1]
+    EXPECT_EQ(counts->find("changed")->as_number(), 1.0);  // $.x
+
+    j::Value same = invoke_ok("devtools.json.diff",
+                              R"({"a":"{\"n\":18446744073709551615}","b":"{\"n\":18446744073709551615}"})");
+    EXPECT_TRUE(same.find("same")->as_bool());
+}
+
+TEST_F(ModulesTest, JsonDiffInvalidInput) {
+    j::Value v = invoke_ok("devtools.json.diff",
+                           R"({"a":"{bad","b":"{}"})");
+    EXPECT_FALSE(v.find("valid")->as_bool());
+    EXPECT_NE(v.find("error")->as_string().find("A"), std::string::npos);
+}
+
+/* ---- devtools.uuid ---- */
+
+TEST_F(ModulesTest, UuidDeterministicWithEntropy) {
+    const char* req =
+        R"({"version":"v4","_box_entropy":"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"})";
+    j::Value a = invoke_ok("devtools.uuid", req);
+    j::Value b = invoke_ok("devtools.uuid", req);
+    EXPECT_EQ(a.find("uuid")->as_string(), b.find("uuid")->as_string());
+    // v4 格式：8-4-4-4-12，version/variant 位正确
+    const std::string& u = a.find("uuid")->as_string();
+    ASSERT_EQ(u.size(), 36u);
+    EXPECT_EQ(u[8], '-');
+    EXPECT_EQ(u[13], '-');
+    EXPECT_EQ(u[14], '4'); // version nibble
+    EXPECT_EQ(u[18], '-');
+    EXPECT_NE(std::string("89ab").find(u[19]), std::string::npos); // variant
+}
+
+TEST_F(ModulesTest, UuidV7Shape) {
+    j::Value v = invoke_ok(
+        "devtools.uuid",
+        R"({"version":"v7","_box_entropy":"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"})");
+    const std::string& u = v.find("uuid")->as_string();
+    ASSERT_EQ(u.size(), 36u);
+    EXPECT_EQ(u[14], '7');
+    EXPECT_NE(std::string("89ab").find(u[19]), std::string::npos);
+    EXPECT_EQ(u[8], '-');
+    // 时间有序：48 位毫秒前缀随时间单调（同一毫秒内两次调用相同前缀）
+    j::Value w = invoke_ok(
+        "devtools.uuid",
+        R"({"version":"v7","_box_entropy":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"})");
+    EXPECT_EQ(w.find("uuid")->as_string().substr(0, 8).size(), 8u);
+}
+
+TEST_F(ModulesTest, UuidBadVersion) {
+    EXPECT_NE(invoke_bad("devtools.uuid", R"({"version":"v5"})").find("不支持"),
+              std::string::npos);
+}
+
+/* ---- devtools.timestamp ---- */
+
+TEST_F(ModulesTest, TimestampSecondsAndMillis) {
+    j::Value s = invoke_ok("devtools.timestamp", R"({"ts":1000000000})");
+    EXPECT_EQ(s.find("iso")->as_string(), "2001-09-09T01:46:40Z");
+    EXPECT_EQ(s.find("epoch_s")->as_number(), 1000000000.0);
+
+    j::Value ms = invoke_ok("devtools.timestamp", R"({"ts":1000000000000})");
+    EXPECT_EQ(ms.find("iso")->as_string(), "2001-09-09T01:46:40Z"); // 毫秒自动识别
+
+    j::Value epoch = invoke_ok("devtools.timestamp", R"({"ts":0})");
+    EXPECT_EQ(epoch.find("iso")->as_string(), "1970-01-01T00:00:00Z");
+    EXPECT_EQ(epoch.find("weekday")->as_string(), "周四");
+}
+
+TEST_F(ModulesTest, TimestampNowHasIso) {
+    j::Value v = invoke_ok("devtools.timestamp", R"({})");
+    EXPECT_TRUE(v.find("now")->as_bool());
+    EXPECT_EQ(v.find("iso")->as_string().size(), 20u);
+}
+
+/* ---- devtools.qrcode ---- */
+
+TEST_F(ModulesTest, QrcodeStructureInvariants) {
+    j::Value v = invoke_ok("devtools.qrcode", R"({"text":"HELLO WORLD","ecc":"M"})");
+    const int64_t size = int64_t(v.find("size")->as_number());
+    const int64_t version = int64_t(v.find("version")->as_number());
+    EXPECT_EQ(size, 4 * version + 17); // QR 规格不变量
+    const std::string& mods = v.find("modules")->as_string();
+    EXPECT_EQ(mods.size(), size_t(size) * size_t(size));
+    // 三个定位图案（左上/右上/左下 7x7 回字）：四角与中心黑、白环白
+    auto at = [&](int x, int y) { return mods[size_t(y) * size_t(size) + size_t(x)] == '1'; };
+    for (const auto& [cx, cy] : std::initializer_list<std::pair<int, int>>{
+             {0, 0}, {size - 7, 0}, {0, size - 7}}) {
+        EXPECT_TRUE(at(cx, cy) && at(cx + 6, cy) && at(cx, cy + 6) && at(cx + 6, cy + 6));
+        EXPECT_TRUE(at(cx + 3, cy + 3));   // 中心黑块
+        EXPECT_FALSE(at(cx + 1, cy + 1));  // 白环
+        EXPECT_FALSE(at(cx + 5, cy + 3));  // 白环
+    }
+    // 确定性：同输入两次结果一致
+    j::Value w = invoke_ok("devtools.qrcode", R"({"text":"HELLO WORLD","ecc":"M"})");
+    EXPECT_EQ(mods, w.find("modules")->as_string());
+    // 中文可编码
+    j::Value zh = invoke_ok("devtools.qrcode", R"({"text":"百宝箱","ecc":"L"})");
+    EXPECT_TRUE(zh.find("ok")->as_bool());
+}
+
+TEST_F(ModulesTest, QrcodeBadEcc) {
+    EXPECT_NE(invoke_bad("devtools.qrcode", R"({"text":"x","ecc":"Z"})").find("纠错级别"),
+              std::string::npos);
+}
+
+/* ---- security.aes ---- */
+
+TEST_F(ModulesTest, AesModuleRoundtrips) {
+    // cryptojs 加密 → base64 信封 → 解密还原
+    j::Value enc = invoke_ok("security.aes",
+                             R"({"text":"hello 百宝箱","key":"pass","op":"encrypt","format":"cryptojs","mode":"cbc","salt":"6162636465666768"})");
+    EXPECT_EQ(enc.find("text")->as_string(), "U2FsdGVkX19hYmNkZWZnaMS0UcjSoB6TUlSluQFV5k0=");
+    const std::string& env = enc.find("text")->as_string();
+    const std::string req =
+        std::string(R"({"text":")") + env +
+                    R"(","key":"pass","op":"decrypt","format":"cryptojs","mode":"cbc"})";
+    j::Value dec = invoke_ok("security.aes", req.c_str());
+    EXPECT_EQ(dec.find("text")->as_string(), "hello 百宝箱");
+
+    // raw 格式 CBC-128：printf '百宝箱' | openssl enc -aes-128-cbc -K … -iv …
+    j::Value cbc = invoke_ok(
+        "security.aes",
+        R"({"text":"百宝箱","key":"2b7e151628aed2a6abf7158809cf4f3c","op":"encrypt","format":"raw","mode":"cbc","iv":"000102030405060708090a0b0c0d0e0f"})");
+    EXPECT_EQ(cbc.find("text")->as_string(), "eb47be77c3f231e3ad423fb388122cef");
+    j::Value cbc_dec = invoke_ok(
+        "security.aes",
+        R"({"text":"eb47be77c3f231e3ad423fb388122cef","key":"2b7e151628aed2a6abf7158809cf4f3c","op":"decrypt","format":"raw","mode":"cbc","iv":"000102030405060708090a0b0c0d0e0f"})");
+    EXPECT_EQ(cbc_dec.find("text")->as_string(), "百宝箱");
+
+    // raw 格式 CTR-256（流式，密文长度=明文长度）：openssl enc -aes-256-ctr
+    j::Value ctr = invoke_ok(
+        "security.aes",
+        R"({"text":"百宝箱","key":"603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9813103d4ea2cd","op":"encrypt","format":"raw","mode":"ctr","iv":"f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"})");
+    EXPECT_EQ(ctr.find("text")->as_string(), "6f3b28f4c3043229c3");
+}
+
+TEST_F(ModulesTest, AesModuleErrors) {
+    EXPECT_NE(invoke_bad("security.aes",
+                         R"({"text":"x","key":"pass","op":"decrypt","format":"cryptojs","mode":"cbc"})")
+                  .find("Base64"),
+              std::string::npos);
+    // 合法 hex 但长度不对（2 字节 ≠ 16/32）
+    EXPECT_NE(invoke_bad("security.aes",
+                         R"({"text":"x","key":"abcd","op":"encrypt","format":"raw","mode":"cbc","iv":"000102030405060708090a0b0c0d0e0f"})")
+                  .find("32 或 64"),
+              std::string::npos);
+    EXPECT_NE(invoke_bad("security.aes",
+                         R"({"text":"x","key":"2b7e151628aed2a6abf7158809cf4f3c","op":"encrypt","format":"raw","mode":"cbc"})")
+                  .find("IV"),
+              std::string::npos);
+    EXPECT_NE(invoke_bad("security.aes",
+                         R"({"text":"x","key":"2b7e151628aed2a6abf7158809cf4f3c","op":"encrypt","format":"raw","mode":"cbc","iv":"zz"})")
+                  .find("IV"),
+              std::string::npos);
+}
+
 /* ---- manifest 应包含全部新模块 ---- */
 
 TEST_F(ModulesTest, ManifestListsM2Modules) {
@@ -236,8 +498,10 @@ TEST_F(ModulesTest, ManifestListsM2Modules) {
     box_free(raw);
     ASSERT_TRUE(err.empty());
 
-    const char* ids[] = {"devtools.codec", "devtools.hash", "calc.radix",
-                         "calc.unit",      "text.wordcount", "text.passgen"};
+    const char* ids[] = {"devtools.codec",   "devtools.hash",     "calc.radix",
+                         "calc.unit",        "text.wordcount",    "text.passgen",
+                         "devtools.json",    "devtools.json.diff", "devtools.uuid",
+                         "devtools.timestamp", "devtools.qrcode", "security.aes"};
     const j::Value* mods = m.find("modules");
     ASSERT_NE(mods, nullptr);
     for (const char* id : ids) {

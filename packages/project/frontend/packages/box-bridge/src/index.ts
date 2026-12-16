@@ -84,6 +84,21 @@ export class BoxError extends Error {
   }
 }
 
+// ---- 熵注入 ----
+
+/**
+ * 每次 invoke 注入 32 字节加密熵（hex），供核心模块做随机数/盐/IV。
+ * `_box_` 前缀是桥接元数据约定：模块读取，不出现在结果里；
+ * 调用方显式传入 `_box_entropy` 时（如测试固定熵）不覆盖。
+ */
+function randomEntropyHex(): string {
+  const bytes = new Uint8Array(32)
+  crypto.getRandomValues(bytes)
+  let hex = ''
+  for (const b of bytes) hex += b.toString(16).padStart(2, '0')
+  return hex
+}
+
 // ---- 桥 ----
 
 export class WasmBox {
@@ -122,8 +137,11 @@ export class WasmBox {
    * 业务级失败（如 JSON 语法错误）在响应体里，由调用方展示。
    */
   invoke(moduleId: string, request: unknown): any {
+    const req: Record<string, unknown> =
+      request && typeof request === 'object' ? { ...(request as Record<string, unknown>) } : {}
+    if (!('_box_entropy' in req)) req._box_entropy = randomEntropyHex()
     const mPtr = this.mod.stringToNewUTF8(moduleId)
-    const rPtr = this.mod.stringToNewUTF8(JSON.stringify(request ?? {}))
+    const rPtr = this.mod.stringToNewUTF8(JSON.stringify(req))
     try {
       const outPtr = this.mod._box_invoke(this.rt, mPtr, rPtr)
       if (!outPtr) this.fail(`box_invoke(${moduleId})`)

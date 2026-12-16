@@ -41,11 +41,14 @@ int invoke(const char* request_json, char** out_response_json) {
         hex = box::hash::sha1_hex(text->as_string());
     } else if (algo == "sha256") {
         hex = box::hash::sha256_hex(text->as_string());
+    } else if (algo == "sha512") {
+        hex = box::hash::sha512_hex(text->as_string());
     } else {
         // 业务级失败：作为可展示结果返回，而不是只报错
         Value resp = Value::object();
         resp.set("ok", false);
-        resp.set("error", "不支持的哈希算法 '" + algo + "'（可选：md5 / sha1 / sha256）");
+        resp.set("error",
+                 "不支持的哈希算法 '" + algo + "'（可选：md5 / sha1 / sha256 / sha512）");
         *out_response_json = box::dup_cstr(resp.dump());
         return *out_response_json ? BOX_OK : BOX_ERR_INTERNAL;
     }
@@ -64,7 +67,7 @@ static const box::Module box_module_hash = {
     "devtools",
     "文本哈希",
     R"([{"name":"text","type":"string","multiline":true,"required":true},
-        {"name":"algo","type":"string","options":["md5","sha1","sha256"],"default":"sha256"}])",
+        {"name":"algo","type":"string","options":["md5","sha1","sha256","sha512"],"default":"sha256"}])",
     R"({"type":"string","copyable":true})",
     &invoke,
 };

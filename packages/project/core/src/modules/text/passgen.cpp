@@ -66,10 +66,35 @@ int invoke(const char* request_json, char** out_response_json) {
         return *out_response_json ? BOX_OK : BOX_ERR_INTERNAL;
     }
 
-    // 种子：显式传 seed 时完全可复现；不传则用时间与地址熵混合
+    // 种子：显式传 seed 时完全可复现；否则优先用桥接注入的 _box_entropy（真随机）；
+    // 都没有时退回时间×地址混合
     uint64_t state = [&] {
         const Value* s = req.find("seed");
         if (s) return uint64_t(int64_t(s->as_number(0)));
+        if (const Value* e = req.find("_box_entropy"); e && e->is_string()) {
+            const std::string& hex = e->as_string();
+            const auto hv = [](char c) {
+                if (c >= '0' && c <= '9') return c - '0';
+                if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+                if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+                return -1;
+            };
+            if (hex.size() >= 32) {
+                uint64_t a = 0, b = 0;
+                bool ok = true;
+                for (int i = 0; i < 16 && ok; i++) {
+                    const int v = hv(hex[i]);
+                    if (v < 0) ok = false;
+                    else a = (a << 4) | uint64_t(v);
+                }
+                for (int i = 16; i < 32 && ok; i++) {
+                    const int v = hv(hex[i]);
+                    if (v < 0) ok = false;
+                    else b = (b << 4) | uint64_t(v);
+                }
+                if (ok) return a ^ b;
+            }
+        }
         return uint64_t(std::time(nullptr)) ^
                reinterpret_cast<uintptr_t>(&pool); // NOLINT(performance-no-int-to-ptr)
     }();

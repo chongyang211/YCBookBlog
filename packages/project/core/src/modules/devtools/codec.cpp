@@ -3,9 +3,11 @@
 #include "box/box.h"
 #include "support/json.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -82,6 +84,136 @@ bool b64_decode(const std::string& in, std::string* out, std::string* err) {
             out->push_back(char((buf >> bits) & 0xFF));
         }
     }
+    return true;
+}
+
+/* ---- Base32：RFC 4648 标准字母表（A–Z2–7）+ '=' 填充 ---- */
+
+std::string b32_encode(const std::string& in) {
+    static const char* k_tab = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    std::string out;
+    out.reserve((in.size() + 4) / 5 * 8);
+    uint32_t buf = 0;
+    int bits = 0;
+    for (unsigned char c : in) {
+        buf = (buf << 8) | c;
+        bits += 8;
+        while (bits >= 5) {
+            bits -= 5;
+            out.push_back(k_tab[(buf >> bits) & 31]);
+        }
+    }
+    if (bits > 0) {
+        out.push_back(k_tab[(buf << (5 - bits)) & 31]);
+    }
+    while (out.size() % 8 != 0) out.push_back('=');
+    return out;
+}
+
+bool b32_decode(const std::string& in, std::string* out, std::string* err) {
+    static int8_t rev[256];
+    static bool init = false;
+    if (!init) {
+        for (int i = 0; i < 256; i++) rev[i] = -1;
+        const char* k_tab = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+        for (int i = 0; i < 32; i++) rev[uint8_t(k_tab[i])] = int8_t(i);
+        for (char c = 'a'; c <= 'z'; c++) rev[uint8_t(c)] = int8_t(c - 'a'); // 宽容小写
+        for (char c = '2'; c <= '7'; c++) rev[uint8_t(c)] = int8_t(c - '2' + 26); // RFC 4648
+        init = true;
+    }
+    std::string compact;
+    for (char c : in) {
+        if (c == '=' || c == '\n' || c == '\r' || c == ' ' || c == '\t') continue;
+        compact.push_back(c);
+    }
+    if (compact.size() % 8 == 1 || compact.size() % 8 == 3 || compact.size() % 8 == 6) {
+        *err = "Base32 长度非法";
+        return false;
+    }
+    out->clear();
+    uint32_t buf = 0;
+    int bits = 0;
+    for (char c : compact) {
+        const int8_t v = rev[uint8_t(c)];
+        if (v < 0) {
+            *err = std::string("非法 Base32 字符 '") + c + "'";
+            return false;
+        }
+        buf = (buf << 5) | uint32_t(v);
+        bits += 5;
+        if (bits >= 8) {
+            bits -= 8;
+            out->push_back(char((buf >> bits) & 0xFF));
+        }
+    }
+    return true;
+}
+
+/* ---- Base58：Bitcoin 字母表（无 0/O/I/l），前导 0x00 → '1' ---- */
+
+bool b58_decode(const std::string& in, std::string* out, std::string* err);
+
+std::string b58_encode(const std::string& in) {
+    static const char* k_tab =
+        "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+    size_t zeros = 0;
+    while (zeros < in.size() && uint8_t(in[zeros]) == 0) zeros++;
+    // 大数除 58：字节序高位在前的手工实现
+    std::vector<uint8_t> digits(in.begin() + ptrdiff_t(zeros), in.end());
+    std::string out;
+    if (!digits.empty()) {
+        while (!digits.empty()) {
+            uint32_t rem = 0;
+            std::vector<uint8_t> quot;
+            quot.reserve(digits.size());
+            for (uint8_t byte : digits) {
+                const uint32_t cur = rem * 256 + byte;
+                const uint8_t q = uint8_t(cur / 58);
+                rem = cur % 58;
+                if (!quot.empty() || q != 0) quot.push_back(q);
+            }
+            out.push_back(k_tab[rem]);
+            digits = std::move(quot);
+        }
+        std::reverse(out.begin(), out.end());
+    }
+    out.insert(0, zeros, '1');
+    return out;
+}
+
+bool b58_decode(const std::string& in, std::string* out, std::string* err) {
+    static int8_t rev[256];
+    static bool init = false;
+    if (!init) {
+        for (int i = 0; i < 256; i++) rev[i] = -1;
+        const char* k_tab =
+            "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+        for (int i = 0; i < 58; i++) rev[uint8_t(k_tab[i])] = int8_t(i);
+        init = true;
+    }
+    size_t ones = 0;
+    while (ones < in.size() && in[ones] == '1') ones++;
+    std::vector<uint8_t> digits; // 大数，高位在前（基 256 表示）
+    for (size_t i = ones; i < in.size(); i++) {
+        const int8_t v = rev[uint8_t(in[i])];
+        if (v < 0) {
+            *err = std::string("非法 Base58 字符 '") + in[i] + "'";
+            return false;
+        }
+        // digits = digits * 58 + v
+        uint32_t carry = uint32_t(v);
+        for (size_t k = digits.size(); k-- > 0;) {
+            const uint32_t cur = digits[k] * 58 + carry;
+            digits[k] = uint8_t(cur & 0xFF);
+            carry = cur >> 8;
+        }
+        while (carry > 0) {
+            digits.insert(digits.begin(), uint8_t(carry & 0xFF));
+            carry >>= 8;
+        }
+    }
+    out->assign(size_t(ones), '\0');
+    out->append(digits.begin(), digits.end());
     return true;
 }
 
@@ -193,12 +325,16 @@ int invoke(const char* request_json, char** out_response_json) {
     std::string result;
     if (op == "encode") {
         if (method == "base64") result = b64_encode(text->as_string());
+        else if (method == "base32") result = b32_encode(text->as_string());
+        else if (method == "base58") result = b58_encode(text->as_string());
         else if (method == "url") result = url_encode(text->as_string());
         else if (method == "hex") result = hex_encode(text->as_string());
         else {
             Value resp = Value::object();
             resp.set("ok", false);
-            resp.set("error", "不支持的编码方式 '" + method + "'（可选：base64 / url / hex）");
+            resp.set("error",
+                     "不支持的编码方式 '" + method +
+                         "'（可选：base64 / base32 / base58 / url / hex）");
             *out_response_json = box::dup_cstr(resp.dump());
             return *out_response_json ? BOX_OK : BOX_ERR_INTERNAL;
         }
@@ -206,12 +342,16 @@ int invoke(const char* request_json, char** out_response_json) {
         std::string derr;
         bool ok = false;
         if (method == "base64") ok = b64_decode(text->as_string(), &result, &derr);
+        else if (method == "base32") ok = b32_decode(text->as_string(), &result, &derr);
+        else if (method == "base58") ok = b58_decode(text->as_string(), &result, &derr);
         else if (method == "url") ok = url_decode(text->as_string(), &result, &derr);
         else if (method == "hex") ok = hex_decode(text->as_string(), &result, &derr);
         else {
             Value resp = Value::object();
             resp.set("ok", false);
-            resp.set("error", "不支持的解码方式 '" + method + "'（可选：base64 / url / hex）");
+            resp.set("error",
+                     "不支持的解码方式 '" + method +
+                         "'（可选：base64 / base32 / base58 / url / hex）");
             *out_response_json = box::dup_cstr(resp.dump());
             return *out_response_json ? BOX_OK : BOX_ERR_INTERNAL;
         }
@@ -244,7 +384,7 @@ static const box::Module box_module_codec = {
     "devtools",
     "编码转换",
     R"([{"name":"text","type":"string","multiline":true,"required":true},
-        {"name":"method","type":"string","options":["base64","url","hex"],"default":"base64"},
+        {"name":"method","type":"string","options":["base64","base32","base58","url","hex"],"default":"base64"},
         {"name":"op","type":"string","options":["encode","decode"],"default":"encode"}])",
     R"({"type":"string","copyable":true})",
     &invoke,

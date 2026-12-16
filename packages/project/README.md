@@ -8,10 +8,18 @@
 - **M0 骨架已完成**：C ABI 契约（`core/include/box/box.h`）、模块注册表、
   manifest（11 个分类）、内置极简 JSON、GoogleTest 单测、冒烟程序
 - **M1 垂直切片已完成**：wasm 桥（`frontend/packages/box-bridge`）+ Vue3 壳
-  （`frontend/apps/web`，Vite 热更新调试）+ `devtools.json.pretty` 浏览器可见可点
+  （`frontend/apps/web`，Vite 热更新调试），浏览器可见可点
 - **M2 工具框架铺量已完成**：通用渲染器四种（文本/多行、数字滑条、下拉选择、开关，
   另加 number 输入）+ P0 工具六件（编码转换 / 文本哈希 / 进制转换 / 单位换算 /
-  字数统计 / 密码生成器），单测 35/35；新增工具只写核心侧，前端零改动
+  字数统计 / 密码生成器）；新增工具只写核心侧，前端零改动
+- **开发工具 P0 批已完成**（plan/01 已批准实施）：yyjson/qrcodegen/tiny-AES 三库
+  vendor 进 `core/third_party/`（登记见 `core/third_party/NOTICE.md`）；
+  新增 devtools.json（格式化/压缩/校验/转义/统计，数字保真 + JSON5 宽松读 + 键排序，
+  替代原 devtools.json.pretty）、devtools.json.diff、devtools.uuid（v4/v7）、
+  devtools.timestamp、devtools.qrcode、security.aes（分类转 live）；hash 增
+  SHA-512/HMAC-SHA256/CRC32，codec 增 base32/base58；桥接层每次 invoke 注入
+  32 字节熵（`_box_entropy`），passgen 与 AES 盐/IV 复用；qrcode 结果由前端 canvas
+  点阵渲染；单测 67/67
 - 游戏接口（`box_game_*`）与长任务接口（`box_task_*`）契约已定，实现分别等 M3/M4
 - 桌面壳（Tauri）/移动壳（Capacitor）属 M1+ 后续里程碑
 
@@ -21,22 +29,27 @@
 project/
 ├─ plan/
 │  ├─ 00.百宝箱技术设计方案.md   # 单一事实来源
-│  ├─ 01.开发工具设计方案.md     # draft：JSON/加解密/二维码，开源库选型
+│  ├─ 01.开发工具设计方案.md     # 已批准实施：JSON/加解密/二维码 P0 批落地
 │  ├─ 02.游戏盒设计方案.md       # draft：现成项目评估、候选品类、待拍板
 │  └─ 03.文件助手设计方案.md     # draft：任务字节通道、核心/宿主落位规则
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/
 │  │  ├─ abi/                 # box_api.cpp（ABI 实现 + manifest）+ registry.hpp
-│  │  ├─ support/             # json.hpp/cpp + hash.hpp/cpp（MD5/SHA-1/SHA-256）
-│  │  └─ modules/
-│  │     ├─ devtools/         # hello / json_pretty / hash / codec
-│  │     ├─ calc/             # radix / unit
-│  │     └─ text/             # wordcount / passgen
+│  │  ├─ support/             # json + hash（MD5/SHA-1/SHA-256/SHA-512/HMAC/CRC32）
+│  │  │                       # + crypto（AES-128/256、CryptoJS 信封、PBKDF2）
+│  │  ├─ modules/
+│  │  │  ├─ devtools/         # hello / json / json.diff / hash / codec / uuid
+│  │  │  │                    # / timestamp / qrcode
+│  │  │  ├─ security/         # aes
+│  │  │  ├─ calc/             # radix / unit
+│  │  │  └─ text/             # wordcount / passgen
+│  ├─ third_party/            # yyjson / qrcodegen / tiny-aes + NOTICE.md（来源/版本/许可/本地补丁）
 │  ├─ tests/                  # GoogleTest
 │  └─ apps/smoke.cpp          # 冒烟程序
 ├─ frontend/                  # npm workspaces 根
-│  ├─ packages/box-bridge/    # wasm 桥（六端同一份 TS，无生成文件，factory 注入）
+│  ├─ packages/box-bridge/    # wasm 桥（六端同一份 TS，无生成文件，factory 注入，
+│  │                          # invoke 自动注入 _box_entropy 熵）
 │  └─ apps/web/               # Vue3 + Vite 主站（hash 路由 /、/c/:分类、/t/:工具）
 ├─ scripts/
 │  ├─ build.sh                # 核心：配置 + 构建 + 单测 + 冒烟
@@ -51,7 +64,7 @@ project/
 ## 快速开始
 
 ```bash
-# 核心：构建 + 35 个单测 + 冒烟（要求 CMake ≥ 3.21、C++17）
+# 核心：构建 + 67 个单测 + 冒烟（要求 CMake ≥ 3.21、C++17）
 ./scripts/build.sh
 
 # wasm：编译核心为 web 应用产物（要求 emsdk/ 已装好，或系统有 emcc）
@@ -69,7 +82,7 @@ cd frontend/apps/web && npm run dev     # http://localhost:5180
 产物是 arm64 Mach-O（Debug），可直接下断点：
 
 ```bash
-./scripts/build.sh                      # 配置 + 构建 + 35 个单测 + 冒烟
+./scripts/build.sh                      # 配置 + 构建 + 67 个单测 + 冒烟
 cmake --build build -j8 && ./build/box_smoke   # 改代码后增量构建，不重跑单测
 lldb build/box_tests -- --gtest_filter='ModulesTest.*'   # 断点在 core/src/ 里直接生效
 ```
@@ -100,6 +113,8 @@ API 不可用（文件助手的保存要走壳桥，见 `plan/03`）。
 
 ## 已知取舍
 
-- 内置 JSON 的非整数序列化用 `%.17g`（非最短表示），后续换 yyjson 后解决
+- JSON 工具族已直用 yyjson（数字保真、JSON5 宽松读）；ABI 层与 manifest 仍用内置
+  `box::json::Value`（保序、零依赖），两条路径职责不同
+- tiny-AES 的 `aes.h` 有本地补丁（`AES128` 宏改 ifndef 包裹），见 `core/third_party/NOTICE.md`
 - `box_game_*` / `box_task_*` 为契约桩实现，返回 `BOX_ERR_NOT_FOUND` / NULL
 - wasm 导出全部 `box_*` 接口（含 game/task），但桥接层 M1 只封装 list/invoke
