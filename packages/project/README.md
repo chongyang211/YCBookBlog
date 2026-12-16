@@ -51,7 +51,7 @@ project/
 ## 快速开始
 
 ```bash
-# 核心：构建 + 16 个单测 + 冒烟（要求 CMake ≥ 3.21、C++17）
+# 核心：构建 + 35 个单测 + 冒烟（要求 CMake ≥ 3.21、C++17）
 ./scripts/build.sh
 
 # wasm：编译核心为 web 应用产物（要求 emsdk/ 已装好，或系统有 emcc）
@@ -60,6 +60,36 @@ project/
 # 前端：首次先在 frontend/ 下 npm install，然后
 cd frontend/apps/web && npm run dev     # http://localhost:5180
 ```
+
+## 桌面端调试（macOS arm64 等）
+
+桌面壳（Tauri）尚未创建，目前分两层：
+
+**1. 核心原生调试（现在可用）**——`./scripts/build.sh` 用本机编译器出原生二进制，
+产物是 arm64 Mach-O（Debug），可直接下断点：
+
+```bash
+./scripts/build.sh                      # 配置 + 构建 + 35 个单测 + 冒烟
+cmake --build build -j8 && ./build/box_smoke   # 改代码后增量构建，不重跑单测
+lldb build/box_tests -- --gtest_filter='ModulesTest.*'   # 断点在 core/src/ 里直接生效
+```
+
+**2. 桌面窗口调试（Tauri 壳已搭好，需 Rust 工具链）**——壳在
+`frontend/apps/web/src-tauri/`（极薄：无业务代码，窗口标题「百宝箱」）。
+未装 Rust 时先 `brew install rustup && rustup-init` 或 `curl https://sh.rustup.rs | sh`
+（Tauri 2.13 生成的工程要求 Rust ≥ 1.92，装最新稳定版即可），然后：
+
+```bash
+cd frontend/apps/web
+npm run desktop:dev     # 原生窗口 + 前端热更新（= tauri dev，先起 vite 再编译 Rust）
+npm run desktop:build   # 出 .app/.dmg（= tauri build，产物在 src-tauri/target/release/bundle/）
+```
+
+首次编译要联网拉 crates（约几分钟）；之后增量编译。Web 检查器可调 wasm。
+注意：macOS 上 Tauri 用 WKWebView（不是 Chromium），`showSaveFilePicker` 等仅在 Chromium 的
+API 不可用（文件助手的保存要走壳桥，见 `plan/03`）。
+
+**最快的 UI 调试循环仍是浏览器**：`npm run dev` + 改核心后跑 `./scripts/build-wasm.sh`。
 
 ## 新增一个工具模块
 
