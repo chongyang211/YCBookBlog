@@ -488,6 +488,142 @@ TEST_F(ModulesTest, AesModuleErrors) {
               std::string::npos);
 }
 
+/* ---- devtools.json.codegen（P1） ---- */
+
+TEST_F(ModulesTest, CodegenTsNested) {
+    j::Value v = invoke_ok(
+        "devtools.json.codegen",
+        R"({"text":"{\"user_id\":1,\"name\":\"tom\",\"tags\":[\"a\"],\"addr\":{\"city\":\"北京\"}}","lang":"ts","root":"User"})");
+    const std::string& t = v.find("text")->as_string();
+    EXPECT_NE(t.find("export interface User {"), std::string::npos);
+    EXPECT_NE(t.find("userId: number;"), std::string::npos);   // snake → camel
+    EXPECT_NE(t.find("name: string;"), std::string::npos);
+    EXPECT_NE(t.find("tags: string[];"), std::string::npos);
+    EXPECT_NE(t.find("export interface UserAddr {"), std::string::npos);
+    EXPECT_NE(t.find("city: string;"), std::string::npos);
+}
+
+TEST_F(ModulesTest, CodegenGoWithJsonTags) {
+    j::Value v = invoke_ok("devtools.json.codegen",
+                           R"({"text":"{\"lat\":1.5}","lang":"go"})");
+    const std::string& t = v.find("text")->as_string();
+    EXPECT_NE(t.find("type Root struct {"), std::string::npos);
+    EXPECT_NE(t.find("Lat float64 `json:\"lat\"`"), std::string::npos);
+}
+
+TEST_F(ModulesTest, CodegenPythonNullableAndNull) {
+    j::Value v = invoke_ok("devtools.json.codegen",
+                           R"({"text":"{\"name\":null,\"ok\":true}","lang":"python"})");
+    const std::string& t = v.find("text")->as_string();
+    EXPECT_NE(t.find("name: Optional[Any]"), std::string::npos); // 单层包裹
+    EXPECT_NE(t.find("ok: bool"), std::string::npos);
+    EXPECT_EQ(t.find("Optional[Optional"), std::string::npos);
+}
+
+TEST_F(ModulesTest, CodegenBadLangAndBadJson) {
+    EXPECT_NE(invoke_bad("devtools.json.codegen", R"({"text":"{}","lang":"rust"})")
+                  .find("不支持的目标语言"),
+              std::string::npos);
+    EXPECT_NE(invoke_bad("devtools.json.codegen", R"({"text":"{bad","lang":"ts"})")
+                  .find("offset"),
+              std::string::npos);
+}
+
+/* ---- devtools.jwt（P1） ---- */
+
+TEST_F(ModulesTest, JwtDecodeAndVerify) {
+    // python3 hmac 签发的标准 HS256 token
+    const char* tok =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6Ilx1NzY3ZVx1NWI5ZFx1N2JiMSIsImlhdCI6MTcwMDAwMDAwMCwiZXhwIjo0MTAyNDQ0ODAwfQ.6menzbhiGEs0GoBfLtzThkj5lSYDvMRsDp5OFeh82hM";
+    const std::string req = std::string(R"({"token":")") + tok + R"(","key":"secret"})";
+    j::Value v = invoke_ok("devtools.jwt", req.c_str());
+    EXPECT_EQ(v.find("alg")->as_string(), "HS256");
+    const j::Value* payload = v.find("payload");
+    ASSERT_NE(payload, nullptr);
+    EXPECT_EQ(payload->find("sub")->as_string(), "1234567890");
+    EXPECT_EQ(payload->find("name")->as_string(), "百宝箱");
+    EXPECT_EQ(payload->find("iat")->as_string(), "2023-11-14T22:13:20Z"); // 时间可读化
+    EXPECT_EQ(v.find("verified")->as_bool(), true);
+
+    // 篡改 payload（保留原签名）→ 验签失败
+    const char* tampered =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJoYWNrIiwiaWF0IjoxNzAwMDAwMDAwfQ.6menzbhiGEs0GoBfLtzThkj5lSYDvMRsDp5OFeh82hM";
+    j::Value bad = invoke_ok("devtools.jwt",
+                             (std::string(R"({"token":")") + tampered + R"(","key":"secret"})").c_str());
+    EXPECT_FALSE(bad.find("verified")->as_bool());
+
+    // 不带 key：只解码不验签
+    j::Value dec = invoke_ok("devtools.jwt",
+                             (std::string(R"({"token":")") + tok + R"("})").c_str());
+    EXPECT_FALSE(dec.find("verified") != nullptr);
+}
+
+TEST_F(ModulesTest, JwtMalformedAndUnsupportedAlg) {
+    EXPECT_NE(invoke_bad("devtools.jwt", R"({"token":"abc.def"})").find("三段"),
+              std::string::npos);
+    // RS256 → 明确告知不做
+    j::Value rs = invoke_ok(
+        "devtools.jwt",
+        R"({"token":"eyJhbGciOiJSUzI1NiJ9.eyJhIjoxfQ.sig","key":"k"})");
+    EXPECT_NE(rs.find("error")->as_string().find("非对称"), std::string::npos);
+}
+
+/* ---- devtools.regex（P1） ---- */
+
+TEST_F(ModulesTest, RegexMatchGroupsAndReplace) {
+    j::Value v = invoke_ok(
+        "devtools.regex",
+        R"json({"pattern":"(\\d+)-(\\d+)","text":"a 12-34 b 56-78","replace":"$2/$1"})json");
+    EXPECT_EQ(v.find("count")->as_number(), 2.0);
+    const j::Value& m0 = v.find("matches")->items()[0];
+    EXPECT_EQ(m0.find("match")->as_string(), "12-34");
+    EXPECT_EQ(m0.find("groups")->items().size(), 2u);
+    EXPECT_EQ(m0.find("groups")->items()[0].as_string(), "12");
+    EXPECT_EQ(v.find("replaced")->as_string(), "a 34/12 b 78/56");
+}
+
+TEST_F(ModulesTest, RegexFlagsAndBadPattern) {
+    j::Value ci = invoke_ok("devtools.regex",
+                            R"({"pattern":"abc","text":"ABC abc","flags":"i"})");
+    EXPECT_EQ(ci.find("count")->as_number(), 2.0);
+    EXPECT_NE(invoke_bad("devtools.regex", R"({"pattern":"a(b","text":"x"})").find("编译失败"),
+              std::string::npos);
+    EXPECT_NE(invoke_bad("devtools.regex", R"({"pattern":"a","text":"a","flags":"q"})")
+                  .find("旗标"),
+              std::string::npos);
+}
+
+/* ---- devtools.cron（P1） ---- */
+
+TEST_F(ModulesTest, CronNextWeekdays) {
+    // 1730000000 = 2024-10-27T04:06:40Z（周日）；下一个 03:30 是周一 10-28
+    j::Value v = invoke_ok("devtools.cron",
+                           R"({"expr":"30 3 * * 1-5","count":3,"ts":1730000000})");
+    const j::Value* next = v.find("next");
+    ASSERT_NE(next, nullptr);
+    ASSERT_EQ(next->items().size(), 3u);
+    EXPECT_EQ(next->items()[0].find("iso")->as_string(), "2024-10-28T03:30:00Z");
+    EXPECT_EQ(next->items()[1].find("iso")->as_string(), "2024-10-29T03:30:00Z");
+}
+
+TEST_F(ModulesTest, CronSemanticsAndErrors) {
+    // dom+dow 同时受限 → 并集（Vixie 语义）；2 月 30 日永不执行
+    j::Value never = invoke_ok("devtools.cron",
+                               R"({"expr":"0 0 30 2 *","count":2,"ts":1730000000})");
+    EXPECT_EQ(never.find("next")->items().size(), 0u);
+    EXPECT_NE(never.find("note")->as_string().find("永不"), std::string::npos);
+
+    // 7 与 0 等价（周日）：0 0 * * 7 在周日命中
+    j::Value sun = invoke_ok("devtools.cron",
+                             R"({"expr":"0 0 * * 7","count":1,"ts":1730000000})");
+    EXPECT_EQ(sun.find("next")->items()[0].find("iso")->as_string(), "2024-11-03T00:00:00Z");
+
+    EXPECT_NE(invoke_bad("devtools.cron", R"({"expr":"61 * * * *"})").find("超出范围"),
+              std::string::npos);
+    EXPECT_NE(invoke_bad("devtools.cron", R"({"expr":"* * * *"})").find("5 个字段"),
+              std::string::npos);
+}
+
 /* ---- manifest 应包含全部新模块 ---- */
 
 TEST_F(ModulesTest, ManifestListsM2Modules) {
@@ -501,7 +637,9 @@ TEST_F(ModulesTest, ManifestListsM2Modules) {
     const char* ids[] = {"devtools.codec",   "devtools.hash",     "calc.radix",
                          "calc.unit",        "text.wordcount",    "text.passgen",
                          "devtools.json",    "devtools.json.diff", "devtools.uuid",
-                         "devtools.timestamp", "devtools.qrcode", "security.aes"};
+                         "devtools.timestamp", "devtools.qrcode", "security.aes",
+                         "devtools.json.codegen", "devtools.jwt", "devtools.regex",
+                         "devtools.cron"};
     const j::Value* mods = m.find("modules");
     ASSERT_NE(mods, nullptr);
     for (const char* id : ids) {

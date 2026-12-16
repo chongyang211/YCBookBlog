@@ -18,6 +18,10 @@ add_library(box_core OBJECT
     src/modules/devtools/hello.cpp
     src/modules/devtools/json.cpp
     src/modules/devtools/json_diff.cpp
+    src/modules/devtools/json_codegen.cpp
+    src/modules/devtools/jwt.cpp
+    src/modules/devtools/regex.cpp
+    src/modules/devtools/cron.cpp
     src/modules/devtools/hash.cpp
     src/modules/devtools/codec.cpp
     src/modules/devtools/uuid.cpp

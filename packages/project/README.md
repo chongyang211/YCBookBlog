@@ -20,6 +20,13 @@
   SHA-512/HMAC-SHA256/CRC32，codec 增 base32/base58；桥接层每次 invoke 注入
   32 字节熵（`_box_entropy`），passgen 与 AES 盐/IV 复用；qrcode 结果由前端 canvas
   点阵渲染；单测 67/67
+- **开发工具 P1 批（自包含子集）已完成**：devtools.json.codegen（JSON→TS/Java/C#/
+  Go/Python 类型推断生成）、devtools.jwt（base64url 解码 + HS256 验签，exp/iat/nbf
+  可读化；RS 系验签按方案约定不做）、devtools.regex（std::regex，匹配/分组/替换，
+  旗标 i/m/g）、devtools.cron（5 字段解析 + 下次 N 次执行时间，UTC 口径，
+  dom/dow 并集语义，7=周日）；单测 77/77
+- P1 剩余（需新 vendor 或宿主机制，待后续）：devtools.xml/yaml/toml/csv（需
+  pugixml/yaml-cpp/toml++）、devtools.qrcode.decode（需 D7 宿主模块机制）
 - 游戏接口（`box_game_*`）与长任务接口（`box_task_*`）契约已定，实现分别等 M3/M4
 - 桌面壳（Tauri）/移动壳（Capacitor）属 M1+ 后续里程碑
 
@@ -39,8 +46,9 @@ project/
 │  │  ├─ support/             # json + hash（MD5/SHA-1/SHA-256/SHA-512/HMAC/CRC32）
 │  │  │                       # + crypto（AES-128/256、CryptoJS 信封、PBKDF2）
 │  │  ├─ modules/
-│  │  │  ├─ devtools/         # hello / json / json.diff / hash / codec / uuid
-│  │  │  │                    # / timestamp / qrcode
+│  │  │  ├─ devtools/         # hello / json / json.diff / json.codegen / hash
+│  │  │  │                    # / codec / uuid / timestamp / qrcode / jwt
+│  │  │  │                    # / regex / cron
 │  │  │  ├─ security/         # aes
 │  │  │  ├─ calc/             # radix / unit
 │  │  │  └─ text/             # wordcount / passgen
@@ -64,7 +72,7 @@ project/
 ## 快速开始
 
 ```bash
-# 核心：构建 + 67 个单测 + 冒烟（要求 CMake ≥ 3.21、C++17）
+# 核心：构建 + 77 个单测 + 冒烟（要求 CMake ≥ 3.21、C++17）
 ./scripts/build.sh
 
 # wasm：编译核心为 web 应用产物（要求 emsdk/ 已装好，或系统有 emcc）
@@ -82,7 +90,7 @@ cd frontend/apps/web && npm run dev     # http://localhost:5180
 产物是 arm64 Mach-O（Debug），可直接下断点：
 
 ```bash
-./scripts/build.sh                      # 配置 + 构建 + 67 个单测 + 冒烟
+./scripts/build.sh                      # 配置 + 构建 + 77 个单测 + 冒烟
 cmake --build build -j8 && ./build/box_smoke   # 改代码后增量构建，不重跑单测
 lldb build/box_tests -- --gtest_filter='ModulesTest.*'   # 断点在 core/src/ 里直接生效
 ```
