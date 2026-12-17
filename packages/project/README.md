@@ -60,7 +60,8 @@ project/
 │  ├─ DEV-6.设计系统与工作台框架.md         # implemented（V2-A，已实施）
 │  ├─ DEV-6.设计系统与工作台框架-plan.md    # 实施计划（S1–S9 已完成）
 │  ├─ DEV-7.JSON实验室.md                   # implemented（V2-B，已实施）
-│  └─ DEV-7.JSON实验室-plan.md              # 实施计划（已完成）
+│  ├─ DEV-7.JSON实验室-plan.md              # 实施计划（已完成）
+│  └─ DEV-8.编码与加解密套件.md             # draft（V2-B，待评审：codec 扩展/AES-GCM/WebCrypto 非对称/证书/JWT RS-ES）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/
