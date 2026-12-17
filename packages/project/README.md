@@ -26,8 +26,14 @@
   可读化；RS 系验签按方案约定不做）、devtools.regex（std::regex，匹配/分组/替换，
   旗标 i/m/g）、devtools.cron（5 字段解析 + 下次 N 次执行时间，UTC 口径，
   dom/dow 并集语义，7=周日）；单测 77/77
-- P1 剩余（需新 vendor 或宿主机制，待后续）：devtools.xml/yaml/toml/csv（需
-  pugixml/yaml-cpp/toml++）、devtools.qrcode.decode（需 D7 宿主模块机制）
+- **plan/01 v2 方案已评审通过（2026-12-17，待拆 spec 实施）**：五大工具族
+  （JSON 实验室 / 编码与加解密 / 二维码工作室 / 网络工具 / 接口调试 `api` 分类）
+  + 商业化 UI（`box-ui` 设计系统、CodeMirror 6 工作台）+ 宿主能力桥 HostBridge
+  （C ABI 不变；桌面壳单命令 `box_host_call`）+ manifest v2 扩展入口；分期
+  V2-A..G 与 spec DEV-6..12 见 `plan/01`，`plan/00` 已同步回写（v2.1）
+- P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
+  pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
+  DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
 - 游戏接口（`box_game_*`）与长任务接口（`box_task_*`）契约已定，实现分别等 M3/M4
 - 桌面壳（Tauri）/移动壳（Capacitor）属 M1+ 后续里程碑
 
@@ -37,7 +43,7 @@
 project/
 ├─ plan/
 │  ├─ 00.百宝箱技术设计方案.md   # 单一事实来源
-│  ├─ 01.开发工具设计方案.md     # 已批准实施：JSON/加解密/二维码 P0 批落地
+│  ├─ 01.开发工具设计方案.md     # approved（v2）：五大工具族 + UI 设计系统 + HostBridge；P0/P1 批已落地
 │  ├─ 02.游戏盒设计方案.md       # draft：现成项目评估、候选品类、待拍板
 │  └─ 03.文件助手设计方案.md     # draft：任务字节通道、核心/宿主落位规则
 ├─ core/                      # C++ 核心
