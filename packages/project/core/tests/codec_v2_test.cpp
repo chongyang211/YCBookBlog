@@ -106,10 +106,11 @@ TEST_F(CodecV2Test, HtmlEntityRoundtrip) {
     j::Value d = run_ok(
         R"({"text":"&lt;a href=&quot;x&quot;&gt;&#x767E;&amp;&#x4EBA;&lt;/a&gt;","method":"html_entity","op":"decode"})");
     EXPECT_EQ(d.find("text")->as_string(), "<a href=\"x\">百&人</a>");
-    // 命名实体 + 十进制实体
+    // 命名实体 + 十进制实体（nbsp = U+00A0，© = U+00A9，☃ = U+2603）
     j::Value d2 = run_ok(
         R"({"text":"&amp;&lt;&nbsp;&#169;&#x2603;","method":"html_entity","op":"decode"})");
-    EXPECT_EQ(d2.find("text")->as_string(), "&<\xc2\xa9\xe2\x98\x83");
+    EXPECT_EQ(d2.find("text")->as_string(),
+              "&<\xc2\xa0\xc2\xa9\xe2\x98\x83");
     // 未知实体报错
     EXPECT_NE(run_bad(R"({"text":"&nope;","method":"html_entity","op":"decode"})")
                   .find("未知命名实体"),
@@ -136,8 +137,8 @@ TEST_F(CodecV2Test, UnicodeEscapeWithSurrogatePair) {
 TEST_F(CodecV2Test, AsciiTable) {
     j::Value v = run_ok(R"({"text":"AB","method":"ascii","op":"encode"})");
     EXPECT_EQ(v.find("text")->as_string(),
-              "65    0x41   A\n"
-              "66    0x42   B\n");
+              "65     0x41   A\n"
+              "66     0x42   B\n");
 }
 
 TEST_F(CodecV2Test, Rot13) {
@@ -170,7 +171,7 @@ TEST_F(CodecV2Test, NewMethodsDecodeErrors) {
               std::string::npos);
     EXPECT_NE(run_bad(R"({"text":"&","method":"html_entity","op":"decode"})").find("';'"),
               std::string::npos);
-    // ascii 不支持 decode
-    EXPECT_NE(run_bad(R"({"text":"x","method":"ascii","op":"decode"})").find("解码方式"),
-              std::string::npos);
+    // ascii 单向：op=decode 也返回码表（op 被忽略，不报错）
+    j::Value ascii_dec = run_ok(R"({"text":"A","method":"ascii","op":"decode"})");
+    EXPECT_EQ(ascii_dec.find("text")->as_string(), "65     0x41   A\n");
 }

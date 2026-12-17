@@ -2,5 +2,9 @@
 // main.ts 必须以整个路径 import 本文件，确保副作用执行
 import { registerWorkspace } from './workspaces'
 import JsonLab from '../workspaces/JsonLab.vue'
+import CodecLab from '../workspaces/CodecLab.vue'
+import SecurityLab from '../workspaces/SecurityLab.vue'
 
 registerWorkspace('json-lab', JsonLab)
+registerWorkspace('codec-lab', CodecLab)
+registerWorkspace('security-lab', SecurityLab)

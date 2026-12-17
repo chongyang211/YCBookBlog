@@ -1,4 +1,4 @@
-// 大文件 worker（spec G6）：worker 内单例实例化 wasm，避免主线程卡顿
+// 公共大文件 worker（DEV-8 F1 自 json-lab 抽取）：worker 内单例实例化 wasm，避免主线程卡顿
 // 协议：{id, moduleId, request} → {id, result} | {id, error}
 import { WasmBox, type BoxFactory } from 'box-bridge'
 
@@ -7,7 +7,7 @@ let boxPromise: Promise<WasmBox> | null = null
 function getBox(): Promise<WasmBox> {
   if (!boxPromise) {
     boxPromise = (async () => {
-      const { default: factory } = (await import('../../wasm/box_core.js')) as {
+      const { default: factory } = (await import('../wasm/box_core.js')) as {
         default: BoxFactory
       }
       return WasmBox.load(factory, import.meta.env.BASE_URL + 'wasm/')

@@ -45,6 +45,13 @@ export const CAPABILITY_NOTES: Partial<Record<string, Partial<Record<BoxPlatform
 // core 能力随 wasm 就绪变为 available
 registerCapabilityProbe('core', () => (store.ready ? 'available' : 'unavailable'))
 
+// WebCrypto 探针（DEV-8 F3）：crypto.subtle 存在即 available（浏览器/http 下普遍可用）
+registerCapabilityProbe('webcrypto', () =>
+  typeof crypto !== 'undefined' && typeof crypto.subtle !== 'undefined'
+    ? 'available'
+    : 'unavailable',
+)
+
 export function isModuleRunnable(m: BoxModule, platform: BoxPlatform): boolean {
   return (
     isPlatformSupported(m, platform) &&

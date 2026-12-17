@@ -178,6 +178,7 @@ static const box::Module box_module_jwt = {
         {"name":"key","type":"string"}])",
     R"({"type":"jwt"})",
     &invoke,
+    R"({"workspace":"security-lab"})",
 };
 
 BOX_REGISTER_MODULE(box_module_jwt)

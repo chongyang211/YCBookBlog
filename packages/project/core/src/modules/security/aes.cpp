@@ -413,6 +413,7 @@ static const box::Module box_module_aes = {
         {"name":"combined","type":"bool","default":false,"placeholder":"仅 GCM：text 为 base64(nonce+密文+tag) 单串"}])",
     R"({"type":"json-tree"})",
     &invoke,
+    R"({"workspace":"security-lab"})",
 };
 
 BOX_REGISTER_MODULE(box_module_aes)

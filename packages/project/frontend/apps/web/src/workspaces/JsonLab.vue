@@ -75,38 +75,13 @@ function switchOp(next: LabOp): void {
   resultTab.value = def.resultTabs[0]
 }
 
-/* worker 通道（懒创建，单例复用；10s 超时） */
+/* worker 通道：公共封装（DEV-8 F1 抽取，codec-lab 共用） */
+import { invokeInWorker as runInWorker } from '../workers/client'
+
 interface TableColumn {
   key: string
   label?: string
   align?: 'left' | 'right'
-}
-
-let worker: Worker | null = null
-let invokeSeq = 0
-
-function runInWorker(moduleId: string, request: Record<string, unknown>): Promise<unknown> {
-  const w = worker ?? new Worker(new URL('./json-lab/box.worker.ts', import.meta.url), { type: 'module' })
-  worker = w
-  return new Promise((resolve, reject) => {
-    const id = ++invokeSeq
-    const timer = setTimeout(() => {
-      cleanup()
-      reject(new Error('worker 执行超时（10s），可尝试拆小输入'))
-    }, 10000)
-    const onMessage = (e: MessageEvent<{ id: number; result?: unknown; error?: string }>) => {
-      if (e.data.id !== id) return
-      cleanup()
-      if (e.data.error) reject(new Error(e.data.error))
-      else resolve(e.data.result)
-    }
-    function cleanup(): void {
-      clearTimeout(timer)
-      w.removeEventListener('message', onMessage)
-    }
-    w.addEventListener('message', onMessage)
-    w.postMessage({ id, moduleId, request })
-  })
 }
 
 async function run(): Promise<void> {

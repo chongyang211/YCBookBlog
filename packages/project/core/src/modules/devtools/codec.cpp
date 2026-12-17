@@ -855,6 +855,7 @@ static const box::Module box_module_codec = {
         {"name":"style","type":"string","options":["escape","list"],"default":"escape","placeholder":"仅 unicode：escape 转义 / list 码点列表"}])",
     R"({"type":"string","copyable":true})",
     &invoke,
+    R"({"workspace":"codec-lab"})", // manifest v2：前端把 devtools.codec 分派到编码流水线工作台
 };
 
 BOX_REGISTER_MODULE(box_module_codec)
