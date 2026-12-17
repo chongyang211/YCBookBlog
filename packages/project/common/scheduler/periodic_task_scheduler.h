@@ -52,6 +52,9 @@
 
 #pragma once
 
+// 标准库依赖（合并说明）：atomic 原子量（running_/tick_count_）、
+// mutex 与 condition_variable 线程同步、chrono 计时、map 任务表、
+// deque 异步队列、functional 任务与守卫回调、thread 心跳与工人线程
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -69,9 +72,13 @@ namespace sched {
 
 /** @brief 任务优先级：数值越小优先级越高 */
 enum class TaskPriority : int {
+  // 关键任务：同一 tick 内最先执行（如心跳保活）
   kCritical = 0,
+  // 高优先级
   kHigh = 1,
+  // 普通任务（注册时的默认值）
   kNormal = 2,
+  // 低优先级：可延迟的后台杂务
   kLow = 3,
 };
 
@@ -81,6 +88,11 @@ enum class TaskExecutionMode {
   kAsync,  // 投递到工作线程池执行（网络 I/O、可能阻塞的任务）
 };
 
+// 设计思想：一个心跳线程按固定间隔打拍，所有任务靠 tick 取模触发，
+// 因此线程数恒定、与任务数无关；同一 tick 内按优先级排序执行。
+// 线程安全：所有公开方法可并发调用，任务表由 tasks_mutex_ 保护，
+// 异步队列由 queue_mutex_ + queue_cv_ 保护，运行状态用原子量；
+// 构造函数私有，全局只能通过 Instance() 访问。
 /**
  * @brief 周期性任务调度器（单例）
  *
@@ -98,9 +110,12 @@ class PeriodicTaskScheduler {
   /** @brief 默认异步工作线程数 */
   static constexpr int kDefaultWorkerCount{2};
 
+  // 单例访问入口（局部静态变量实现，首次调用时线程安全地构造）
   static PeriodicTaskScheduler& Instance();
+  // 析构时兜底调用 Stop()，防止线程泄漏
   ~PeriodicTaskScheduler();
 
+  // 禁止拷贝与赋值：单例语义，且内部持有线程与锁，拷贝会导致双重析构
   PeriodicTaskScheduler(const PeriodicTaskScheduler&) = delete;
   PeriodicTaskScheduler& operator=(const PeriodicTaskScheduler&) = delete;
 
@@ -138,6 +153,7 @@ class PeriodicTaskScheduler {
                     uint32_t initial_offset = 0,
                     bool requires_time_synced = false);
 
+  /** @brief 注销任务：从任务表移除；已派发到队列的任务因 shared_ptr 仍会跑完 */
   void UnregisterTask(const std::string& name);
   /** @brief 启用/禁用任务（不影响已注册的其它属性） */
   void SetTaskEnabled(const std::string& name, bool enabled);
@@ -146,18 +162,26 @@ class PeriodicTaskScheduler {
 
   // ---------- 生命周期 ----------
 
+  // 启动心跳线程与工作线程（幂等：重复调用直接忽略）
   void Start();
+  // 停止调度（幂等）：先停心跳，再等工作线程排空队列，不丢已派发任务
   void Stop();
+  // 查询运行状态（原子读，任意线程可调用）
   bool IsRunning() const { return running_; }
 
   // ---------- 观测 ----------
 
   /** @brief 单任务统计 */
   struct TaskStats {
+    // 累计成功执行次数
     uint64_t executions = 0;
+    // 累计失败次数（任务抛异常即记失败）
     uint64_t failures = 0;
+    // 累计总耗时（毫秒），除以 executions 即平均耗时
     long total_ms = 0;
+    // 单次最大耗时（毫秒），用于发现慢任务
     long max_ms = 0;
+    // 单次最小耗时（毫秒）
     long min_ms = 0;
   };
 
@@ -170,14 +194,23 @@ class PeriodicTaskScheduler {
   PeriodicTaskScheduler() = default;
 
   struct Task {
+    // 任务唯一标识（注册/注销/查统计的 key）
     std::string name;
+    // 倍频：每 N 个 tick 执行一次（1 为每拍都执行）
     uint32_t frequency_multiplier = 1;
+    // 本任务累计经过的 tick 数（含错峰期），用于取模判定
     uint32_t tick_counter = 0;
+    // 任务函数体（lambda 等可调用对象）
     std::function<void()> func;
+    // 优先级：同一 tick 内按此升序执行
     TaskPriority priority = TaskPriority::kNormal;
+    // 执行模式：心跳线程内同步跑，或丢给工作线程池
     TaskExecutionMode mode = TaskExecutionMode::kAsync;
+    // 错峰偏移：前 N 拍跳过，缓解同频任务同时触发
     uint32_t initial_offset = 0;
+    // 禁用后跳过触发判定，配置与统计保留
     bool enabled = true;
+    // 时间敏感任务：守卫返回 false 时跳过执行（如证书刷新）
     bool requires_time_synced = false;
 
     // 统计（由 Execute 在锁内更新）
@@ -194,24 +227,36 @@ class PeriodicTaskScheduler {
   void Dispatch(const std::shared_ptr<Task>& task);
   void Execute(const std::shared_ptr<Task>& task);
 
+  // 基准 tick 间隔（建议 Start() 前设置，心跳线程每拍按此等待）
   std::chrono::milliseconds tick_interval_ = kDefaultTickInterval;
+  // 异步工作线程数（Start() 时按此创建线程）
   int worker_count_ = kDefaultWorkerCount;
+  // 时间同步守卫回调（未设置时视为始终同步，所有任务放行）
   std::function<bool()> time_sync_guard_;
 
   // tasks_ 保存 shared_ptr：任务派发后即使被注销，也不会出现悬垂指针
   std::map<std::string, std::shared_ptr<Task>> tasks_;
+  // 保护 tasks_ 与各 Task 统计字段（mutable 让 const 查询方法也能加锁）
   mutable std::mutex tasks_mutex_;
 
+  // kAsync 任务等待队列（元素是捕获了 task 的可调用对象）
   std::deque<std::function<void()>> async_queue_;
+  // 保护 async_queue_ 的互斥量
   std::mutex queue_mutex_;
+  // 工作线程的休眠/唤醒：有新任务或 Stop() 时通知
   std::condition_variable queue_cv_;
 
+  // 心跳线程的休眠/唤醒：wait_for 到点唤醒，Stop() 时提前唤醒
   std::mutex loop_mutex_;
   std::condition_variable loop_cv_;
 
+  // 运行标志（原子量：心跳与工作线程都读写，免锁）
   std::atomic<bool> running_{false};
+  // 累计 tick 数（原子量：心跳线程写，观测线程读）
   std::atomic<uint64_t> tick_count_{0};
+  // 心跳线程（全调度器唯一）
   std::thread scheduler_thread_;
+  // 工作线程池（Stop 时逐一 join 后清空）
   std::vector<std::thread> worker_threads_;
 };
 

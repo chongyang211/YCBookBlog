@@ -1,6 +1,6 @@
 # 百宝箱 · DEV-8 编码与加解密套件 Spec
 
-> 状态：`approved`（2026-12-17 用户按建议口径确认 §8 九项）｜日期：2026-12-17｜阶段：V2-B｜预估：2 周
+> 状态：`implemented`（2026-12-17 实施完成，核心 ctest 136/136 + 前端 67/67 + 冒烟通过，未 commit）｜日期：2026-12-17｜阶段：V2-B｜预估：2 周
 > 上游：`plan/01.开发工具设计方案.md`（v2，approved）§4.2 / §7.2 / §9 DEV-8 / §11 已拍板项；`plan/00`（v2.1）§5.3
 > 前置：DEV-6（box-ui/工作台注册表/渲染器）已实施；DEV-7（json-lab worker 通道先例）已实施。
 > 约束：不改 C ABI；核心 manifest 输出只增不改；不引入网络请求；本地优先三条红线；非对称不把 mbedTLS/BearSSL 编进 wasm。
@@ -206,3 +206,4 @@ frontend/apps/web/src/workspaces/security-lab/
 |---|---|---|
 | 2026-12-17 | 初稿（draft） | 按 plan/01 v2 §4.2/§9 DEV-8 起草；代码实况核对自 2026-12-17 工作区（codec 5 方法、hash 4 算法无 HMAC/CRC32 暴露、AES 仅 128/256 CBC/CTR、JWT 仅 HS256、CertRenderer 已就位） |
 | 2026-12-17 | §8 九项确认，状态 → approved | 用户「继续」按建议口径拍板；进入 plan 与实施 |
+| 2026-12-17 | 状态 → implemented | C1–C6 + F1–F4 全部落地：codec 六方法扩展、hash 模块面（algo/key/format/uppercase/MD5 warning）、AES GCM/ECB/192/padding/aad/combined（自写 GHASH，NIST + OpenSSL/python cryptography 向量对拍）、新模块 security.kdf 与 security.key.info（新增 `support/asn1`）、codec-lab 流水线、security-lab 五区、公共 worker。验证：ctest 136/136；npm test 67/67；build 门禁入口 209KB ≤ 300KB、wasm 1.1MB ≤ 2MB。冒烟：codec-lab 三步流水线、GCM 加解密回环（与 python cryptography 逐字节一致）+ 篡改拒绝、证书解析（指纹与 openssl x509 一致）、JWT RS256 宿主验签 + 篡改拒绝。AC-1..7 全部达成。🟢 偏离：codec `ascii`/`unicode list` 响应用预格式化文本而非 plan §4 的 `{"type":"table"}`（前端渲染器为静态类型）；其余无偏离 |

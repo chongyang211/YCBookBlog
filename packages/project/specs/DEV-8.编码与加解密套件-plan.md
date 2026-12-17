@@ -1,6 +1,6 @@
 # DEV-8 实施计划（编码与加解密套件）
 
-> 状态：`in-progress`｜日期：2026-12-17｜依据：`specs/DEV-8.编码与加解密套件.md`（approved，§8 九项按建议口径拍板）
+> 状态：`done`（2026-12-17 全部步骤完成）｜日期：2026-12-17｜依据：`specs/DEV-8.编码与加解密套件.md`（approved → implemented，§8 九项按建议口径拍板）
 > 约束：不改 C ABI；manifest 只增不改；不 commit/push。
 
 ## 1. 设计概述
@@ -66,3 +66,11 @@
 2. `npm run test` 全绿；`npm run build` 门禁全绿（入口不回涨）。
 3. 浏览器冒烟：codec-lab 三步流水线、AES-GCM 加解密回环、证书解析、JWT RS 验签。
 4. 文档同步：README、plan/01 §9 DEV-8 行、spec §9、全局记忆。
+
+## 7. 偏离记录与 DoD 结果（2026-12-17 收尾）
+
+| # | 偏离 | 严重度 | 处置 |
+|---|---|---|---|
+| 1 | codec `ascii`/`unicode list` 响应用预格式化文本呈现，未按本计划 §4 的 `{"type":"table"}`（前端渲染器为静态类型，无通用表格渲染器） | 🟢 | 记录为偏离，接受现状；spec §9 修订记录已登记 |
+
+DoD 核验：① ctest **136/136** 全绿（NIST GCM 128/192/256 + AAD + 篡改、RFC 4231 HMAC、RFC 4648 base32、PBKDF2 向量、ASN.1 openssl fixtures）；wasm 重建 **1.1MB ≤ 2MB**。② `npm run test` **67/67**；`npm run build` 门禁全绿（入口 209KB ≤ 300KB，CodeEditor chunk 327KB ≤ 1MB）。③ 冒烟全过：codec-lab 三步流水线（url→hex→rot13 逐字节正确）、security-lab GCM 回环（密文与 python cryptography 逐字节一致）+ 篡改拒绝（`ok:false, valid:false`）、keyinfo 证书解析（指纹与 `openssl x509 -fingerprint -sha256` 一致，SAN 4 项）、JWT RS256 宿主 WebCrypto 验签 + 篡改 payload 拒绝。④ 文档已同步（README、plan/01 §9、spec §9、全局记忆）；全程未 commit。

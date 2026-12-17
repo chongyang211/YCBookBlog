@@ -70,6 +70,32 @@ add_library(common::scheduler ALIAS common_scheduler)
 target_include_directories(common_scheduler PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(common_scheduler PUBLIC Threads::Threads)
 
+# ====== 日志库 ======
+# 分级 + 控制台/文件双输出 + 按大小滚动 + 后台线程异步落盘
+# 示例见 examples/log_example.cpp：CLOG_INFO("x=" << x)
+add_library(common_log STATIC
+    log/log.cpp)
+add_library(common::log ALIAS common_log)
+target_include_directories(common_log PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(common_log PUBLIC Threads::Threads)
+
+# ====== 数据缓存（header-only 模板，无 .cpp）======
+# LRU 淘汰 + TTL 过期 + JSON 落盘恢复
+# 示例见 examples/cache_example.cpp：cache::LruTtlCache<std::string, int>
+add_library(common_cache INTERFACE)
+add_library(common::cache ALIAS common_cache)
+target_include_directories(common_cache INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(common_cache INTERFACE nlohmann_json::nlohmann_json)
+
+# ====== 事件总线 ======
+# 发布/订阅（观察者模式）+ 通配主题 + 同步/异步派发
+# 示例见 examples/eventbus_example.cpp：bus.Subscribe("sensor.*", handler)
+add_library(common_eventbus STATIC
+    eventbus/event_bus.cpp)
+add_library(common::eventbus ALIAS common_eventbus)
+target_include_directories(common_eventbus PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(common_eventbus PUBLIC nlohmann_json::nlohmann_json Threads::Threads)
+
 # ====== 可运行示例（每个模块一个独立可执行程序）======
 # 被 core add_subdirectory 引入时由调用方置 COMMON_BUILD_EXAMPLES=OFF 跳过
 option(COMMON_BUILD_EXAMPLES "Build common runnable examples" ON)
@@ -84,7 +110,17 @@ if(COMMON_BUILD_EXAMPLES)
     add_executable(common_example_scheduler examples/scheduler_example.cpp)
     target_link_libraries(common_example_scheduler PRIVATE common::scheduler)
 
-    foreach(ex common_example_thread common_example_network common_example_scheduler)
+    add_executable(common_example_log examples/log_example.cpp)
+    target_link_libraries(common_example_log PRIVATE common::log)
+
+    add_executable(common_example_cache examples/cache_example.cpp)
+    target_link_libraries(common_example_cache PRIVATE common::cache)
+
+    add_executable(common_example_eventbus examples/eventbus_example.cpp)
+    target_link_libraries(common_example_eventbus PRIVATE common::eventbus)
+
+    foreach(ex common_example_thread common_example_network common_example_scheduler
+               common_example_log common_example_cache common_example_eventbus)
         set_target_properties(${ex} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/examples)
         if(MSVC)
             target_compile_options(${ex} PRIVATE /W4)
@@ -94,7 +130,7 @@ if(COMMON_BUILD_EXAMPLES)
     endforeach()
 endif()
 
-foreach(lib common_thread common_network common_scheduler)
+foreach(lib common_thread common_network common_scheduler common_log common_eventbus)
     if(MSVC)
         target_compile_options(${lib} PRIVATE /W4)
     else()

@@ -41,6 +41,17 @@
   `devtools.json.path`/`devtools.json.convert`、vendor yaml-cpp/toml++/pugixml
   入库、树视图复制路径、宿主 Ajv Schema 校验、>2MB worker、示例/历史；
   核心单测 107/107，前端 50/50，入口 184KB ≤ 300KB，wasm 662KB→1.0MB ≤ 2MB）
+- **DEV-8 已实施（2026-12-17，spec `implemented`，未 commit）**：
+  `specs/DEV-8.编码与加解密套件.md`（V2-B：codec 扩展 base64url/base85/
+  html_entity/unicode/ascii/rot13；hash 模块面补 HMAC（key 触发）/CRC32/
+  SHA-224/384 + format/uppercase；AES 增 GCM（自写 GHASH，NIST + OpenSSL/
+  python cryptography 向量对拍）/ECB（红字）/AES-192/padding/aad/combined；
+  新模块 `security.kdf`（PBKDF2 参数化）与 `security.key.info`（新增
+  `support/asn1`：PEM/DER/X.509/PKCS 解析 + SHA-256 指纹）；codec-lab
+  流水线工作台（上限 10 步、>2MB 转 worker）与 security-lab 五区工作台
+  （对称/KDF/非对称 WebCrypto/证书/JWT RS·ES 宿主验签）；公共 worker
+  `box.worker.ts`。核心 ctest 136/136，前端 67/67，入口 209KB ≤ 300KB，
+  wasm 1.1MB ≤ 2MB）
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -61,18 +72,20 @@ project/
 │  ├─ DEV-6.设计系统与工作台框架-plan.md    # 实施计划（S1–S9 已完成）
 │  ├─ DEV-7.JSON实验室.md                   # implemented（V2-B，已实施）
 │  ├─ DEV-7.JSON实验室-plan.md              # 实施计划（已完成）
-│  └─ DEV-8.编码与加解密套件.md             # draft（V2-B，待评审：codec 扩展/AES-GCM/WebCrypto 非对称/证书/JWT RS-ES）
+│  ├─ DEV-8.编码与加解密套件.md             # implemented（V2-B，已实施：codec 扩展/AES-GCM/ASN.1 证书/安全工作台/JWT RS-ES）
+│  └─ DEV-8.编码与加解密套件-plan.md        # 实施计划（已完成）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/
 │  │  ├─ abi/                 # box_api.cpp（ABI 实现 + manifest）+ registry.hpp
-│  │  ├─ support/             # json + hash（MD5/SHA-1/SHA-256/SHA-512/HMAC/CRC32）
-│  │  │                       # + crypto（AES-128/256、CryptoJS 信封、PBKDF2）
+│  │  ├─ support/             # json + hash（MD5/SHA-1/224/256/384/512/HMAC/CRC32）
+│  │  │                       # + crypto（AES-128/192/256 CBC/CTR/ECB/GCM、CryptoJS 信封、PBKDF2）
+│  │  │                       # + asn1（DER/PEM/X.509/PKCS 解析）
 │  │  ├─ modules/
 │  │  │  ├─ devtools/         # hello / json / json.diff / json.codegen / hash
 │  │  │  │                    # / codec / uuid / timestamp / qrcode / jwt
 │  │  │  │                    # / regex / cron
-│  │  │  ├─ security/         # aes
+│  │  │  ├─ security/         # aes / kdf / key.info
 │  │  │  ├─ calc/             # radix / unit
 │  │  │  └─ text/             # wordcount / passgen
 │  ├─ third_party/            # nlohmann/json / qrcodegen / tiny-aes + NOTICE.md（来源/版本/许可/本地补丁）
