@@ -640,7 +640,7 @@ TEST_F(ModulesTest, ManifestListsM2Modules) {
                          "devtools.json",    "devtools.json.diff", "devtools.uuid",
                          "devtools.timestamp", "devtools.qrcode", "security.aes",
                          "devtools.json.codegen", "devtools.jwt", "devtools.regex",
-                         "devtools.cron"};
+                         "devtools.cron",    "devtools.json.path", "devtools.json.convert"};
     const j::Value* mods = m.find("modules");
     ASSERT_NE(mods, nullptr);
     for (const char* id : ids) {

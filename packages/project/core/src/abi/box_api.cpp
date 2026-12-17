@@ -110,6 +110,12 @@ char* build_manifest() {
         Value result = Value::parse(m.result_json ? m.result_json : "{}", &rerr);
         mod.set("result", rerr.empty() ? std::move(result) : Value::object());
 
+        if (m.ui_json) {
+            std::string uerr;
+            Value ui = Value::parse(m.ui_json, &uerr);
+            if (uerr.empty()) mod.set("ui", std::move(ui));
+        }
+
         modules.push(std::move(mod));
     }
     root.set("modules", std::move(modules));

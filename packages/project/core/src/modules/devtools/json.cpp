@@ -144,10 +144,11 @@ int invoke(const char* request_json, char** out_response_json) {
         resp.set("text", op == "pretty" ? out.dump(indent) : out.dump());
     } else if (op == "stats") {
         size_t keys = 0, arrays = 0, objects = 0, strings = 0, numbers = 0, bools = 0,
-               nulls = 0, max_depth = 0;
-        // 递归遍历：值自身的嵌套层级记为 depth（根对象为 1）
+               nulls = 0, max_depth = 0, nodes = 0;
+        // 递归遍历：值自身的嵌套层级记为 depth（根对象为 1）；nodes 为全部节点总数
         const std::function<void(const ordered_json&, size_t)> walk =
             [&](const ordered_json& v, size_t depth) {
+                nodes++;
                 if (depth > max_depth) max_depth = depth;
                 if (v.is_object()) {
                     objects++;
@@ -171,6 +172,7 @@ int invoke(const char* request_json, char** out_response_json) {
         Value st = Value::object();
         st.set("bytes", int64_t(text->as_string().size()));
         st.set("chars", int64_t(chars));
+        st.set("nodes", int64_t(nodes));
         st.set("keys", int64_t(keys));
         st.set("max_depth", int64_t(max_depth));
         st.set("objects", int64_t(objects));
@@ -203,6 +205,7 @@ static const box::Module box_module_json = {
         {"name":"lenient","type":"bool","default":false}])",
     R"({"type":"string","copyable":true})",
     &invoke,
+    R"({"workspace":"json-lab"})", // manifest v2：前端按此把 devtools.json 分派到 JSON 实验室工作台
 };
 
 BOX_REGISTER_MODULE(box_module_json)

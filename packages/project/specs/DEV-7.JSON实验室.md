@@ -1,6 +1,6 @@
 # 百宝箱 · DEV-7 JSON 实验室 Spec
 
-> 状态：`draft`（待评审）｜日期：2026-12-17｜阶段：V2-B｜预估：1.5–2 周
+> 状态：`approved`（2026-12-17 用户按建议口径确认 §8 九项）｜日期：2026-12-17｜阶段：V2-B｜预估：1.5–2 周
 > 上游：`plan/01.开发工具设计方案.md`（v2，approved）§4.1 / §7.2 / §7.3 / §9 DEV-7 / §10.2；`plan/00`（v2.1）§5.3
 > 前置：DEV-6 已实施（`box-ui`、workspaces/renderers 注册表、CodeEditor、check-bundle 门禁均已就位）。
 > 约束：不改 C ABI；核心 manifest 输出仅**新增**模块（不改动既有模块契约）；不引入网络请求；本地优先三条红线。
@@ -234,9 +234,9 @@ frontend/apps/web/src/wasm/     # ★ worker 入口（wasm 在 worker 内实例�
 
 ---
 
-## 8. 待确认事项（评审时拍板）
+## 8. 已确认事项（2026-12-17，按建议口径）
 
-| # | 事项 | 建议口径 |
+| # | 事项 | 拍板结果 |
 |---|---|---|
 | 1 | `json-lab` 挂载方式 | 前端按 module id 注册 workspace；`devtools.json` manifest 增加 `ui.workspace` 字段（manifest v2 只增字段） |
 | 2 | 新功能模块拆分 | `devtools.json.path` / `devtools.json.convert` 独立模块 id（不并入 devtools.json 的 op，保持单 op 模块契约清晰）；stats 明细走既有模块扩展 |
@@ -255,3 +255,4 @@ frontend/apps/web/src/wasm/     # ★ worker 入口（wasm 在 worker 内实例�
 | 日期 | 修订 | 说明 |
 |---|---|---|
 | 2026-12-17 | 初稿（draft） | 按 plan/01 v2 §4.1/§9 DEV-7 起草；代码实况核对自 2026-12-17 工作区（devtools.json op 分派契约、workspaces 注册表空置、renderers 10 类、third_party 三库未入库） |
+| 2026-12-17 | §8 九项确认，状态 → approved | 用户「继续」按建议口径拍板；进入 plan 与实施 |

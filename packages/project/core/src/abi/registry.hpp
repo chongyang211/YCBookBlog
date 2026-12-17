@@ -17,6 +17,7 @@ struct Module {
     const char*   params_json; // 参数 schema（JSON 数组字面量）
     const char*   result_json; // 结果描述（JSON 对象字面量）
     box_invoke_fn invoke;
+    const char*   ui_json = nullptr; // 可选 UI 提示（manifest v2 增量字段，如 {"workspace":"json-lab"}；null 不输出）
 };
 
 class Registry {
