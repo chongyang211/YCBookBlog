@@ -1,6 +1,6 @@
 # 百宝箱 · DEV-7 JSON 实验室 Spec
 
-> 状态：`approved`（2026-12-17 用户按建议口径确认 §8 九项）｜日期：2026-12-17｜阶段：V2-B｜预估：1.5–2 周
+> 状态：`implemented`（2026-12-17 实施完成，未 commit）｜日期：2026-12-17｜阶段：V2-B｜预估：1.5–2 周
 > 上游：`plan/01.开发工具设计方案.md`（v2，approved）§4.1 / §7.2 / §7.3 / §9 DEV-7 / §10.2；`plan/00`（v2.1）§5.3
 > 前置：DEV-6 已实施（`box-ui`、workspaces/renderers 注册表、CodeEditor、check-bundle 门禁均已就位）。
 > 约束：不改 C ABI；核心 manifest 输出仅**新增**模块（不改动既有模块契约）；不引入网络请求；本地优先三条红线。
@@ -256,3 +256,4 @@ frontend/apps/web/src/wasm/     # ★ worker 入口（wasm 在 worker 内实例�
 |---|---|---|
 | 2026-12-17 | 初稿（draft） | 按 plan/01 v2 §4.1/§9 DEV-7 起草；代码实况核对自 2026-12-17 工作区（devtools.json op 分派契约、workspaces 注册表空置、renderers 10 类、third_party 三库未入库） |
 | 2026-12-17 | §8 九项确认，状态 → approved | 用户「继续」按建议口径拍板；进入 plan 与实施 |
+| 2026-12-17 | 状态 → implemented | 核心与前端全部落地：vendor 三库入库（wasm 662KB→1.0MB ≤ 2MB）、`devtools.json.path`/`devtools.json.convert` 新模块、`Module.ui_json` 增量字段、json-lab 工作台 11 操作、宿主 Ajv 懒加载、>2MB worker、示例/历史；核心单测 107/107（新增 30）、前端 50/50（新增 11）、入口 184KB ≤ 300KB。浏览器冒烟：格式化/树/JSONPath 过滤/YAML 互转/Schema 校验全过，控制台 0 错误。实施偏差：YAML 输出弃用 yaml-cpp Emitter（不给歧义字符串加引号，往返丢类型）改自写输出器；stats 明细 v1 已有大部分字段，仅补 `nodes`；能力探针未新增（Ajv 随 bundle 恒可用）。遗留手测：其余格式互转方向浏览器逐个回归、10MB worker 实测耗时、桌面壳 |

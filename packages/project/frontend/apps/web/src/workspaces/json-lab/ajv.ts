@@ -28,6 +28,18 @@ async function getAjv(): Promise<AjvLike> {
   return ajvPromise
 }
 
+/* JSON Pointer（/a/0/b）→ 路径展示（$.a[0].b），与 json-lab 的 JSONPath 口径一致 */
+function pointerToPath(p: string): string {
+  if (!p) return '$'
+  const segs = p.split('/').slice(1).map((s) => s.replace('~1', '/').replace('~0', '~'))
+  let out = '$'
+  for (const s of segs) {
+    if (/^\d+$/.test(s)) out += `[${s}]`
+    else out += `.${s}`
+  }
+  return out
+}
+
 export async function validateSchema(dataText: string, schemaText: string): Promise<SchemaResult> {
   let data: unknown
   try {
@@ -53,6 +65,6 @@ export async function validateSchema(dataText: string, schemaText: string): Prom
   return {
     ok: true,
     valid,
-    errors: raw.map((e) => ({ path: e.instancePath || '$', message: e.message ?? '' })),
+    errors: raw.map((e) => ({ path: pointerToPath(e.instancePath), message: e.message ?? '' })),
   }
 }

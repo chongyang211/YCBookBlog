@@ -15,4 +15,8 @@ export default defineConfig({
   build: {
     manifest: true,
   },
+  // worker 内动态 import wasm 工厂（code-splitting），必须用 ES 模块格式
+  worker: {
+    format: 'es',
+  },
 })

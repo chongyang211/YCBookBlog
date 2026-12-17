@@ -31,11 +31,16 @@
   + 商业化 UI（`box-ui` 设计系统、CodeMirror 6 工作台）+ 宿主能力桥 HostBridge
   （C ABI 不变；桌面壳单命令 `box_host_call`）+ manifest v2 扩展入口；分期
   V2-A..G 与 spec DEV-6..12 见 `plan/01`，`plan/00` 已同步回写（v2.1）
-- **DEV-6 已实施（2026-12-17，spec `approved`）**：
+- **DEV-6 已实施（2026-12-17，spec `implemented`）**：
   `specs/DEV-6.设计系统与工作台框架.md`（V2-A：`frontend/packages/box-ui/`
   令牌/约 30 组件/CodeMirror 6 封装、渲染器/工作台注册表、⌘K 命令面板、
   主题三态、能力徽标、manifest v2 前端适配；web 三页重写，单测 39/39，
   入口 168KB ≤ 300KB 门禁）
+- **DEV-7 已实施（2026-12-17，spec `approved`，未 commit）**：
+  `specs/DEV-7.JSON实验室.md`（V2-B：json-lab 工作台 11 操作、核心新模块
+  `devtools.json.path`/`devtools.json.convert`、vendor yaml-cpp/toml++/pugixml
+  入库、树视图复制路径、宿主 Ajv Schema 校验、>2MB worker、示例/历史；
+  核心单测 107/107，前端 50/50，入口 184KB ≤ 300KB，wasm 662KB→1.0MB ≤ 2MB）
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -54,7 +59,8 @@ project/
 ├─ specs/                     # 实施 spec（按 plan/01 §9 的 DEV 编号）
 │  ├─ DEV-6.设计系统与工作台框架.md         # implemented（V2-A，已实施）
 │  ├─ DEV-6.设计系统与工作台框架-plan.md    # 实施计划（S1–S9 已完成）
-│  └─ DEV-7.JSON实验室.md                   # draft（V2-B，待评审：json-lab 工作台/树视图/互转/JSONPath/Schema/worker）
+│  ├─ DEV-7.JSON实验室.md                   # implemented（V2-B，已实施）
+│  └─ DEV-7.JSON实验室-plan.md              # 实施计划（已完成）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/

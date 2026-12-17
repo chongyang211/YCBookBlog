@@ -1,6 +1,6 @@
 # DEV-7 实施计划（JSON 实验室）
 
-> 状态：`in-progress`｜日期：2026-12-17｜依据：`specs/DEV-7.JSON实验室.md`（approved，§8 九项按建议口径拍板）
+> 状态：`done`（2026-12-17 全部完成）｜日期：2026-12-17｜依据：`specs/DEV-7.JSON实验室.md`（implemented）
 > 约束：不改 C ABI；核心 manifest 输出只增不改；不 commit/push。
 
 ## 1. 设计概述
@@ -70,3 +70,19 @@
 2. `npm run test` 全绿；`npm run build` 全绿（入口不回涨，Ajv/worker chunk ≤1MB 自动被门禁覆盖）。
 3. 浏览器手测：lab 十类操作抽样、示例/历史、worker 10MB 样例。
 4. 文档同步：README、plan/01 §9 DEV-7 行、spec §9 修订记录、全局记忆。
+
+## 7. 实施记录（2026-12-17）
+
+- C1–C6：vendor 三库入库（含 pugiconfig.hpp 补拉与 LICENSE 文件）；`Module.ui_json` + manifest emit `ui`；json_path/json_convert 模块；CMake/build-wasm.sh 接线；ctest **107/107**（新增 JsonPathTest 10 + JsonConvertTest 20，modules 清单测试补 2 id）；wasm 重建 662KB → 1.0MB（≤2MB）。
+- F1–F4：ToolView workspace 分派；JsonLab.vue + json-lab/{ops,history,examples,ajv,box.worker}；`registry/workspaces-register.ts`；vite `worker.format: 'es'`；ajv@8 + ajv-formats 依赖；Vitest **50/50**（新增 jsonlab.test.ts 11 例）；构建门禁全绿（入口 184.4KB ≤ 300KB，Ajv chunk 15KB + worker chunk 独立）。
+- 实施中修复的问题（均已回归）：
+  1. PathParser `read_ident` 在路径语境误吞点号（`$.a.n` 被读成 `a.n`）→ 加 `allow_dots` 参数仅过滤语境启用。
+  2. `..` 递归下探不入路径栈 → descend 途中成员名/下标入 `parts`。
+  3. path_join 数字段渲染 `.3` → 改 `[3]`。
+  4. yaml-cpp Emitter 不给歧义字符串加引号（"123" 往返变数字）且 `SetTag("!!str")` 形态不可用 → 弃用 Emitter，自写 ordered_json 直出 YAML 输出器（plain-safe 判定 + 单引号转义 + 序列元素首行内联）。
+  5. yaml 解析侧：引号标量 Tag `!` 强制按字符串（不推断）。
+  6. pugixml range-for 循环变量取地址悬空 → 子元素句柄按值保存；解析属性补 `@` 前缀（`ctx.xml_attr_prefix`）。
+  7. Ajv instancePath 是 JSON Pointer（`/n`）→ 转 `$.n` 展示。
+  8. vite worker 默认 iife 与 code-split 冲突 → `worker.format: 'es'`。
+- 浏览器冒烟（dev:5180）：json-lab 工作台分派生效；格式化 + 树 tab（复制路径/折叠）；JSONPath `$.items[?(@.qty>4)].name` 命中 10 条且路径 `[n]` 渲染正确；JSON→YAML 块状输出类型保真；Schema 校验失败态徽标 + 错误路径列表；示例/历史入档与恢复；控制台 0 错误。
+- 遗留手测：其余互转方向（TOML/XML/CSV/QS）浏览器逐个回归、10MB worker 实测耗时（核心单测已覆盖功能口径）、桌面壳、命令面板跳 lab 页复核。
