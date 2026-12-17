@@ -9,7 +9,6 @@ import {
   generateKeyPair,
   fingerprintDer,
   pemDecode,
-  importSpkiPem,
   type GeneratedKey,
   type KeyAlg,
 } from './security-lab/subtle'
@@ -102,7 +101,7 @@ async function runAes(): Promise<void> {
 }
 
 /* ---- KDF（security.kdf） ---- */
-const kdf = reactive({ pass: '', salt: '', iterations: 100000, dkLen: 32, format: 'hex' })
+const kdf = reactive({ pass: '', salt: '', iterations: '100000', dkLen: '32', format: 'hex' })
 const kdfErr = ref('')
 async function runKdf(): Promise<void> {
   kdfErr.value = ''
@@ -116,8 +115,8 @@ async function runKdf(): Promise<void> {
     result.value = await invokeModule('security.kdf', {
       pass: kdf.pass,
       salt: kdf.salt,
-      iterations: kdf.iterations,
-      dk_len: kdf.dkLen,
+      iterations: Number(kdf.iterations),
+      dk_len: Number(kdf.dkLen),
       format: kdf.format,
     })
   } catch (e: unknown) {
@@ -336,10 +335,10 @@ async function runJwtDecode(): Promise<void> {
       </label>
       <div class="opts">
         <label class="opt">迭代次数
-          <Input v-model.number="kdf.iterations" class="w-16" />
+          <Input v-model="kdf.iterations" class="w-16" />
         </label>
         <label class="opt">派生长度（字节）
-          <Input v-model.number="kdf.dkLen" class="w-16" />
+          <Input v-model="kdf.dkLen" class="w-16" />
         </label>
         <label class="opt">输出格式
           <select v-model="kdf.format" class="mini-select">

@@ -495,6 +495,37 @@ TEST_F(ModulesTest, AesModuleRoundtrips) {
     EXPECT_EQ(ctr.find("text")->as_string(), "6f3b28f4c3043229c3");
 }
 
+TEST_F(ModulesTest, AesModuleGcmRoundtrip) {
+    // raw + GCM：加密（text 为明文）→ 分离字段 base64 → 解密回环
+    j::Value enc = invoke_ok(
+        "security.aes",
+        R"json({"text":"gcm 回环 百宝箱","key":"000102030405060708090a0b0c0d0e0f","op":"encrypt","format":"raw","mode":"gcm","iv":"000102030405060708090a0b","aad":"ad"})json");
+    const std::string ct = enc.find("ciphertext")->as_string();
+    const std::string tag = enc.find("tag")->as_string();
+    EXPECT_EQ(enc.find("nonce")->as_string(), "AAECAwQFBgcICQoL");
+    EXPECT_FALSE(ct.empty());
+    EXPECT_EQ(tag.size(), size_t(24)); // 16 字节 → base64 24 字符
+    const std::string key_hex = "000102030405060708090a0b0c0d0e0f";
+    const std::string iv_hex = "000102030405060708090a0b";
+    const std::string req =
+        std::string("{\"text\":\"") + ct +
+        "\",\"key\":\"" + key_hex +
+        "\",\"op\":\"decrypt\",\"format\":\"raw\",\"mode\":\"gcm\",\"iv\":\"" + iv_hex +
+        "\",\"aad\":\"ad\",\"tag\":\"" + tag + "\"}";
+    j::Value dec = invoke_ok("security.aes", req.c_str());
+    EXPECT_EQ(dec.find("text")->as_string(), "gcm 回环 百宝箱");
+    // 篡改 tag → 认证失败业务响应（ok:false，error 含"认证失败"）
+    std::string bad_tag = tag;
+    bad_tag[0] = bad_tag[0] == 'A' ? 'B' : 'A';
+    const std::string bad_req =
+        std::string("{\"text\":\"") + ct +
+        "\",\"key\":\"" + key_hex +
+        "\",\"op\":\"decrypt\",\"format\":\"raw\",\"mode\":\"gcm\",\"iv\":\"" + iv_hex +
+        "\",\"aad\":\"ad\",\"tag\":\"" + bad_tag + "\"}";
+    const std::string bad_err = invoke_bad("security.aes", bad_req.c_str());
+    EXPECT_NE(bad_err.find("认证失败"), std::string::npos);
+}
+
 TEST_F(ModulesTest, AesModuleErrors) {
     EXPECT_NE(invoke_bad("security.aes",
                          R"({"text":"x","key":"pass","op":"decrypt","format":"cryptojs","mode":"cbc"})")

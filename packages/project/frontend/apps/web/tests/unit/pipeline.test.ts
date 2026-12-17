@@ -1,6 +1,7 @@
 // codec-lab 流水线纯逻辑测试（不触 wasm / worker）
 import { describe, expect, it } from 'vitest'
 import {
+  MAX_STEPS as MAX_STEPS_VALUE,
   buildCodecRequest,
   methodHasOption,
   newStep,
@@ -81,7 +82,7 @@ describe('runPipeline', () => {
   })
 
   it('MAX_STEPS = 10', () => {
-    expect(MAX_STEPS).toBe(10)
+    expect(MAX_STEPS_VALUE).toBe(10)
   })
 })
 

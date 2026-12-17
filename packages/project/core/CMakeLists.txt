@@ -7,6 +7,14 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(BOX_BUILD_TESTS "Build tests and smoke app" ON)
 
+# 基础设施库 common（线程/网络/调度器）：-DBOX_USE_COMMON=ON 时引入，
+# 之后可 target_link_libraries(... common::thread / common::network / common::scheduler)
+option(BOX_USE_COMMON "Include common facility libs (thread/network/scheduler)" OFF)
+if(BOX_USE_COMMON)
+    set(COMMON_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../common ${CMAKE_BINARY_DIR}/common)
+endif()
+
 # OBJECT 库：所有对象无条件链入最终产物，保证 BOX_REGISTER_MODULE 注册器不被裁剪
 add_library(box_core OBJECT
     src/abi/box_api.cpp

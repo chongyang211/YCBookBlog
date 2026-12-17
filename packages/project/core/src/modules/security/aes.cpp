@@ -307,11 +307,15 @@ int invoke(const char* request_json, char** out_response_json) {
             }
 
             std::string cipher, tag;
-            if (!b64_decode(cipher_b64, &cipher, &err))
-                return fail(&resp, err, out_response_json);
             if (op == "decrypt") {
+                // 解密：text 为 base64 密文
+                if (!b64_decode(cipher_b64, &cipher, &err))
+                    return fail(&resp, err, out_response_json);
                 if (!b64_decode(tag_b64, &tag, &err))
                     return fail(&resp, "tag " + err, out_response_json);
+            } else {
+                // 加密：text 为明文原始字节（不做编码）
+                cipher = text->as_string();
             }
 
             std::string result, tag_out;

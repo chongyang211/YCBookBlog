@@ -101,10 +101,21 @@ export async function generateKeyPair(
   opts: KeyGenOptions,
 ): Promise<GeneratedKey> {
   let genParams: RsaHashedKeyGenParams | EcKeyGenParams
-  if (opts.alg === 'ECDSA') {
-    genParams = { name: 'ECDSA', namedCurve: opts.curve ?? 'P-256' }
-  } else if (opts.alg === 'Ed25519') {
-    genParams = { name: 'Ed25519' } as EcKeyGenParams
+  let usages: KeyUsage[]
+  if (opts.alg === 'ECDSA' || opts.alg === 'Ed25519') {
+    genParams =
+      opts.alg === 'ECDSA'
+        ? { name: 'ECDSA', namedCurve: opts.curve ?? 'P-256' }
+        : ({ name: 'Ed25519' } as EcKeyGenParams)
+    usages = ['sign', 'verify']
+  } else if (opts.alg === 'RSA-OAEP') {
+    genParams = {
+      name: 'RSA-OAEP',
+      modulusLength: opts.bits ?? 2048,
+      publicExponent: new Uint8Array([1, 0, 1]),
+      hash: 'SHA-256',
+    }
+    usages = ['encrypt', 'decrypt']
   } else {
     genParams = {
       name: opts.alg,
@@ -112,8 +123,8 @@ export async function generateKeyPair(
       publicExponent: new Uint8Array([1, 0, 1]),
       hash: 'SHA-256',
     }
+    usages = ['sign', 'verify']
   }
-  const usages: KeyUsage[] = ['encrypt', 'decrypt', 'sign', 'verify']
   const pair = (await host.subtle.generateKey(genParams, true, usages)) as CryptoKeyPair
   const spki = bytesFromBuffer(
     (await host.subtle.exportKey('spki', pair.publicKey)) as ArrayBuffer,
