@@ -42,22 +42,27 @@ TEST_F(AbiTest, ManifestListsCategoriesAndModules) {
     const j::Value* cats = m.find("categories");
     ASSERT_NE(cats, nullptr);
     ASSERT_TRUE(cats->is_array());
-    EXPECT_EQ(cats->items().size(), 11u); // 6 上线 + 5 预留
+    EXPECT_EQ(cats->items().size(), 12u); // 8 上线 + 3 预留 + 1 隐藏（DEV-11-A 新增 api）
     const j::Value* media = nullptr;
     const j::Value* network = nullptr;
     const j::Value* security = nullptr;
+    const j::Value* api = nullptr;
     for (const auto& c : cats->items()) {
         if (c.find("id")->as_string() == "media") media = &c;
         if (c.find("id")->as_string() == "network") network = &c;
         if (c.find("id")->as_string() == "security") security = &c;
+        if (c.find("id")->as_string() == "api") api = &c;
     }
     ASSERT_NE(media, nullptr);
     EXPECT_EQ(media->find("status")->as_string(), "live");
     ASSERT_NE(network, nullptr);
-    EXPECT_EQ(network->find("status")->as_string(), "coming");
-    EXPECT_EQ(network->find("plan")->items().size(), 4u);
+    EXPECT_EQ(network->find("status")->as_string(), "live"); // DEV-10-A 转正
+    EXPECT_EQ(network->find("plan")->items().size(), 2u);    // 端口扫描（桌面）/ping（桌面）留 B 批
     ASSERT_NE(security, nullptr);
     EXPECT_EQ(security->find("status")->as_string(), "live"); // P0：AES 上线后转正
+    ASSERT_NE(api, nullptr);
+    EXPECT_EQ(api->find("status")->as_string(), "live");      // DEV-11-A 新增
+    EXPECT_EQ(api->find("plan")->items().size(), 2u);         // multipart/OAuth2（桌面）留 B 批
 
     const j::Value* mods = m.find("modules");
     ASSERT_NE(mods, nullptr);

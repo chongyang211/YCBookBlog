@@ -8,6 +8,7 @@ import { store } from '../store'
 import { getBox } from '../box/loader'
 import { platform } from '../platform'
 import { isModuleRunnable } from '../capabilities'
+import { hostInvoke } from '../host/registry'
 import { resolveWorkspace } from '../registry/workspaces'
 import ToolForm from '../components/ToolForm.vue'
 import ToolResult from '../components/ToolResult.vue'
@@ -49,9 +50,15 @@ async function run(request: Record<string, unknown>): Promise<void> {
   result.value = null
   busy.value = true
   try {
-    result.value = (await getBox()).invoke(mod.value.id, request)
+    // 调用分派（spec DEV-10 §8-4）：host 模块走宿主能力桥（异步），core 模块走 wasm（同步）
+    result.value =
+      mod.value.impl === 'host'
+        ? await hostInvoke(mod.value.id, request)
+        : (await getBox()).invoke(mod.value.id, request)
   } catch (e: unknown) {
     err.value = e instanceof Error ? e.message : String(e)
+    const hint = (e as { hint?: string }).hint
+    if (hint) err.value += `（${hint}）`
   } finally {
     busy.value = false
   }

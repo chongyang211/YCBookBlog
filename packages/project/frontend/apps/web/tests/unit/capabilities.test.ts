@@ -19,12 +19,18 @@ const mod = (over: Partial<BoxModule>): BoxModule => ({
 
 describe('capabilities 探测注册表', () => {
   it('未注册探针 → unavailable；注册后覆盖', () => {
-    expect(getCapabilityState('net.dns.resolve')).toBe('unavailable')
+    // DEV-10 起 net.dns.resolve 已注册真实探针，这里用真正未注册的名字验证兜底
+    expect(getCapabilityState('net.dns.resolve.bogus')).toBe('unavailable')
     const probe: CapabilityProbe = () => 'available'
-    registerCapabilityProbe('net.dns.resolve', probe)
-    expect(getCapabilityState('net.dns.resolve')).toBe('available')
-    registerCapabilityProbe('net.dns.resolve', () => 'limited')
-    expect(getCapabilityState('net.dns.resolve')).toBe('limited')
+    registerCapabilityProbe('net.dns.resolve.bogus', probe)
+    expect(getCapabilityState('net.dns.resolve.bogus')).toBe('available')
+    registerCapabilityProbe('net.dns.resolve.bogus', () => 'limited')
+    expect(getCapabilityState('net.dns.resolve.bogus')).toBe('limited')
+  })
+  it('DEV-10：net.* 探针注册后在线环境 available', () => {
+    for (const c of ['net.dns.resolve', 'net.rdap.lookup', 'net.http.request']) {
+      expect(getCapabilityState(c)).not.toBe('unavailable')
+    }
   })
 })
 

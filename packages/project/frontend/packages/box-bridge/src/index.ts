@@ -9,6 +9,8 @@ export const BOX_ABI_VERSION = 1
 
 // manifest 类型与归一化在 ./manifest.ts（v2 只增字段），此处整体 re-export
 export * from './manifest'
+// 宿主能力桥（DEV-10）：HostBridge 契约 + Web 实现 + 宿主模块合并
+export * from './host-bridge'
 import type { BoxManifest } from './manifest'
 
 // ---- emscripten 实例（MODULARIZE=1 + EXPORT_ES6=1，导出名 BoxCore） ----

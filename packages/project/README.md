@@ -61,6 +61,33 @@
   导出；识别走宿主 BarcodeDetector + jsQR 懒加载（127.7KB chunk 不占
   wasm）+ 摄像头 getUserMedia；`qr.decode` 能力探针；历史 ≤20 条。
   核心 ctest 151/151，前端 84/84，入口 234.7KB ≤ 300KB，wasm 1.1MB ≤ 2MB）
+- **DEV-10-A 已实施（2026-12-17，spec `implemented`，未 commit）**：
+  `specs/DEV-10.网络工具与宿主能力桥.md`（V2-E A 批）：核心 `network.ip`
+  （op=info/cidr/convert，IPv4/IPv6 解析与类型表、CIDR 网络/广播/掩码/范围/
+  主机数、IP↔int/hex）与 `network.url`（scheme/userinfo/host:port/path/
+  query 键值解码/hash 拆解，无 scheme 补 https）；`network` 分类转 live。
+  box-bridge `host-bridge.ts`（HostCallError 七码 + createWebHostBridge：
+  net.http.request 支持 cors/probe 双模式与 10MB 上限、net.dns.resolve
+  DoH 三家并发对比 + 自定义端点、net.rdap.lookup rdap.org 引导）+
+  `registerHostModules`；apps/web 四宿主模块（network.dns/rdap/
+  http.inspect/domain）+ DnsLab/DomainLab 工作台 + ToolView 按 impl 分派
+  （core=wasm 同步 / host=HostBridge 异步）+ net.* 运行时探针（离线
+  unavailable）+ 请求历史 ≤50 条脱敏 + 合规提示常驻。核心 ctest 164/164，
+  前端 120/120，入口 251.8KB ≤ 300KB，wasm 1.2MB ≤ 2MB。
+  B 批（Tauri box_host_call、network.tls/ports、WHOIS、安全头完整检查）
+  待本机 Rust 工具链就绪另行立项。
+- **DEV-11-A 已实施（2026-12-17，spec `implemented`，未 commit）**：
+  `specs/DEV-11.接口调试客户端.md`（V2-F A 批）：核心 `devtools.curl`
+  （op=parse：curl 常用旗标子集 + 引号切分 + 多 -d 拼接 + auth 识别 +
+  未知旗标中文报错；op=gen：curl/fetch/python 三语言片段）+ `api` 分类
+  live；box-bridge `net.http.request` 增 body（GET/HEAD 带体 → INVALID）；
+  apps/web 宿主模块 `api.request` + ApiClient 三区工作台（集合/历史/环境
+  侧栏 │ 请求构建 Query/Headers/Auth/Body │ 响应区复用 http-response
+  口径）+ curl 导入回填 + 三语言代码片段 + 导出导入 + 环境变量工作台层
+  插值 + 历史 ≤50 条脱敏 + GET/HEAD 禁 body + api 分类合规提示常驻。
+  核心 ctest 178/178，前端 136/136，入口 273.5KB ≤ 300KB，wasm 1.2MB。
+  B 批（Capacitor HTTP、multipart、OAuth2、Postman/OpenAPI 导入）待桌面
+  壳就绪另行立项；真机浏览器冒烟留手测。
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -84,7 +111,11 @@ project/
 │  ├─ DEV-8.编码与加解密套件.md             # implemented（V2-B，已实施：codec 扩展/AES-GCM/ASN.1 证书/安全工作台/JWT RS-ES）
 │  ├─ DEV-8.编码与加解密套件-plan.md        # 实施计划（已完成）
 │  ├─ DEV-9.二维码工作室.md                 # implemented（V2-D，已实施：模板/样式/导出/识别/历史/批量）
-│  └─ DEV-9.二维码工作室-plan.md            # 实施计划（已完成）
+│  │  ├─ DEV-9.二维码工作室-plan.md         # 实施计划（已完成）
+│  ├─ DEV-10.网络工具与宿主能力桥.md        # implemented（V2-E A 批已实施：network.ip/url 核心 + HostBridge + 四宿主模块；B 批待 Rust）
+│  ├─ DEV-10.网络工具与宿主能力桥-plan.md   # 实施计划（A 批已完成；B 批待 Rust 工具链另行立项）
+│  ├─ DEV-11.接口调试客户端.md              # implemented（V2-F A 批已实施：devtools.curl + api 分类 + ApiClient 工作台；B 批待桌面壳）
+│  └─ DEV-11.接口调试客户端-plan.md         # 实施计划（A 批已完成；B 批待桌面壳另行立项）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/
@@ -97,6 +128,7 @@ project/
 │  │  │  │                    # / codec / uuid / timestamp / qrcode / jwt
 │  │  │  │                    # / regex / cron
 │  │  │  ├─ security/         # aes / kdf / key.info
+│  │  │  ├─ network/          # ip（info/cidr/convert）/ url（拆解）——离线纯函数
 │  │  │  ├─ calc/             # radix / unit
 │  │  │  └─ text/             # wordcount / passgen
 │  ├─ third_party/            # nlohmann/json / qrcodegen / tiny-aes + NOTICE.md（来源/版本/许可/本地补丁）
@@ -105,7 +137,13 @@ project/
 ├─ frontend/                  # npm workspaces 根
 │  ├─ packages/box-bridge/    # wasm 桥（六端同一份 TS，无生成文件，factory 注入，
 │  │                          # invoke 自动注入 _box_entropy 熵）
+│  │                          # + host-bridge.ts：宿主能力桥（HostCallError 七码 +
+│  │                          # createWebHostBridge：net.http.request/net.dns.resolve/
+│  │                          # net.rdap.lookup）+ registerHostModules 宿主模块合并
 │  └─ apps/web/               # Vue3 + Vite 主站（hash 路由 /、/c/:分类、/t/:工具）
+│                             # host/registry.ts 四宿主模块（network.dns/rdap/
+│                             # http.inspect/domain）+ DnsLab/DomainLab 工作台；
+│                             # ToolView 按 impl 分派（core=wasm / host=HostBridge）
 ├─ scripts/
 │  ├─ build.sh                # 核心：配置 + 构建 + 单测 + 冒烟
 │  └─ build-wasm.sh           # wasm：核心 → apps/web 所需的 js 胶水 + wasm 二进制

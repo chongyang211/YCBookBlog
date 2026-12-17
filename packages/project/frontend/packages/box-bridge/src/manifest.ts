@@ -204,3 +204,16 @@ export function normalizeResultType(type?: string): string {
 export function emptyResultSpec(): BoxResultSpec {
   return { type: 'string' }
 }
+
+// ---- 宿主模块合并（DEV-10 §4.2） ----
+
+/**
+ * 把宿主模块（impl:'host'）追加进 manifest 模块数组，返回新 manifest。
+ * 纯函数：不修改入参；与核心模块同构展示，调用层按 impl 分派。
+ */
+export function registerHostModules(manifest: BoxManifest, mods: BoxModule[]): BoxManifest {
+  return {
+    ...manifest,
+    modules: [...manifest.modules, ...mods.map((m) => ({ ...m, impl: m.impl ?? 'host' }))],
+  }
+}

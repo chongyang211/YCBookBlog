@@ -58,6 +58,17 @@ registerCapabilityProbe('qr.decode', () =>
   typeof window !== 'undefined' && 'BarcodeDetector' in window ? 'available' : 'limited',
 )
 
+// net.* 探针（DEV-10 F2）：Web 宿主能力桥运行时探测——离线 unavailable，在线 available；
+// CORS 差异不预判死（available），运行时错误分类给出「请使用桌面端」引导
+function netProbe(): CapabilityState {
+  return typeof fetch !== 'undefined' && (typeof navigator === 'undefined' || navigator.onLine !== false)
+    ? 'available'
+    : 'unavailable'
+}
+registerCapabilityProbe('net.dns.resolve', netProbe)
+registerCapabilityProbe('net.rdap.lookup', netProbe)
+registerCapabilityProbe('net.http.request', netProbe)
+
 export function isModuleRunnable(m: BoxModule, platform: BoxPlatform): boolean {
   return (
     isPlatformSupported(m, platform) &&

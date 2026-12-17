@@ -33,11 +33,14 @@ add_library(box_core OBJECT
     src/modules/devtools/jwt.cpp
     src/modules/devtools/regex.cpp
     src/modules/devtools/cron.cpp
+    src/modules/devtools/curl.cpp
     src/modules/devtools/hash.cpp
     src/modules/devtools/codec.cpp
     src/modules/devtools/uuid.cpp
     src/modules/devtools/timestamp.cpp
     src/modules/devtools/qrcode_gen.cpp
+    src/modules/network/ip.cpp
+    src/modules/network/url.cpp
     src/modules/security/aes.cpp
     src/modules/security/keyinfo.cpp
     src/modules/security/kdf.cpp
@@ -80,6 +83,9 @@ if(BOX_BUILD_TESTS)
         tests/keyinfo_test.cpp
         tests/codec_v2_test.cpp
         tests/qrcode_v2_test.cpp
+        tests/network_ip_test.cpp
+        tests/network_url_test.cpp
+        tests/curl_test.cpp
         tests/modules_test.cpp
         tests/json_path_test.cpp
         tests/json_convert_test.cpp)

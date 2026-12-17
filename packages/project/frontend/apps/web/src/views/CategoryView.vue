@@ -44,6 +44,11 @@ const groups = computed(() => {
       <p class="muted">{{ cat.subtitle }}</p>
     </header>
 
+    <!-- 网络 / 接口分类合规提示（DEV-10 FR-9 / DEV-11，常驻） -->
+    <p v-if="cat.id === 'network' || cat.id === 'api'" class="compliance muted">
+      ⚖️ 网络与接口工具仅限自有或已获授权的目标使用；不做批量 / 全网扫描。浏览器跨域限制下部分细节请使用桌面端。
+    </p>
+
     <!-- coming：预告页 -->
     <EmptyState v-if="moduleStatus(cat) === 'coming'" title="敬请期待" hint="这个分类正在路上，首批计划收录：">
       <template #extra>
@@ -91,6 +96,13 @@ const groups = computed(() => {
   color: var(--text-muted);
   font-size: 13px;
   margin: 0;
+}
+.compliance {
+  font-size: 12px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
 }
 .group {
   margin-top: var(--space-4);
