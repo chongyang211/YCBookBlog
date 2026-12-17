@@ -79,6 +79,7 @@ if(BOX_BUILD_TESTS)
         tests/aes_gcm_test.cpp
         tests/keyinfo_test.cpp
         tests/codec_v2_test.cpp
+        tests/qrcode_v2_test.cpp
         tests/modules_test.cpp
         tests/json_path_test.cpp
         tests/json_convert_test.cpp)

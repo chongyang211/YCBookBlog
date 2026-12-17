@@ -4,7 +4,9 @@ import { registerWorkspace } from './workspaces'
 import JsonLab from '../workspaces/JsonLab.vue'
 import CodecLab from '../workspaces/CodecLab.vue'
 import SecurityLab from '../workspaces/SecurityLab.vue'
+import QrStudio from '../workspaces/QrStudio.vue'
 
 registerWorkspace('json-lab', JsonLab)
 registerWorkspace('codec-lab', CodecLab)
 registerWorkspace('security-lab', SecurityLab)
+registerWorkspace('qr-studio', QrStudio)

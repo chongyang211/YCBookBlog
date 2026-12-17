@@ -52,6 +52,12 @@ registerCapabilityProbe('webcrypto', () =>
     : 'unavailable',
 )
 
+// qr.decode 探针（DEV-9 F1）：BarcodeDetector 存在即 available；
+// 否则 jsQR 兜底恒可用（limited），识别功能不因缺 BarcodeDetector 被判死
+registerCapabilityProbe('qr.decode', () =>
+  typeof window !== 'undefined' && 'BarcodeDetector' in window ? 'available' : 'limited',
+)
+
 export function isModuleRunnable(m: BoxModule, platform: BoxPlatform): boolean {
   return (
     isPlatformSupported(m, platform) &&

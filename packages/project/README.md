@@ -52,6 +52,15 @@
   （对称/KDF/非对称 WebCrypto/证书/JWT RS·ES 宿主验签）；公共 worker
   `box.worker.ts`。核心 ctest 136/136，前端 67/67，入口 209KB ≤ 300KB，
   wasm 1.1MB ≤ 2MB）
+- **DEV-9 已实施（2026-12-17，spec `implemented`，未 commit）**：
+  `specs/DEV-9.二维码工作室.md`（V2-D：`devtools.qrcode` 增 op=gen/template/
+  parse——九类内容模板（text/url/WiFi/vCard/MeCard/SMS/mailto/tel/geo，
+  WiFi/MeCARD 转义 + mailto percent 编码）、识别结果结构化解析、version
+  1–40 指定；qr-studio 工作台五区（生成/模板/批量/识别/历史）；样式渲染
+  （前景背景色/圆点/圆角/定位点三形态/Logo 内存不落盘）；PNG/SVG/剪贴板
+  导出；识别走宿主 BarcodeDetector + jsQR 懒加载（127.7KB chunk 不占
+  wasm）+ 摄像头 getUserMedia；`qr.decode` 能力探针；历史 ≤20 条。
+  核心 ctest 151/151，前端 84/84，入口 234.7KB ≤ 300KB，wasm 1.1MB ≤ 2MB）
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -73,7 +82,9 @@ project/
 │  ├─ DEV-7.JSON实验室.md                   # implemented（V2-B，已实施）
 │  ├─ DEV-7.JSON实验室-plan.md              # 实施计划（已完成）
 │  ├─ DEV-8.编码与加解密套件.md             # implemented（V2-B，已实施：codec 扩展/AES-GCM/ASN.1 证书/安全工作台/JWT RS-ES）
-│  └─ DEV-8.编码与加解密套件-plan.md        # 实施计划（已完成）
+│  ├─ DEV-8.编码与加解密套件-plan.md        # 实施计划（已完成）
+│  ├─ DEV-9.二维码工作室.md                 # implemented（V2-D，已实施：模板/样式/导出/识别/历史/批量）
+│  └─ DEV-9.二维码工作室-plan.md            # 实施计划（已完成）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/

@@ -1,6 +1,6 @@
 # 百宝箱 · DEV-9 二维码工作室 Spec
 
-> 状态：`draft`（2026-12-17 起草，待评审拍板 §8 八项）｜日期：2026-12-17｜阶段：V2-D｜预估：0.5–1 周
+> 状态：`implemented`（2026-12-17 实施完成，核心 ctest 151/151 + 前端 84/84 + 构建门禁全绿 + 冒烟通过，未 commit）｜日期：2026-12-17｜阶段：V2-D｜预估：0.5–1 周
 > 上游：`plan/01.开发工具设计方案.md`（v2，approved）§4.3 / §6 / §8 #8 / §9 DEV-9 / V2-D
 > 前置：DEV-6（box-ui/QrCanvas/渲染器/工作台注册表）已实施；DEV-7/DEV-8（工作台先例、能力探针先例）已实施。
 > 约束：不改 C ABI；核心 manifest 输出只增不改；不引入网络请求；本地优先三条红线；识别不占 wasm（宿主 JS）。
@@ -163,18 +163,18 @@ frontend/packages/box-ui/src/components/QrCanvas.vue   # ★ 样式参数扩展�
 
 ---
 
-## 8. 待确认事项（起草建议口径，待拍板）
+## 8. 已确认事项（2026-12-17，按建议口径）
 
-| # | 事项 | 建议 | 备选 |
-|---|---|---|---|
-| 1 | 模板/parse 落位与范围 | 核心 `devtools.qrcode` 增 `op=template/parse`（纯函数单测好写、生成/解析对称、与「识别结果结构化」同源）；首批九类模板（text/url/wifi/vcard/mecard/sms/mailto/tel/geo），VEVENT 日历 P1 观察 | 全前端拼装（plan/01 原文两可）；首批加 VEVENT |
-| 2 | 宿主识别通道形态 | 工作台内部直调（`qr-decode.ts`），**不**在本期引入 `impl:"host"` manifest 合并机制（DEV-10 HostBridge 统一做）；`qr.decode` 只注册 capability 探针 | 提前实现宿主模块注册（扩大本期范围，不推荐） |
-| 3 | 摄像头扫码是否进首批 | 进（V2-D 明确列出；getUserMedia + 逐帧探测，桌面/移动均受权限弹窗约束） | 推后为 P1 |
-| 4 | 批量生成范围 | 多行网格预览 + 单张下载进首批；ZIP/批量识别 P2 | 整体推后 |
-| 5 | 样式首批范围 | fg/bg 色、dotStyle（square/dot/rounded）、finder（square/circle/rounded）、Logo 居中（内存）；渐变 P2 | 增减 finder 形态 |
-| 6 | SVG 导出与 Logo | SVG 导出含样式但不含位图 Logo（给明确提示）；PNG 为带 Logo 主路径 | SVG 导出内嵌 Logo 位图（base64 image 标签，文件变大但完整） |
-| 7 | 工作台挂载方式 | `devtools.qrcode` 的 `ui_json` → `{"workspace":"qr-studio"}`；`QrRenderer` 表单卡片保留为非工作台端回退 | 仅加挂不切默认 |
-| 8 | 历史存储 | `tb.qrstudio.history` localStorage ≤20 条（沿用 json-lab 先例，仅存原文/模板类型/时间，不存图片） | sessionStorage / 不做历史 |
+| # | 事项 | 拍板结果 |
+|---|---|---|
+| 1 | 模板/parse 落位与范围 | 核心 `devtools.qrcode` 增 `op=template/parse`（纯函数单测好写、生成/解析对称）；首批九类模板（text/url/wifi/vcard/mecard/sms/mailto/tel/geo），VEVENT 日历 P1 观察 |
+| 2 | 宿主识别通道形态 | 工作台内部直调（`qr-decode.ts`），不在本期引入 `impl:"host"` manifest 合并机制（DEV-10 HostBridge 统一做）；`qr.decode` 只注册 capability 探针 |
+| 3 | 摄像头扫码 | 进首批（getUserMedia + 逐帧探测，桌面/移动均受权限弹窗约束） |
+| 4 | 批量生成范围 | 多行网格预览 + 单张下载进首批；ZIP/批量识别 P2 |
+| 5 | 样式首批范围 | fg/bg 色、dotStyle（square/dot/rounded）、finder（square/circle/rounded）、Logo 居中（内存）；渐变 P2 |
+| 6 | SVG 导出与 Logo | SVG 导出含样式但不含位图 Logo（给明确提示）；PNG 为带 Logo 主路径 |
+| 7 | 工作台挂载方式 | `devtools.qrcode` 的 `ui_json` → `{"workspace":"qr-studio"}`；`QrRenderer` 表单卡片保留为非工作台端回退 |
+| 8 | 历史存储 | `tb.qrstudio.history` localStorage ≤20 条（沿用 json-lab 先例，仅存原文/模板类型/时间，不存图片） |
 
 ---
 
@@ -183,3 +183,5 @@ frontend/packages/box-ui/src/components/QrCanvas.vue   # ★ 样式参数扩展�
 | 日期 | 修订 | 说明 |
 |---|---|---|
 | 2026-12-17 | 初稿（draft） | 按 plan/01 v2 §4.3/§9 DEV-9 起草；代码实况核对自 2026-12-17 工作区（devtools.qrcode 仅 text/ecc、QrCanvas 基础点阵、qr.decode 无探针、jsQR 未装、box-bridge 无宿主运行时） |
+| 2026-12-17 | §8 八项确认，状态 → approved | 用户「继续」按建议口径拍板；进入 plan 与实施 |
+| 2026-12-17 | 状态 → implemented | C1–C2 + F1–F3 全部落地：核心 `devtools.qrcode` 增 `op=gen/template/parse`（九类模板 + 转义 + 往返解析 + `version` 指定）与 `ui_json→qr-studio`；前端 `QrStudio.vue` 五区（生成/模板/批量/识别/历史）+ `qr-studio/{templates,render,export,history}.ts` + `qr-decode.ts`（BarcodeDetector+jsQR 懒加载）+ `QrCanvas` 样式扩展（向后兼容）+ `qr.decode` 探针。验证：ctest **151/151**（新增 qrcode_v2_test 15 例）；npm test **84/84**；build 门禁入口 234.7KB ≤ 300KB、jsQR 独立 chunk 127.7KB ≤ 1MB 不在入口静态依赖；wasm 1.1MB ≤ 2MB。冒烟：工作台五区分派、生成（v2/v3）、样式切换（圆点/圆形 finder 像素验证）、WiFi 模板 payload 转义 + 回填自动生成、**全链路回环**（生成→PNG→BarcodeDetector 识别→parse 结构化，转义还原逐字节一致）、批量网格、历史、PNG/SVG 导出按钮、控制台 0 错误。AC-1..8 达成（摄像头真机扫码留手测）。实施中修复：mailto query 解析用 `=` 分隔（原 `K:V` 口径静默丢 subject/body，dbg9 定位）；历史列表切区刷新。🟢 偏离：`QrCanvas` 默认静区由 0 改为 2 格（QR 规范建议，QrRenderer 回退渲染同步受益） |

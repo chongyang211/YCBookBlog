@@ -19,6 +19,7 @@
     "ajv-formats": "^3.0.1",
     "box-bridge": "0.1.0",
     "box-ui": "0.1.0",
+    "jsqr": "^1.4.0",
     "vue": "^3.5.13",
     "vue-router": "^4.5.0"
   },
