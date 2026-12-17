@@ -53,7 +53,8 @@ project/
 │  └─ 03.文件助手设计方案.md     # draft：任务字节通道、核心/宿主落位规则
 ├─ specs/                     # 实施 spec（按 plan/01 §9 的 DEV 编号）
 │  ├─ DEV-6.设计系统与工作台框架.md         # implemented（V2-A，已实施）
-│  └─ DEV-6.设计系统与工作台框架-plan.md    # 实施计划（S1–S9 已完成）
+│  ├─ DEV-6.设计系统与工作台框架-plan.md    # 实施计划（S1–S9 已完成）
+│  └─ DEV-7.JSON实验室.md                   # draft（V2-B，待评审：json-lab 工作台/树视图/互转/JSONPath/Schema/worker）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/
