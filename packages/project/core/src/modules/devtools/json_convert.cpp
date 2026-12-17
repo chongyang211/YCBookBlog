@@ -89,7 +89,10 @@ std::string decode_pct(const std::string& s, bool plus_as_space) {
 
 /* ---------- YAML（yaml-cpp） ---------- */
 
-ordered_json yaml_scalar_to_json(const std::string& s) {
+ordered_json yaml_scalar_to_json(const YAML::Node& n) {
+    const std::string& s = n.Scalar();
+    // 引号包裹的标量（含块标量）按 YAML 规范一定是字符串，不做类型推断
+    if (n.Tag() == "tag:yaml.org,2002:str" || n.Tag() == "!" || n.Tag() == "!!str") return s;
     if (s.empty() || s == "null" || s == "~" || s == "Null" || s == "NULL") return nullptr;
     if (s == "true" || s == "True" || s == "TRUE") return true;
     if (s == "false" || s == "False" || s == "FALSE") return false;
@@ -103,7 +106,7 @@ ordered_json yaml_scalar_to_json(const std::string& s) {
 
 ordered_json yaml_to_json(const YAML::Node& n) {
     if (n.IsNull()) return nullptr;
-    if (n.IsScalar()) return yaml_scalar_to_json(n.Scalar());
+    if (n.IsScalar()) return yaml_scalar_to_json(n);
     if (n.IsSequence()) {
         ordered_json arr = ordered_json::array();
         for (const auto& item : n) arr.push_back(yaml_to_json(item));
@@ -117,21 +120,120 @@ ordered_json yaml_to_json(const YAML::Node& n) {
     return nullptr;
 }
 
-YAML::Node json_to_yaml_node(const ordered_json& j) {
-    YAML::Node n;
-    if (j.is_null()) return n; // 默认 Null
-    if (j.is_boolean()) { n = j.get<bool>(); return n; }
-    if (j.is_number_integer()) { n = static_cast<long long>(j.get<long long>()); return n; }
-    if (j.is_number()) { n = j.get<double>(); return n; }
-    if (j.is_string()) { n = j.get<std::string>(); return n; }
-    if (j.is_array()) {
-        n = YAML::Node(YAML::NodeType::Sequence);
-        for (const auto& v : j) n.push_back(json_to_yaml_node(v));
-        return n;
+/* ---------- YAML 输出（自写，yaml-cpp Emitter 不给歧义字符串加引号，往返会丢类型） ---------- */
+
+/* 字符串在块状 YAML 里能否以 plain 标量安全输出；歧义（数字/bool/null 形、指示符开头、
+   含 ": "/" #"、首尾空格等）一律单引号，保证按字符串读回 */
+bool yaml_plain_safe(const std::string& s) {
+    if (s.empty()) return false;
+    // 会被类型推断的形态
+    if (s == "null" || s == "~" || s == "Null" || s == "NULL" ||
+        s == "true" || s == "True" || s == "TRUE" ||
+        s == "false" || s == "False" || s == "FALSE")
+        return false;
+    try {
+        ordered_json j = ordered_json::parse(s);
+        if (j.is_number()) return false;
+    } catch (...) {
     }
-    // 对象：yaml-cpp Node map 保持插入序
-    for (const auto& [k, v] : j.items()) n[k] = json_to_yaml_node(v);
-    return n;
+    static const char* k_indicators = "-?:,[]{}#&*!|>'\"%@`";
+    if (k_indicators && strchr(k_indicators, s[0])) return false;
+    if (s.front() == ' ' || s.back() == ' ') return false;
+    if (s.find(": ") != std::string::npos || s.find(" #") != std::string::npos) return false;
+    if (s.back() == ':' || s.find('\n') != std::string::npos || s.find('\r') != std::string::npos ||
+        s.find('\t') != std::string::npos)
+        return false;
+    return true;
+}
+
+std::string yaml_quote_if_needed(const std::string& s) {
+    if (yaml_plain_safe(s)) return s;
+    std::string out = "'";
+    for (char c : s) {
+        out.push_back(c);
+        if (c == '\'') out.push_back('\''); // YAML 单引号转义：' → ''
+    }
+    out += '\'';
+    return out;
+}
+
+bool yaml_is_container(const ordered_json& j) { return j.is_object() || j.is_array(); }
+
+/* YAML 标量文本：数字/bool 用字面量，字符串过引号规则 */
+std::string yaml_scalar_text(const ordered_json& j) {
+    if (j.is_null()) return "null";
+    if (j.is_string()) return yaml_quote_if_needed(j.get<std::string>());
+    return j.dump(); // bool / number 字面量
+}
+
+void emit_block(std::string& out, const ordered_json& j, size_t indent);
+
+/* 冒号后或短横线后的值：标量内联，容器换行成块 */
+void emit_yaml_value(std::string& out, const ordered_json& j, size_t indent) {
+    if (!yaml_is_container(j)) {
+        out += ' ';
+        out += yaml_scalar_text(j);
+        return;
+    }
+    if (j.is_object() && j.empty()) { out += " {}"; return; }
+    if (j.is_array() && j.empty()) { out += " []"; return; }
+    out += '\n';
+    emit_block(out, j, indent);
+}
+
+/* 按 indent 输出整个块（每行以 \n 结尾） */
+void emit_block(std::string& out, const ordered_json& j, size_t indent) {
+    if (j.is_object()) {
+        for (const auto& [k, v] : j.items()) {
+            out.append(indent, ' ');
+            out += yaml_quote_if_needed(k);
+            out += ':';
+            emit_yaml_value(out, v, indent + 2);
+            out += '\n';
+        }
+    } else {
+        for (const auto& item : j) {
+            out.append(indent, ' ');
+            out += '-';
+            if (!yaml_is_container(item)) {
+                out += ' ';
+                out += yaml_scalar_text(item);
+            } else if (item.is_object() && item.empty()) {
+                out += " {}";
+            } else if (item.is_array() && item.empty()) {
+                out += " []";
+            } else if (item.is_object()) {
+                // 首对内联 "- key: v"，其余行在 indent+2 对齐
+                bool first = true;
+                for (const auto& [k, v] : item.items()) {
+                    if (first) {
+                        out += ' ';
+                        first = false;
+                    } else {
+                        out += '\n';
+                        out.append(indent + 2, ' ');
+                    }
+                    out += yaml_quote_if_needed(k);
+                    out += ':';
+                    emit_yaml_value(out, v, indent + 2);
+                }
+            } else {
+                out += '\n';
+                emit_block(out, item, indent + 2);
+            }
+            out += '\n';
+        }
+    }
+}
+
+std::string yaml_emit_document(const ordered_json& j) {
+    if (!yaml_is_container(j)) return yaml_scalar_text(j);
+    if (j.is_object() && j.empty()) return "{}";
+    if (j.is_array() && j.empty()) return "[]";
+    std::string out;
+    emit_block(out, j, 0);
+    while (!out.empty() && out.back() == '\n') out.pop_back();
+    return out;
 }
 
 /* ---------- TOML（toml++） ---------- */
@@ -233,15 +335,15 @@ toml::array json_to_toml_array(const ordered_json& j, const std::string& path, C
 
 /* ---------- XML（pugixml） ---------- */
 
-ordered_json xml_elem_to_json(const pugi::xml_node& e) {
+ordered_json xml_elem_to_json(const pugi::xml_node& e, Ctx& ctx) {
     ordered_json attrs = ordered_json::object();
     for (const pugi::xml_attribute& a : e.attributes()) attrs[a.name()] = std::string(a.value());
 
-    // 子元素按名分组（保序）：同名多个 → 数组
-    std::vector<std::pair<std::string, const pugi::xml_node*>> children;
+    // 子元素按名分组（保序）：同名多个 → 数组；句柄按值保存（迭代器内部地址在循环后失效）
+    std::vector<std::pair<std::string, pugi::xml_node>> children;
     std::map<std::string, int> counts;
     for (const pugi::xml_node& c : e.children()) {
-        children.emplace_back(c.name(), &c);
+        children.emplace_back(c.name(), c);
         counts[c.name()]++;
     }
     const std::string text = e.text().as_string();
@@ -252,7 +354,7 @@ ordered_json xml_elem_to_json(const pugi::xml_node& e) {
     }
 
     ordered_json obj = ordered_json::object();
-    for (const auto& [k, v] : attrs.items()) obj[k] = v;
+    for (const auto& [k, v] : attrs.items()) obj[ctx.xml_attr_prefix + k] = v;
     if (!text.empty()) obj["#text"] = text;
     std::set<std::string> emitted;
     for (const auto& [name, node] : children) {
@@ -261,10 +363,10 @@ ordered_json xml_elem_to_json(const pugi::xml_node& e) {
             emitted.insert(name);
             ordered_json arr = ordered_json::array();
             for (const auto& [n2, p2] : children)
-                if (n2 == name) arr.push_back(xml_elem_to_json(*p2));
+                if (n2 == name) arr.push_back(xml_elem_to_json(p2, ctx));
             obj[name] = std::move(arr);
         } else {
-            obj[name] = xml_elem_to_json(*node);
+            obj[name] = xml_elem_to_json(node, ctx);
         }
     }
     return obj;
@@ -465,7 +567,8 @@ int invoke(const char* request_json, char** out_response_json) {
 
     if (from == to) return fail("from 与 to 不能相同");
     if (from != "json" && to != "json")
-        return fail("本期仅支持 JSON 与目标格式互转（" + k_formats + "），格式间互转请经 JSON 中转");
+        return fail(std::string("本期仅支持 JSON 与目标格式互转（") + k_formats +
+                    "），格式间互转请经 JSON 中转");
 
     Ctx ctx;
     if (const Value* v = req.find("csv_delimiter")) ctx.csv_delimiter = v->as_string();
@@ -507,7 +610,7 @@ int invoke(const char* request_json, char** out_response_json) {
         if (root.type() != pugi::node_element)
             return fail("XML 解析失败：文档根节点不是元素");
         ordered_json obj = ordered_json::object();
-        obj[std::string(root.name())] = xml_elem_to_json(root);
+        obj[std::string(root.name())] = xml_elem_to_json(root, ctx);
         doc = std::move(obj);
     } else if (from == "csv") {
         auto rows = csv_parse(text->as_string(), ctx.csv_delimiter);
@@ -529,7 +632,19 @@ int invoke(const char* request_json, char** out_response_json) {
         }
         doc = std::move(arr);
     } else if (from == "querystring") {
-        doc = qs_parse(text->as_string());
+        // 值做与 CSV 一致的轻推断（空/bool/数字），其余按字符串
+        ordered_json raw = qs_parse(text->as_string());
+        ordered_json inferred = ordered_json::object();
+        for (const auto& [k, v] : raw.items()) {
+            if (v.is_array()) {
+                ordered_json arr = ordered_json::array();
+                for (const auto& item : v) arr.push_back(csv_cell_to_json(item.get<std::string>()));
+                inferred[k] = std::move(arr);
+            } else {
+                inferred[k] = csv_cell_to_json(v.get<std::string>());
+            }
+        }
+        doc = std::move(inferred);
     } else {
         return fail("不支持的源格式 '" + from + "'（可选：" + k_formats + "）");
     }
@@ -539,9 +654,7 @@ int invoke(const char* request_json, char** out_response_json) {
     if (to == "json") {
         out = doc.dump(2);
     } else if (to == "yaml") {
-        YAML::Emitter em;
-        em << json_to_yaml_node(doc);
-        out = em.c_str();
+        out = yaml_emit_document(doc);
     } else if (to == "toml") {
         if (!doc.is_object())
             return fail("TOML 顶层必须是表（对象），当前文档顶层是" +

@@ -18,7 +18,7 @@ protected:
     void TearDown() override { box_runtime_destroy(rt_); }
 
     j::Value query(const char* text, const char* path, int limit = 200) {
-        const std::string req = std::string(R"({"text":)") + text +
+        const std::string req = std::string(R"({"text":)") + j::Value(text).dump() +
                                 R"(,"path":")" + path + R"(","limit":)" +
                                 std::to_string(limit) + "}";
         char* r = box_invoke(rt_, "devtools.json.path", req.c_str());
@@ -33,7 +33,8 @@ protected:
     }
 
     std::string query_bad(const char* text, const char* path) {
-        const std::string req = std::string(R"({"text":)") + text + R"(,"path":")" + path + "\"}";
+        const std::string req = std::string(R"({"text":)") + j::Value(text).dump() +
+                                R"(,"path":")" + path + "\"}";
         char* r = box_invoke(rt_, "devtools.json.path", req.c_str());
         EXPECT_NE(r, nullptr);
         if (!r) return "";
@@ -138,7 +139,7 @@ TEST_F(JsonPathTest, EmptyResultAndErrors) {
 
 TEST_F(JsonPathTest, BadDocumentFails) {
     const std::string req =
-        R"({"text":"{bad","path":"$.a"})";
+        std::string(R"({"text":)") + j::Value("{bad").dump() + R"(,"path":"$.a"})";
     char* r = box_invoke(rt_, "devtools.json.path", req.c_str());
     ASSERT_NE(r, nullptr);
     std::string err;

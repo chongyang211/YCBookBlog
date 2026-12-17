@@ -8,6 +8,7 @@ import { store } from '../store'
 import { getBox } from '../box/loader'
 import { platform } from '../platform'
 import { isModuleRunnable } from '../capabilities'
+import { resolveWorkspace } from '../registry/workspaces'
 import ToolForm from '../components/ToolForm.vue'
 import ToolResult from '../components/ToolResult.vue'
 import CapabilityBadges from '../components/CapabilityBadges.vue'
@@ -21,6 +22,11 @@ const mod = computed<BoxModule | null>(
 
 const layout = computed(() => (mod.value ? moduleLayout(mod.value) : { kind: 'form' as const }))
 const runnable = computed(() => (mod.value ? isModuleRunnable(mod.value, platform) : false))
+const workspace = computed(() => {
+  if (layout.value.kind !== 'workspace') return null
+  // 已注册才走工作台；未注册回退表单卡片
+  return resolveWorkspace(layout.value.id)
+})
 
 const busy = ref(false)
 const err = ref('')
@@ -81,7 +87,15 @@ async function run(request: Record<string, unknown>): Promise<void> {
       "
     />
 
-    <template v-if="layout.kind === 'split'">
+    <component
+      :is="workspace"
+      v-if="workspace"
+      :module="mod"
+      :platform="platform"
+      :runnable="runnable"
+    />
+
+    <template v-else-if="layout.kind === 'split'">
       <ResizableSplit v-model:ratio="splitRatio" direction="h">
         <template #first>
           <ToolForm :module="mod" :busy="busy" :disabled="!runnable" :error="err" @run="run" />

@@ -78,10 +78,11 @@ struct PathParser {
         return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-' || c == '$';
     }
 
-    // 读一个标识符（含点分，用于 @.a.b）
-    std::string read_ident() {
+    // 读一个标识符；过滤语境（allow_dots=true）允许点分（用于 @.a.b）
+    std::string read_ident(bool allow_dots = false) {
         std::string out;
-        while (pos < s.size() && (ident_char(s[pos]) || s[pos] == '.')) {
+        while (pos < s.size() &&
+               (ident_char(s[pos]) || (allow_dots && s[pos] == '.'))) {
             if (s[pos] == '.' && out.empty()) fail("标识符不能以 . 开头");
             out.push_back(s[pos++]);
         }
@@ -92,7 +93,7 @@ struct PathParser {
         Cond c;
         expect('@');
         expect('.');
-        std::string dotted = read_ident();
+        std::string dotted = read_ident(true);
         if (dotted.empty()) fail("过滤条件 @ 后缺少属性名");
         // 按点拆分
         size_t start = 0;
@@ -258,9 +259,15 @@ std::string path_join(const std::vector<std::string>& parts) {
     std::string out = "$";
     for (const auto& p : parts) {
         bool plain = !p.empty();
-        for (char c : p)
-            if (!PathParser::ident_char(c)) { plain = false; break; }
-        if (plain)
+        bool digits = plain;
+        for (char c : p) {
+            if (!PathParser::ident_char(c)) plain = false;
+            if (!std::isdigit(static_cast<unsigned char>(c))) digits = false;
+            if (!plain && !digits) break;
+        }
+        if (digits)
+            out += "[" + p + "]";
+        else if (plain)
             out += "." + p;
         else
             out += "['" + p + "']";
@@ -413,21 +420,20 @@ struct Matcher {
     }
 
     // ..name / ..*：自节点以下所有后代中，凡满足子级口径者，继续匹配剩余段，并继续下探
+    // 途中每个成员的名字/下标入 parts，保证输出路径完整
     void descend(const ordered_json& j, const Segment& seg, size_t si) {
-        auto hit = [&](const ordered_json& v, const std::string& name) {
-            parts.push_back(name);
-            run(v, si + 1);
-            parts.pop_back();
-        };
         if (j.is_object()) {
             for (const auto& [k, v] : j.items()) {
-                if (seg.desc_wild || k == seg.name) hit(v, k);
+                parts.push_back(k);
+                if (seg.desc_wild || k == seg.name) run(v, si + 1);
                 descend(v, seg, si);
+                parts.pop_back();
             }
         } else if (j.is_array()) {
-            for (const auto& v : j) {
-                // 数组元素按 [i] 命名进路径；..name 语义里数组仅作穿透
-                descend(v, seg, si);
+            for (size_t i = 0; i < j.size(); i++) {
+                parts.push_back(std::to_string(i));
+                descend(j[i], seg, si);
+                parts.pop_back();
             }
         }
     }

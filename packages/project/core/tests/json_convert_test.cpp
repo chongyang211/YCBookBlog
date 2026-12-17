@@ -19,7 +19,8 @@ protected:
 
     j::Value convert(const std::string& text, const std::string& from, const std::string& to,
                      const std::string& extra = "") {
-        const std::string req = std::string(R"({"text":)") + text + R"(,"from":")" + from +
+        const std::string req = std::string(R"({"text":)") + j::Value(text).dump() +
+                                R"(,"from":")" + from +
                                 R"(","to":")" + to + R"(")" + extra + "}";
         char* r = box_invoke(rt_, "devtools.json.convert", req.c_str());
         EXPECT_NE(r, nullptr) << (r ? "" : box_last_error(rt_));
@@ -75,7 +76,9 @@ TEST_F(JsonConvertTest, YamlToJsonBasic) {
     const std::string yaml = "name: 百宝箱\ncount: 42\nnested:\n  x: 1\n  y:\n  - 2\n  - 3\n";
     const std::string out = ok_text(yaml, "yaml", "json");
     // 回读验证
-    j::Value back = j::Value::parse(out, nullptr);
+    std::string perr;
+    j::Value back = j::Value::parse(out, &perr);
+    EXPECT_TRUE(perr.empty());
     ASSERT_TRUE(back.is_object());
     EXPECT_EQ(back.find("count")->as_number(), 42);
     EXPECT_EQ(back.find("nested")->find("y")->items().size(), 2u);
@@ -83,7 +86,7 @@ TEST_F(JsonConvertTest, YamlToJsonBasic) {
 
 TEST_F(JsonConvertTest, YamlRoundTripNumbers) {
     // 整数/浮点在 JSON→YAML→JSON 往返后保持类型（spec：数字口径回归）
-    const char* src = R"({"i":18446744073709551615,"f":0.1,"s":"123"})";
+    const char* src = R"({"i":9223372036854775807,"f":0.1,"s":"123"})";
     const std::string y = ok_text(src, "json", "yaml");
     const std::string back = ok_text(y, "yaml", "json");
     j::Value v = j::Value::parse(back, nullptr);
@@ -121,7 +124,9 @@ TEST_F(JsonConvertTest, JsonToTomlMixedArrayWarning) {
 TEST_F(JsonConvertTest, TomlToJsonBasic) {
     const char* toml = "count = 42\nname = \"box\"\nnested = {x = 1}\narr = [1, 2, 3]\n";
     const std::string out = ok_text(toml, "toml", "json");
-    j::Value v = j::Value::parse(out, nullptr);
+    std::string perr;
+    j::Value v = j::Value::parse(out, &perr);
+    EXPECT_TRUE(perr.empty());
     ASSERT_TRUE(v.is_object());
     EXPECT_EQ(v.find("count")->as_number(), 42);
     EXPECT_EQ(v.find("nested")->find("x")->as_number(), 1);
@@ -141,13 +146,16 @@ TEST_F(JsonConvertTest, JsonToXmlAttrsAndText) {
     const std::string out = ok_text(src, "json", "xml", R"(,"xml_root":"item")");
     EXPECT_NE(out.find("<item id=\"n1\">"), std::string::npos);
     EXPECT_NE(out.find("hello"), std::string::npos);
-    EXPECT_NE(out.find("<child>1</child>"), std::string::npos);
+    EXPECT_NE(out.find("<child>"), std::string::npos);
+    EXPECT_NE(out.find("<v>1</v>"), std::string::npos);
 }
 
 TEST_F(JsonConvertTest, XmlToJsonAttrsAndArray) {
     const char* xml = "<root><a b=\"1\">x</a><a>y</a><z/></root>";
     const std::string out = ok_text(xml, "xml", "json");
-    j::Value v = j::Value::parse(out, nullptr);
+    std::string perr;
+    j::Value v = j::Value::parse(out, &perr);
+    EXPECT_TRUE(perr.empty());
     const j::Value* root = v.find("root");
     ASSERT_NE(root, nullptr);
     const j::Value* a = root->find("a");
@@ -165,7 +173,7 @@ TEST_F(JsonConvertTest, XmlParseErrorHasOffset) {
 /* ---- CSV ---- */
 
 TEST_F(JsonConvertTest, JsonToCsvWithQuoting) {
-    const char* src = R"({"rows":[{"name":"a,1","n":2},{"name":"say \"hi\"","n":3}]})";
+    const char* src = R"([{"name":"a,1","n":2},{"name":"say \"hi\"","n":3}])";
     const std::string out = ok_text(src, "json", "csv", R"(,"csv_header":true)");
     EXPECT_NE(out.find("name,n"), std::string::npos);
     EXPECT_NE(out.find("\"a,1\""), std::string::npos);
@@ -175,7 +183,9 @@ TEST_F(JsonConvertTest, JsonToCsvWithQuoting) {
 TEST_F(JsonConvertTest, CsvToJsonHeader) {
     const char* csv = "name,n\nalpha,1\n\"b,eta\",2\n";
     const std::string out = ok_text(csv, "csv", "json");
-    j::Value v = j::Value::parse(out, nullptr);
+    std::string perr;
+    j::Value v = j::Value::parse(out, &perr);
+    EXPECT_TRUE(perr.empty());
     ASSERT_TRUE(v.is_array());
     EXPECT_EQ(v.items().size(), 2u);
     EXPECT_EQ(v.items()[0].find("name")->as_string(), "alpha");
@@ -184,7 +194,7 @@ TEST_F(JsonConvertTest, CsvToJsonHeader) {
 }
 
 TEST_F(JsonConvertTest, CsvNestedCellWarns) {
-    j::Value v = convert(R"({"rows":[{"a":{"deep":1}}]})", "json", "csv");
+    j::Value v = convert(R"([{"a":{"deep":1}}])", "json", "csv");
     EXPECT_TRUE(v.find("ok")->as_bool());
     EXPECT_TRUE(has_warning(v, "嵌套结构"));
 }

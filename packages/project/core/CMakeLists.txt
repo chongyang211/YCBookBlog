@@ -14,10 +14,13 @@ add_library(box_core OBJECT
     src/support/hash.cpp
     src/support/crypto.cpp
     third_party/qrcodegen/qrcodegen.cpp
+    third_party/pugixml/pugixml.cpp
     src/modules/devtools/hello.cpp
     src/modules/devtools/json.cpp
     src/modules/devtools/json_diff.cpp
     src/modules/devtools/json_codegen.cpp
+    src/modules/devtools/json_path.cpp
+    src/modules/devtools/json_convert.cpp
     src/modules/devtools/jwt.cpp
     src/modules/devtools/regex.cpp
     src/modules/devtools/cron.cpp
@@ -37,7 +40,12 @@ add_library(box::core ALIAS box_core)
 target_include_directories(box_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/yaml-cpp)
+
+# yaml-cpp 0.8.0 源码（vendor，含 contrib）
+file(GLOB YAML_CPP_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/third_party/yaml-cpp/src/*.cpp)
+target_sources(box_core PRIVATE ${YAML_CPP_SOURCES})
 
 target_compile_options(box_core PRIVATE
     $<$<CXX_COMPILER_ID:MSVC>:/W4>
@@ -57,7 +65,9 @@ if(BOX_BUILD_TESTS)
         tests/abi_test.cpp
         tests/hash_test.cpp
         tests/crypto_test.cpp
-        tests/modules_test.cpp)
+        tests/modules_test.cpp
+        tests/json_path_test.cpp
+        tests/json_convert_test.cpp)
     target_link_libraries(box_tests PRIVATE box_core GTest::gtest_main)
     include(GoogleTest)
     gtest_discover_tests(box_tests)
