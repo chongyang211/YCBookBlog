@@ -4,7 +4,6 @@
 #include "box/box.h"
 #include "support/hash.hpp"
 #include "support/json.hpp"
-#include "third_party/yyjson/yyjson.h"
 
 #include <cstdio>
 #include <ctime>

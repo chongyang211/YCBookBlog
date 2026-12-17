@@ -2,9 +2,14 @@
 
 | 目录 | 上游 | 版本 | 许可 | 用途 |
 |------|------|------|------|------|
-| `yyjson/` | https://github.com/ibireme/yyjson | 0.10.0（2025-02 发布） | MIT（见 `yyjson/LICENSE`） | `devtools.json` / `devtools.json.diff` 的解析与序列化（数字保真、JSON5 宽松读、sorted 输出） |
+| `nlohmann/` | https://github.com/nlohmann/json | 3.12.0（单头文件） | MIT（见 `nlohmann/LICENSE.MIT`） | `devtools.json` / `json.diff` / `json.codegen` 的解析与序列化（ordered_json 保序；整数精确、浮点最短往返；无 JSON5 宽松读） |
 | `qrcodegen/` | https://github.com/nayuki/QR-Code-generator | 1.8.0 | MIT（许可文本在 `qrcodegen.hpp` 文件头） | `devtools.qrcode` 的二维码矩阵生成 |
 | `tiny-aes/` | https://github.com/kokke/tiny-AES-c | 2021-12（commit `a7f2289`） | Unlicense（公有领域，见 `tiny-aes/unlicense.txt`） | `security.aes` 的 AES-128/256 分组运算（CBC/CTR） |
+
+> 历史：P0 批曾 vendor yyjson 0.10.0，2026-12-17 按用户拍板（方案 D2 修订）切换为
+> nlohmann/json 并移除 yyjson。取舍：nlohmann 生态成熟、`ordered_json` 默认保序；
+> 代价是超大整数（超 uint64）不再保留原文文本、无 JSON5 宽松读（`lenient` 参数
+> 降级为明确报错）。wasm 构建需 `-fexceptions`（parse_error 传播）。
 
 ## 本地补丁
 

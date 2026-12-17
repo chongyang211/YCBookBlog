@@ -1,64 +1,45 @@
-// devtools.json —— JSON 工具箱（yyjson 实现）：格式化/压缩/校验/转义/统计
-// 升级自 devtools.json.pretty：数字保真（NUMBER_AS_RAW）、可选 JSON5 宽松读、键排序
+// devtools.json —— JSON 工具箱（nlohmann/json 实现）：格式化/压缩/校验/转义/统计
+// 替换自 yyjson 版本（方案 D2 按用户拍板切换）：键序默认保留（ordered_json）；
+// sort_keys 经 std::map 重建实现；超出 uint64 的整数不再保留原文文本；无 JSON5 宽松读
 #include "abi/registry.hpp"
 #include "box/box.h"
 #include "support/json.hpp"
-#include "third_party/yyjson/yyjson.h"
+#include "third_party/nlohmann/json.hpp"
 
-#include <algorithm>
-#include <cstdlib>
-#include <utility>
-#include <vector>
+#include <functional>
+#include <map>
+#include <string>
 
 namespace {
 
 using box::json::Value;
+using nlohmann::ordered_json;
 
-/* 请求里的 _box_* 前缀是桥接元数据（如 _box_entropy），模块忽略即可 */
-
-std::string read_err_string(const std::string& text, yyjson_read_err err) {
-    return "offset " + std::to_string(err.pos) + ": " + (err.msg ? err.msg : "解析失败");
+/* 严格解析；失败时 err 为 nlohmann 的 parse_error 详情（含行列位置） */
+ordered_json parse_strict(const std::string& text, std::string* err) {
+    try {
+        return ordered_json::parse(text);
+    } catch (const ordered_json::parse_error& e) {
+        *err = e.what();
+        return ordered_json();
+    }
 }
 
-/* 标量 → mut 值；数字优先保留原文（NUMBER_AS_RAW 读入时数字都是 RAW 类型） */
-yyjson_mut_val* copy_scalar(yyjson_val* v, yyjson_mut_doc* md) {
-    if (yyjson_is_str(v)) return yyjson_mut_strcpy(md, yyjson_get_str(v));
-    if (yyjson_is_null(v)) return yyjson_mut_null(md);
-    if (yyjson_is_bool(v)) return yyjson_mut_bool(md, yyjson_get_bool(v));
-    if (yyjson_is_raw(v)) {
-        if (const char* raw = yyjson_get_raw(v)) return yyjson_mut_rawcpy(md, raw);
+/* 递归重建：对象键按字节序排序（ordered_json 不带排序写旗标） */
+ordered_json sort_copy(const ordered_json& j) {
+    if (j.is_object()) {
+        std::map<std::string, ordered_json> sorted;
+        for (const auto& [k, v] : j.items()) sorted.emplace(k, v);
+        ordered_json out = ordered_json::object();
+        for (const auto& [k, v] : sorted) out[k] = v; // 插入序 = 字节序
+        return out;
     }
-    if (yyjson_is_num(v)) {
-        if (const char* raw = yyjson_get_raw(v)) return yyjson_mut_rawcpy(md, raw);
-        return yyjson_mut_real(md, yyjson_get_num(v));
+    if (j.is_array()) {
+        ordered_json out = ordered_json::array();
+        for (const auto& v : j) out.push_back(sort_copy(v));
+        return out;
     }
-    return nullptr;
-}
-
-/* 递归重建：对象键按 strcmp 排序（yyjson 写侧不支持排序，先复制成 mut 文档） */
-yyjson_mut_val* sort_copy(yyjson_val* v, yyjson_mut_doc* md) {
-    if (yyjson_is_obj(v)) {
-        std::vector<std::pair<std::string, yyjson_val*>> items;
-        size_t idx, max;
-        yyjson_val *key, *val;
-        yyjson_obj_foreach(v, idx, max, key, val)
-            items.emplace_back(yyjson_get_str(key), val);
-        std::sort(items.begin(), items.end(),
-                  [](const auto& a, const auto& b) { return a.first < b.first; });
-        yyjson_mut_val* obj = yyjson_mut_obj(md);
-        for (const auto& [k, item] : items)
-            yyjson_mut_obj_add(obj, yyjson_mut_strcpy(md, k.c_str()), sort_copy(item, md));
-        return obj;
-    }
-    if (yyjson_is_arr(v)) {
-        yyjson_mut_val* arr = yyjson_mut_arr(md);
-        size_t idx, max;
-        yyjson_val* elem;
-        yyjson_arr_foreach(v, idx, max, elem)
-            yyjson_mut_arr_append(arr, sort_copy(elem, md));
-        return arr;
-    }
-    return copy_scalar(v, md);
+    return j;
 }
 
 int invoke(const char* request_json, char** out_response_json) {
@@ -83,22 +64,13 @@ int invoke(const char* request_json, char** out_response_json) {
     if (const Value* v = req.find("indent")) indent = int(v->as_number(2));
     if (indent < 0) indent = 0;
     if (indent > 8) indent = 8;
-    bool lenient = false;
-    if (const Value* v = req.find("lenient")) lenient = v->as_bool();
-    bool sort_keys = false;
-    if (const Value* v = req.find("sort_keys")) sort_keys = v->as_bool();
+    const bool lenient = req.find("lenient") && req.find("lenient")->as_bool();
+    const bool sort_keys = req.find("sort_keys") && req.find("sort_keys")->as_bool();
 
     Value resp = Value::object();
     resp.set("ok", true);
     resp.set("op", op);
 
-    yyjson_read_flag rflags = YYJSON_READ_NUMBER_AS_RAW;
-    if (lenient) rflags |= YYJSON_READ_JSON5;
-
-    yyjson_read_err rerr;
-    yyjson_doc* doc =
-        yyjson_read_opts(const_cast<char*>(text->as_string().data()), text->as_string().size(),
-                         rflags, nullptr, &rerr);
     if (op == "escape") {
         // 与文档无关：把任意文本变成 JSON 字符串字面量
         std::string out = "\"";
@@ -129,15 +101,16 @@ int invoke(const char* request_json, char** out_response_json) {
     }
     if (op == "unescape") {
         // 输入必须是一个 JSON 字符串字面量
-        if (!doc) {
+        std::string perr;
+        const ordered_json j = parse_strict(text->as_string(), &perr);
+        if (!perr.empty()) {
             resp.set("ok", false);
             resp.set("valid", false);
-            resp.set("error", read_err_string(text->as_string(), rerr));
+            resp.set("error", perr);
             *out_response_json = box::dup_cstr(resp.dump());
             return *out_response_json ? BOX_OK : BOX_ERR_INTERNAL;
         }
-        yyjson_val* root = yyjson_doc_get_root(doc);
-        if (!yyjson_is_str(root)) {
+        if (!j.is_string()) {
             resp.set("ok", false);
             resp.set("valid", false);
             resp.set("error", "输入必须是一个 JSON 字符串字面量（带引号）");
@@ -145,16 +118,20 @@ int invoke(const char* request_json, char** out_response_json) {
             return *out_response_json ? BOX_OK : BOX_ERR_INTERNAL;
         }
         resp.set("valid", true);
-        resp.set("text", yyjson_get_str(root));
+        resp.set("text", j.get<std::string>());
         *out_response_json = box::dup_cstr(resp.dump());
         return *out_response_json ? BOX_OK : BOX_ERR_INTERNAL;
     }
 
     // 其余操作都要求文档合法
-    if (!doc) {
+    std::string perr;
+    const ordered_json doc = parse_strict(text->as_string(), &perr);
+    if (!perr.empty()) {
         resp.set("ok", false);
         resp.set("valid", false);
-        resp.set("error", read_err_string(text->as_string(), rerr));
+        resp.set("error", lenient
+                              ? perr + "（JSON5 宽松读已随解析库切换下线，当前仅支持严格 JSON）"
+                              : perr);
         *out_response_json = box::dup_cstr(resp.dump());
         return *out_response_json ? BOX_OK : BOX_ERR_INTERNAL;
     }
@@ -163,59 +140,31 @@ int invoke(const char* request_json, char** out_response_json) {
     if (op == "validate") {
         // 只报校验通过
     } else if (op == "pretty" || op == "minify") {
-        std::string out;
-        if (sort_keys) {
-            yyjson_mut_doc* md = yyjson_mut_doc_new(nullptr);
-            yyjson_mut_val* copy = sort_copy(yyjson_doc_get_root(doc), md);
-            yyjson_write_flag wflags = 0;
-            if (op == "pretty") {
-                wflags = YYJSON_WRITE_PRETTY;
-                if (indent == 2) wflags |= YYJSON_WRITE_PRETTY_TWO_SPACES;
-            }
-            char* s = yyjson_mut_val_write(copy, wflags, nullptr);
-            if (s) out = s;
-            free(s);
-            yyjson_mut_doc_free(md);
-        } else {
-            yyjson_write_flag wflags = 0;
-            if (op == "pretty") {
-                wflags = YYJSON_WRITE_PRETTY;
-                if (indent == 2) wflags |= YYJSON_WRITE_PRETTY_TWO_SPACES;
-            }
-            char* s = yyjson_val_write(yyjson_doc_get_root(doc), wflags, nullptr);
-            if (s) out = s;
-            free(s);
-        }
-        resp.set("text", out);
+        const ordered_json out = sort_keys ? sort_copy(doc) : doc;
+        resp.set("text", op == "pretty" ? out.dump(indent) : out.dump());
     } else if (op == "stats") {
         size_t keys = 0, arrays = 0, objects = 0, strings = 0, numbers = 0, bools = 0,
                nulls = 0, max_depth = 0;
-        // 迭代栈遍历（避免深文档递归爆栈）
-        std::vector<std::pair<yyjson_val*, size_t>> stack;
-        stack.emplace_back(yyjson_doc_get_root(doc), 1);
-        while (!stack.empty()) {
-            auto [v, depth] = stack.back();
-            stack.pop_back();
-            if (depth > max_depth) max_depth = depth;
-            if (yyjson_is_obj(v)) {
-                objects++;
-                size_t idx, max;
-                yyjson_val *key, *val;
-                yyjson_obj_foreach(v, idx, max, key, val) {
-                    keys++;
-                    stack.emplace_back(val, depth + 1);
-                }
-            } else if (yyjson_is_arr(v)) {
-                arrays++;
-                size_t idx, max;
-                yyjson_val* elem;
-                yyjson_arr_foreach(v, idx, max, elem)
-                    stack.emplace_back(elem, depth + 1);
-            } else if (yyjson_is_str(v)) strings++;
-            else if (yyjson_is_num(v) || yyjson_is_raw(v)) numbers++; // AS_RAW 下数字是 RAW 类型
-            else if (yyjson_is_bool(v)) bools++;
-            else if (yyjson_is_null(v)) nulls++;
-        }
+        // 递归遍历：值自身的嵌套层级记为 depth（根对象为 1）
+        const std::function<void(const ordered_json&, size_t)> walk =
+            [&](const ordered_json& v, size_t depth) {
+                if (depth > max_depth) max_depth = depth;
+                if (v.is_object()) {
+                    objects++;
+                    for (const auto& [k, item] : v.items()) {
+                        (void)k;
+                        keys++;
+                        walk(item, depth + 1);
+                    }
+                } else if (v.is_array()) {
+                    arrays++;
+                    for (const auto& item : v) walk(item, depth + 1);
+                } else if (v.is_string()) strings++;
+                else if (v.is_number()) numbers++;
+                else if (v.is_boolean()) bools++;
+                else if (v.is_null()) nulls++;
+            };
+        walk(doc, 1);
         size_t chars = 0;
         for (unsigned char c : text->as_string())
             if ((c & 0xC0) != 0x80) chars++; // UTF-8 码点数
@@ -235,12 +184,10 @@ int invoke(const char* request_json, char** out_response_json) {
         resp.set("ok", false);
         resp.set("error", "不支持的操作 '" + op +
                               "'（可选：pretty / minify / validate / escape / unescape / stats）");
-        yyjson_doc_free(doc);
         *out_response_json = box::dup_cstr(resp.dump());
         return *out_response_json ? BOX_OK : BOX_ERR_INTERNAL;
     }
 
-    yyjson_doc_free(doc);
     *out_response_json = box::dup_cstr(resp.dump());
     return *out_response_json ? BOX_OK : BOX_ERR_INTERNAL;
 }

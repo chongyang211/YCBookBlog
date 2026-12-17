@@ -265,10 +265,10 @@ TEST_F(ModulesTest, CodecBase32And58) {
     EXPECT_EQ(b32dec.find("text")->as_string(), "foobar");
 }
 
-/* ---- devtools.json（yyjson 升级版） ---- */
+/* ---- devtools.json（nlohmann 版） ---- */
 
 TEST_F(ModulesTest, JsonBigNumberFidelity) {
-    // 内置解析器会把大整数/0.1 变成 double 失真；yyjson + RAW 模式必须保真
+    // 内置解析器会把大整数/0.1 变成 double 失真；nlohmann 整型精确 + 最短往返必须保真
     j::Value v = invoke_ok(
         "devtools.json",
         R"({"text":"{\"n\":18446744073709551615,\"f\":0.1}","op":"minify"})");
@@ -289,13 +289,14 @@ TEST_F(ModulesTest, JsonSortKeysAndPretty) {
 }
 
 TEST_F(ModulesTest, JsonLenientJson5) {
-    // 严格模式：JSON5 语法报业务级错误（ok=false + offset 详情）
+    // 解析库切换为 nlohmann 后无 JSON5 宽松读：lenient=true 也按严格 JSON 报错
     EXPECT_NE(invoke_bad("devtools.json", R"({"text":"{a:1,}","op":"validate"})")
-                  .find("offset"),
+                  .find("parse error"),
               std::string::npos);
-    j::Value good = invoke_ok(
-        "devtools.json", R"({"text":"{a:1,}","op":"validate","lenient":true})");
-    EXPECT_TRUE(good.find("valid")->as_bool());
+    EXPECT_NE(invoke_bad("devtools.json",
+                         R"({"text":"{a:1,}","op":"validate","lenient":true})")
+                  .find("JSON5"),
+              std::string::npos);
 }
 
 TEST_F(ModulesTest, JsonEscapeUnescapeRoundtrip) {
@@ -525,7 +526,7 @@ TEST_F(ModulesTest, CodegenBadLangAndBadJson) {
                   .find("不支持的目标语言"),
               std::string::npos);
     EXPECT_NE(invoke_bad("devtools.json.codegen", R"({"text":"{bad","lang":"ts"})")
-                  .find("offset"),
+                  .find("parse error"),
               std::string::npos);
 }
 

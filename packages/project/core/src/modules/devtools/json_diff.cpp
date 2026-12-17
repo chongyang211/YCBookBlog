@@ -1,26 +1,22 @@
-// devtools.json.diff —— 两份 JSON 的结构化差异（路径级增/删/改清单，yyjson 实现）
+// devtools.json.diff —— 两份 JSON 的结构化差异（路径级增/删/改清单，nlohmann/json 实现）
 #include "abi/registry.hpp"
 #include "box/box.h"
 #include "support/json.hpp"
-#include "third_party/yyjson/yyjson.h"
+#include "third_party/nlohmann/json.hpp"
 
-#include <cstdlib>
 #include <string>
 #include <vector>
 
 namespace {
 
 using box::json::Value;
+using nlohmann::ordered_json;
 
 constexpr size_t k_snippet_max = 160;
 
 /* 值的单行 JSON 快照（截断） */
-std::string snippet(yyjson_val* v) {
-    if (!v) return "(无)";
-    char* s = yyjson_val_write(v, 0, nullptr);
-    if (!s) return "(不可序列化)";
-    std::string out = s;
-    free(s);
+std::string snippet(const ordered_json& v) {
+    std::string out = v.dump();
     if (out.size() > k_snippet_max) out = out.substr(0, k_snippet_max) + "…";
     return out;
 }
@@ -32,67 +28,62 @@ struct Change {
     std::string to;
 };
 
-/* 两值是否等价：AS_RAW 读入下数字都是 RAW 类型，先比原文再退回数值比较 */
-bool val_equal(yyjson_val* a, yyjson_val* b) {
-    if (yyjson_is_raw(a) && yyjson_is_raw(b)) {
-        const char* ra = yyjson_get_raw(a);
-        const char* rb = yyjson_get_raw(b);
-        if (ra && rb && std::string(ra) == std::string(rb)) return true;
-        return std::strtod(ra ? ra : "", nullptr) == std::strtod(rb ? rb : "", nullptr);
+/* 两标量是否等价：nlohmann 的 == 对数字做跨类型数值比较（1 == 1.0） */
+bool val_equal(const ordered_json& a, const ordered_json& b) {
+    if (a.is_object() || a.is_array() || b.is_object() || b.is_array()) return false;
+    if (a.type() != b.type()) {
+        // 数字与数字跨整型/浮型也算数值比较
+        return a.is_number() && b.is_number() && a == b;
     }
-    if (yyjson_is_num(a) && yyjson_is_num(b)) {
-        return yyjson_get_num(a) == yyjson_get_num(b);
-    }
-    if (yyjson_get_tag(a) != yyjson_get_tag(b)) return false;
-    if (yyjson_is_str(a)) return std::string(yyjson_get_str(a)) == std::string(yyjson_get_str(b));
-    if (yyjson_is_bool(a)) return yyjson_get_bool(a) == yyjson_get_bool(b);
-    if (yyjson_is_null(a)) return true;
-    return false; // 容器在 walk 里单独处理，不会走到这里
+    return a == b;
 }
 
-void walk(yyjson_val* a, yyjson_val* b, const std::string& path, std::vector<Change>& out) {
-    const bool a_obj = yyjson_is_obj(a), b_obj = yyjson_is_obj(b);
-    const bool a_arr = yyjson_is_arr(a), b_arr = yyjson_is_arr(b);
-    if (a_obj && b_obj) {
+void walk(const ordered_json& a, const ordered_json& b, const std::string& path,
+          std::vector<Change>& out) {
+    if (a.is_object() && b.is_object()) {
         // A 的键：有则递归，无则 removed
-        size_t idx, max;
-        yyjson_val *key, *val;
-        yyjson_obj_foreach(a, idx, max, key, val) {
-            const std::string k = yyjson_get_str(key);
-            yyjson_val* other = yyjson_obj_get(b, k.c_str());
+        for (const auto& [k, va] : a.items()) {
             const std::string child = path + "." + k;
-            if (other) walk(val, other, child, out);
-            else out.push_back({child, "removed", snippet(val), "(无)"});
+            if (b.contains(k)) walk(va, b.at(k), child, out);
+            else out.push_back({child, "removed", snippet(va), "(无)"});
         }
         // B 独有的键
-        yyjson_obj_foreach(b, idx, max, key, val) {
-            const std::string k = yyjson_get_str(key);
-            if (!yyjson_obj_get(a, k.c_str()))
-                out.push_back({path + "." + k, "added", "(无)", snippet(val)});
-        }
+        for (const auto& [k, vb] : b.items())
+            if (!a.contains(k))
+                out.push_back({path + "." + k, "added", "(无)", snippet(vb)});
         return;
     }
-    if (a_arr && b_arr) {
-        const size_t na = yyjson_arr_size(a), nb = yyjson_arr_size(b);
+    if (a.is_array() && b.is_array()) {
+        const size_t na = a.size(), nb = b.size();
         const size_t common = na < nb ? na : nb;
         for (size_t i = 0; i < common; i++)
-            walk(yyjson_arr_get(a, i), yyjson_arr_get(b, i),
-                 path + "[" + std::to_string(i) + "]", out);
+            walk(a[i], b[i], path + "[" + std::to_string(i) + "]", out);
         for (size_t i = common; i < na; i++)
             out.push_back({path + "[" + std::to_string(i) + "]", "removed",
-                           snippet(yyjson_arr_get(a, i)), "(无)"});
+                           snippet(a[i]), "(无)"});
         for (size_t i = common; i < nb; i++)
             out.push_back({path + "[" + std::to_string(i) + "]", "added", "(无)",
-                           snippet(yyjson_arr_get(b, i))});
+                           snippet(b[i])});
         return;
     }
     // 标量对标量，或容器对标量（类型不匹配按整值替换）
-    if (a && b && yyjson_get_tag(a) == yyjson_get_tag(b) && !a_obj && !a_arr) {
+    if (a.type() == b.type() || (a.is_number() && b.is_number())) {
         if (val_equal(a, b)) return;
         out.push_back({path, "changed", snippet(a), snippet(b)});
         return;
     }
     out.push_back({path, "changed", snippet(a), snippet(b)});
+}
+
+/* 严格解析；失败时 err 为 parse_error 详情 */
+bool parse_doc(const std::string& text, ordered_json* out, std::string* err) {
+    try {
+        *out = ordered_json::parse(text);
+        return true;
+    } catch (const ordered_json::parse_error& e) {
+        *err = e.what();
+        return false;
+    }
 }
 
 int invoke(const char* request_json, char** out_response_json) {
@@ -113,24 +104,21 @@ int invoke(const char* request_json, char** out_response_json) {
         return BOX_ERR_ARGS;
     }
 
-    yyjson_read_err aerr, berr;
-    yyjson_doc* da = yyjson_read(a_text->as_string().data(), a_text->as_string().size(),
-                                 YYJSON_READ_NUMBER_AS_RAW);
-    yyjson_doc* db = yyjson_read(b_text->as_string().data(), b_text->as_string().size(),
-                                 YYJSON_READ_NUMBER_AS_RAW);
+    ordered_json da, db;
+    std::string aerr, berr;
+    const bool a_ok = parse_doc(a_text->as_string(), &da, &aerr);
+    const bool b_ok = parse_doc(b_text->as_string(), &db, &berr);
     Value resp = Value::object();
     resp.set("ok", true);
-    if (!da || !db) {
+    if (!a_ok || !b_ok) {
         resp.set("valid", false);
-        resp.set("error", !da ? "A 不是合法 JSON" : "B 不是合法 JSON");
-        if (da) yyjson_doc_free(da);
-        if (db) yyjson_doc_free(db);
+        resp.set("error", !a_ok ? "A 不是合法 JSON：" + aerr : "B 不是合法 JSON：" + berr);
         *out_response_json = box::dup_cstr(resp.dump());
         return *out_response_json ? BOX_OK : BOX_ERR_INTERNAL;
     }
 
     std::vector<Change> changes;
-    walk(yyjson_doc_get_root(da), yyjson_doc_get_root(db), "$", changes);
+    walk(da, db, "$", changes);
     size_t added = 0, removed = 0, changed = 0;
     Value arr = Value::array();
     for (const auto& c : changes) {
@@ -152,8 +140,6 @@ int invoke(const char* request_json, char** out_response_json) {
     resp.set("same", changes.empty());
     resp.set("counts", std::move(counts));
     resp.set("changes", std::move(arr));
-    yyjson_doc_free(da);
-    yyjson_doc_free(db);
     *out_response_json = box::dup_cstr(resp.dump());
     return *out_response_json ? BOX_OK : BOX_ERR_INTERNAL;
 }

@@ -12,9 +12,10 @@
 - **M2 工具框架铺量已完成**：通用渲染器四种（文本/多行、数字滑条、下拉选择、开关，
   另加 number 输入）+ P0 工具六件（编码转换 / 文本哈希 / 进制转换 / 单位换算 /
   字数统计 / 密码生成器）；新增工具只写核心侧，前端零改动
-- **开发工具 P0 批已完成**（plan/01 已批准实施）：yyjson/qrcodegen/tiny-AES 三库
+- **开发工具 P0 批已完成**（plan/01 已批准实施）：nlohmann/json（v3.12.0，单头
+  文件）/qrcodegen/tiny-AES 三库
   vendor 进 `core/third_party/`（登记见 `core/third_party/NOTICE.md`）；
-  新增 devtools.json（格式化/压缩/校验/转义/统计，数字保真 + JSON5 宽松读 + 键排序，
+  新增 devtools.json（格式化/压缩/校验/转义/统计，数字保真 + 键排序，
   替代原 devtools.json.pretty）、devtools.json.diff、devtools.uuid（v4/v7）、
   devtools.timestamp、devtools.qrcode、security.aes（分类转 live）；hash 增
   SHA-512/HMAC-SHA256/CRC32，codec 增 base32/base58；桥接层每次 invoke 注入
@@ -52,7 +53,7 @@ project/
 │  │  │  ├─ security/         # aes
 │  │  │  ├─ calc/             # radix / unit
 │  │  │  └─ text/             # wordcount / passgen
-│  ├─ third_party/            # yyjson / qrcodegen / tiny-aes + NOTICE.md（来源/版本/许可/本地补丁）
+│  ├─ third_party/            # nlohmann/json / qrcodegen / tiny-aes + NOTICE.md（来源/版本/许可/本地补丁）
 │  ├─ tests/                  # GoogleTest
 │  └─ apps/smoke.cpp          # 冒烟程序
 ├─ frontend/                  # npm workspaces 根
@@ -121,8 +122,10 @@ API 不可用（文件助手的保存要走壳桥，见 `plan/03`）。
 
 ## 已知取舍
 
-- JSON 工具族已直用 yyjson（数字保真、JSON5 宽松读）；ABI 层与 manifest 仍用内置
-  `box::json::Value`（保序、零依赖），两条路径职责不同
+- JSON 工具族已直用 nlohmann/json（`ordered_json` 保序，数字保真：≤uint64 整数
+  精确、浮点最短往返；超 uint64 整数失去原文、无 JSON5 宽松读，`lenient` 参数
+  降级为明确报错）；ABI 层与 manifest 仍用内置 `box::json::Value`（保序、零依赖），
+  两条路径职责不同；wasm 构建因 nlohmann/qrcodegen 依赖异常传播新增 `-fexceptions`
 - tiny-AES 的 `aes.h` 有本地补丁（`AES128` 宏改 ifndef 包裹），见 `core/third_party/NOTICE.md`
 - `box_game_*` / `box_task_*` 为契约桩实现，返回 `BOX_ERR_NOT_FOUND` / NULL
 - wasm 导出全部 `box_*` 接口（含 game/task），但桥接层 M1 只封装 list/invoke

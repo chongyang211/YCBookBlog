@@ -106,7 +106,8 @@ TEST_F(AbiTest, InvokeJsonPrettyReportsInvalidText) {
     j::Value v = parse_or_fail(r);
     box_free(r);
     EXPECT_FALSE(v.find("ok")->as_bool());
-    EXPECT_NE(v.find("error")->as_string().find("offset"), std::string::npos);
+    // nlohmann 的 parse_error 详情（含行列位置）
+    EXPECT_NE(v.find("error")->as_string().find("parse error"), std::string::npos);
 }
 
 TEST_F(AbiTest, UnknownModuleFailsWithError) {

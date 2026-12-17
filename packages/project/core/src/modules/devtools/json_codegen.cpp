@@ -3,7 +3,7 @@
 #include "abi/registry.hpp"
 #include "box/box.h"
 #include "support/json.hpp"
-#include "third_party/yyjson/yyjson.h"
+#include "third_party/nlohmann/json.hpp"
 
 #include <cctype>
 #include <set>
@@ -13,6 +13,7 @@
 namespace {
 
 using box::json::Value;
+using nlohmann::ordered_json;
 
 /* ---- 命名转换：snake_case / kebab-case / 空格分词 → 各语言惯例 ---- */
 
@@ -154,24 +155,21 @@ struct Gen {
     }
 
     /* 递归推断：对象生成命名类型并登记声明 */
-    TypeRef infer(yyjson_val* v, const std::string& type_hint) {
-        if (yyjson_is_str(v)) return {prim(JKind::Str), false};
-        if (yyjson_is_bool(v)) return {prim(JKind::Bool), false};
-        // NUMBER_AS_RAW 读入下数字都是 RAW 类型
-        if (yyjson_is_num(v) || yyjson_is_raw(v)) return {prim(JKind::Num), false};
-        if (yyjson_is_null(v)) return {prim(JKind::Null), true}; // 包裹在 emit 统一做
-        if (yyjson_is_obj(v)) {
+    TypeRef infer(const ordered_json& v, const std::string& type_hint) {
+        if (v.is_string()) return {prim(JKind::Str), false};
+        if (v.is_boolean()) return {prim(JKind::Bool), false};
+        if (v.is_number()) return {prim(JKind::Num), false};
+        if (v.is_null()) return {prim(JKind::Null), true}; // 包裹在 emit 统一做
+        if (v.is_object()) {
             const std::string name = unique_name(type_hint);
             emit_object(v, name);
             return {name, false};
         }
-        if (yyjson_is_arr(v)) {
-            if (yyjson_arr_size(v) == 0) return {prim(JKind::Any), false};
+        if (v.is_array()) {
+            if (v.empty()) return {prim(JKind::Any), false};
             TypeRef elem;
             bool first = true, homogeneous = true;
-            size_t idx, max;
-            yyjson_val* item;
-            yyjson_arr_foreach(v, idx, max, item) {
+            for (const auto& item : v) {
                 TypeRef t = infer(item, singular_hint(type_hint));
                 if (first) {
                     elem = t;
@@ -186,15 +184,12 @@ struct Gen {
         return {prim(JKind::Any), false};
     }
 
-    void emit_object(yyjson_val* obj, const std::string& name) {
+    void emit_object(const ordered_json& obj, const std::string& name) {
         struct Field {
             std::string key, field_name, type;
         };
         std::vector<Field> fields;
-        size_t idx, max;
-        yyjson_val *key, *val;
-        yyjson_obj_foreach(obj, idx, max, key, val) {
-            const std::string k = yyjson_get_str(key);
+        for (const auto& [k, val] : obj.items()) {
             Field f;
             f.key = k;
             f.field_name = (lang == "go" || lang == "csharp") ? pascal(k) : camel(k);
@@ -273,22 +268,24 @@ int invoke(const char* request_json, char** out_response_json) {
     if (const Value* v = req.find("root"); v && v->is_string() && !v->as_string().empty())
         root_name = pascal(v->as_string());
 
-    yyjson_read_err rerr{};
-    yyjson_doc* doc = yyjson_read(text->as_string().data(), text->as_string().size(),
-                                  YYJSON_READ_NUMBER_AS_RAW);
-    if (!doc) {
+    ordered_json doc;
+    std::string perr;
+    try {
+        doc = ordered_json::parse(text->as_string());
+    } catch (const ordered_json::parse_error& e) {
+        perr = e.what();
+    }
+    if (!perr.empty()) {
         Value resp = Value::object();
         resp.set("ok", false);
-        resp.set("error", "offset " + std::to_string(rerr.pos) + ": " +
-                              (rerr.msg ? rerr.msg : "JSON 解析失败"));
+        resp.set("error", perr);
         *out_response_json = box::dup_cstr(resp.dump());
         return *out_response_json ? BOX_OK : BOX_ERR_INTERNAL;
     }
 
     Gen gen;
     gen.lang = lang;
-    gen.infer(yyjson_doc_get_root(doc), root_name);
-    yyjson_doc_free(doc);
+    gen.infer(doc, root_name);
 
     std::string out;
     if (lang == "python")

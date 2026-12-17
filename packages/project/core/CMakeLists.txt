@@ -13,7 +13,6 @@ add_library(box_core OBJECT
     src/support/json.cpp
     src/support/hash.cpp
     src/support/crypto.cpp
-    third_party/yyjson/yyjson.c
     third_party/qrcodegen/qrcodegen.cpp
     src/modules/devtools/hello.cpp
     src/modules/devtools/json.cpp
