@@ -102,7 +102,7 @@ lldb build/box_tests -- --gtest_filter='ModulesTest.*'   # 断点在 core/src/ �
 （Tauri 2.13 生成的工程要求 Rust ≥ 1.92，装最新稳定版即可），然后：
 
 ```bash
-cd frontend/apps/web
+cd packages/project/frontend/apps/web
 npm run desktop:dev     # 原生窗口 + 前端热更新（= tauri dev，先起 vite 再编译 Rust）
 npm run desktop:build   # 出 .app/.dmg（= tauri build，产物在 src-tauri/target/release/bundle/）
 ```
