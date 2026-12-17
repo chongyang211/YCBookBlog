@@ -154,7 +154,7 @@ void sha1(const uint8_t* data, size_t len, uint8_t out[20]) {
     }
 }
 
-void sha256(const uint8_t* data, size_t len, uint8_t out[32]) {
+void sha256_main(const uint32_t IV[8], const uint8_t* data, size_t len, uint8_t out[32]) {
     static const uint32_t K[64] = {
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
         0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
@@ -169,8 +169,8 @@ void sha256(const uint8_t* data, size_t len, uint8_t out[32]) {
         0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
     };
     const std::vector<uint8_t> buf = pad(data, len, true);
-    uint32_t h[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-                     0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+    uint32_t h[8];
+    for (int i = 0; i < 8; i++) h[i] = IV[i];
 
     const auto ror = [](uint32_t x, int n) { return (x >> n) | (x << (32 - n)); };
 
@@ -250,7 +250,7 @@ std::string sha256_hex(const std::string& s) {
 
 /* ---- SHA-512（FIPS 180-4：1024-bit 块，128-bit 大端位长） ---- */
 
-void sha512(const uint8_t* data, size_t len, uint8_t out[64]) {
+void sha512_main(const uint64_t IV[8], const uint8_t* data, size_t len, uint8_t out[64]) {
     static const uint64_t K[80] = {
         0x428a2f98d728ae22, 0x7137449123ef65cd, 0xb5c0fbcfec4d3b2f,
         0xe9b5dba58189dbbc, 0x3956c25bf348b538, 0x59f111f1b605d019,
@@ -280,11 +280,6 @@ void sha512(const uint8_t* data, size_t len, uint8_t out[64]) {
         0x431d67c49c100d4c, 0x4cc5d4becb3e42b6, 0x597f299cfc657e2a,
         0x5fcb6fab3ad6faec, 0x6c44198c4a475817,
     };
-    static const uint64_t H0[8] = {
-        0x6a09e667f3bcc908, 0xbb67ae8584caa73b, 0x3c6ef372fe94f82b,
-        0xa54ff53a5f1d36f1, 0x510e527fade682d1, 0x9b05688c2b3e6c1f,
-        0x1f83d9abfb41bd6b, 0x5be0cd19137e2179,
-    };
 
     // 128 字节块填充：消息 + 0x80 + 0…0 + 大端 128 位位长
     std::vector<uint8_t> buf(((len + 16) / 128 + 1) * 128);
@@ -302,7 +297,7 @@ void sha512(const uint8_t* data, size_t len, uint8_t out[64]) {
     };
 
     uint64_t h[8];
-    for (int i = 0; i < 8; i++) h[i] = H0[i];
+    for (int i = 0; i < 8; i++) h[i] = IV[i];
 
     for (size_t off = 0; off < buf.size(); off += 128) {
         uint64_t w[80];
@@ -344,31 +339,92 @@ std::string sha512_hex(const std::string& s) {
     return to_hex(d, sizeof d);
 }
 
-/* ---- HMAC-SHA256（RFC 2104） ---- */
+/* ---- SHA-224 / SHA-384（FIPS 180-4 变 IV + 截断变体） ---- */
 
-std::string hmac_sha256_hex(const std::string& key, const std::string& data) {
-    const size_t B = 64; // SHA-256 块长
+void sha256(const uint8_t* data, size_t len, uint8_t out[32]) {
+    static const uint32_t IV[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+                                   0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+    sha256_main(IV, data, len, out);
+}
+
+void sha224(const uint8_t* data, size_t len, uint8_t out[28]) {
+    static const uint32_t IV[8] = {0xc1059ed8, 0x367cd507, 0x3070dd17, 0xf70e5939,
+                                   0xffc00b31, 0x68581511, 0x64f98fa7, 0xbefa4fa4};
+    uint8_t full[32];
+    sha256_main(IV, data, len, full);
+    std::memcpy(out, full, 28);
+}
+
+void sha512(const uint8_t* data, size_t len, uint8_t out[64]) {
+    static const uint64_t IV[8] = {
+        0x6a09e667f3bcc908, 0xbb67ae8584caa73b, 0x3c6ef372fe94f82b,
+        0xa54ff53a5f1d36f1, 0x510e527fade682d1, 0x9b05688c2b3e6c1f,
+        0x1f83d9abfb41bd6b, 0x5be0cd19137e2179,
+    };
+    sha512_main(IV, data, len, out);
+}
+
+void sha384(const uint8_t* data, size_t len, uint8_t out[48]) {
+    static const uint64_t IV[8] = {
+        0xcbbb9d5dc1059ed8, 0x629a292a367cd507, 0x9159015a3070dd17,
+        0x152fecd8f70e5939, 0x67332667ffc00b31, 0x8eb44a8768581511,
+        0xdb0c2e0d64f98fa7, 0x47b5481dbefa4fa4,
+    };
+    uint8_t full[64];
+    sha512_main(IV, data, len, full);
+    std::memcpy(out, full, 48);
+}
+
+std::string sha224_hex(const std::string& s) {
+    uint8_t d[28];
+    sha224(reinterpret_cast<const uint8_t*>(s.data()), s.size(), d);
+    return to_hex(d, sizeof d);
+}
+
+std::string sha384_hex(const std::string& s) {
+    uint8_t d[48];
+    sha384(reinterpret_cast<const uint8_t*>(s.data()), s.size(), d);
+    return to_hex(d, sizeof d);
+}
+
+/* ---- HMAC（RFC 2104 通用化；sha1/256 块长 64，sha512 块长 128） ---- */
+
+using hash_fn = void (*)(const uint8_t*, size_t, uint8_t*);
+
+std::string hmac_hex(hash_fn f, size_t block, size_t out_len, const std::string& key,
+                     const std::string& data) {
     std::string k = key;
-    if (k.size() > B) {
-        uint8_t d[32];
-        sha256(reinterpret_cast<const uint8_t*>(k.data()), k.size(), d);
-        k.assign(reinterpret_cast<const char*>(d), 32);
+    if (k.size() > block) {
+        std::vector<uint8_t> d(out_len);
+        f(reinterpret_cast<const uint8_t*>(k.data()), k.size(), d.data());
+        k.assign(reinterpret_cast<const char*>(d.data()), out_len);
     }
-    k.resize(B, '\0');
-
-    uint8_t ipad[B], opad[B];
-    for (size_t i = 0; i < B; i++) {
+    k.resize(block, '\0');
+    std::vector<uint8_t> ipad(block), opad(block);
+    for (size_t i = 0; i < block; i++) {
         ipad[i] = uint8_t(k[i] ^ 0x36);
         opad[i] = uint8_t(k[i] ^ 0x5c);
     }
-    uint8_t inner[32];
-    std::string msg = std::string(reinterpret_cast<const char*>(ipad), B) + data;
-    sha256(reinterpret_cast<const uint8_t*>(msg.data()), msg.size(), inner);
-    std::string outer = std::string(reinterpret_cast<const char*>(opad), B) +
-                        std::string(reinterpret_cast<const char*>(inner), 32);
-    uint8_t mac[32];
-    sha256(reinterpret_cast<const uint8_t*>(outer.data()), outer.size(), mac);
-    return to_hex(mac, sizeof mac);
+    std::string msg = std::string(reinterpret_cast<const char*>(ipad.data()), block) + data;
+    std::vector<uint8_t> inner(out_len);
+    f(reinterpret_cast<const uint8_t*>(msg.data()), msg.size(), inner.data());
+    std::string outer(reinterpret_cast<const char*>(opad.data()), block);
+    outer += std::string(reinterpret_cast<const char*>(inner.data()), out_len);
+    std::vector<uint8_t> mac(out_len);
+    f(reinterpret_cast<const uint8_t*>(outer.data()), outer.size(), mac.data());
+    return to_hex(mac.data(), out_len);
+}
+
+std::string hmac_sha1_hex(const std::string& key, const std::string& data) {
+    return hmac_hex(sha1, 64, 20, key, data);
+}
+
+std::string hmac_sha256_hex(const std::string& key, const std::string& data) {
+    return hmac_hex(sha256, 64, 32, key, data);
+}
+
+std::string hmac_sha512_hex(const std::string& key, const std::string& data) {
+    return hmac_hex(sha512, 128, 64, key, data);
 }
 
 /* ---- CRC-32（ISO 3309，zlib 同口径） ---- */

@@ -174,12 +174,20 @@ int invoke(const char* request_json, char** out_response_json) {
     if (const Value* v = req.find("format")) format = v->as_string();
     std::string mode = "cbc";
     if (const Value* v = req.find("mode")) mode = v->as_string();
+    std::string padding = "pkcs7";
+    if (const Value* v = req.find("padding"); v && v->is_string()) padding = v->as_string();
+    std::string aad;
+    if (const Value* v = req.find("aad"); v && v->is_string()) aad = v->as_string();
+    bool combined = false;
+    if (const Value* v = req.find("combined"); v && v->is_bool()) combined = v->as_bool();
 
     Value resp = Value::object();
     resp.set("ok", true);
     resp.set("op", op);
     resp.set("format", format);
     resp.set("mode", mode);
+    resp.set("padding", padding);
+    if (!aad.empty()) resp.set("aad", aad);
 
     if (op != "encrypt" && op != "decrypt")
         return fail(&resp, "不支持的操作 '" + op + "'（可选：encrypt / decrypt）",
@@ -187,8 +195,15 @@ int invoke(const char* request_json, char** out_response_json) {
     if (format != "cryptojs" && format != "raw")
         return fail(&resp, "不支持的格式 '" + format + "'（可选：cryptojs / raw）",
                     out_response_json);
-    if (mode != "cbc" && mode != "ctr")
-        return fail(&resp, "不支持的模式 '" + mode + "'（可选：cbc / ctr）", out_response_json);
+    if (mode != "cbc" && mode != "ctr" && mode != "ecb" && mode != "gcm")
+        return fail(&resp, "不支持的模式 '" + mode + "'（可选：cbc / ctr / ecb / gcm）",
+                    out_response_json);
+    if (padding != "pkcs7" && padding != "none")
+        return fail(&resp, "padding 必须是 pkcs7 或 none", out_response_json);
+    if (format == "cryptojs" && (mode == "ecb" || mode == "gcm"))
+        return fail(&resp, "cryptojs 信封仅支持 cbc / ctr（ecb / gcm 请改用 raw 格式）",
+                    out_response_json);
+    if (mode == "ecb") resp.set("warning", "ECB 模式不隐藏数据模式特征，仅用于教学与互操作，勿用于真实数据保护");
 
     std::string out;
     if (format == "cryptojs") {
@@ -217,49 +232,161 @@ int invoke(const char* request_json, char** out_response_json) {
         if (!hex_decode(key->as_string(), &key_bytes, &err)) {
             return fail(&resp, "密钥 " + err, out_response_json);
         }
-        if (key_bytes.size() != 16 && key_bytes.size() != 32) {
-            return fail(&resp, "密钥必须是 32 或 64 个 hex 字符（AES-128/256）",
+        if (key_bytes.size() != 16 && key_bytes.size() != 24 && key_bytes.size() != 32) {
+            return fail(&resp, "密钥必须是 32/48/64 个 hex 字符（AES-128/192/256）",
                         out_response_json);
         }
-        std::string iv_bytes;
-        if (const Value* v = req.find("iv"); v && v->is_string() && !v->as_string().empty()) {
-            if (!hex_decode(v->as_string(), &iv_bytes, &err)) {
-                return fail(&resp, "IV " + err, out_response_json);
+        const size_t bits = key_bytes.size() * 8;
+        if (const Value* v = req.find("bits"); v && v->is_number()) {
+            const double want = v->as_number();
+            if (want != double(bits)) {
+                return fail(&resp, "密钥长度（" + std::to_string(bits) +
+                                       " 位）与 bits 参数（" +
+                                       std::to_string(int(want)) + "）不匹配",
+                            out_response_json);
             }
-        } else if (const Value* e = req.find("_box_entropy");
-                   e && e->is_string() && e->as_string().size() >= 32) {
-            if (!hex_decode(e->as_string().substr(16, 32), &iv_bytes, &err)) {
-                return fail(&resp, "IV " + err, out_response_json);
-            }
-        } else {
-            return fail(&resp, "raw 格式需要显式 IV（32 个 hex 字符）", out_response_json);
         }
-        if (iv_bytes.size() != 16) {
-            return fail(&resp, "IV 必须是 32 个 hex 字符（16 字节）", out_response_json);
-        }
+        resp.set("bits", int(bits));
 
-        if (op == "encrypt") {
-            const std::string data = mode == "cbc"
-                                         ? box::crypto::pad_pkcs7(text->as_string())
-                                         : text->as_string();
-            std::string enc;
-            if (!box::crypto::aes_raw("encrypt", mode, key_bytes, iv_bytes, data, &enc, &err))
+        if (mode == "gcm") {
+            // GCM：nonce 12 字节（24 hex），tag 16 字节；文本/密文/tag 用 base64
+            std::string nonce;
+            if (op == "encrypt") {
+                if (const Value* v = req.find("iv"); v && v->is_string() &&
+                                                       !v->as_string().empty()) {
+                    if (!hex_decode(v->as_string(), &nonce, &err))
+                        return fail(&resp, "nonce " + err, out_response_json);
+                } else if (const Value* e = req.find("_box_entropy");
+                           e && e->is_string() && e->as_string().size() >= 24) {
+                    if (!hex_decode(e->as_string().substr(0, 24), &nonce, &err))
+                        return fail(&resp, "nonce " + err, out_response_json);
+                } else {
+                    return fail(&resp, "GCM 加密需要显式 nonce（24 个 hex 字符）",
+                                out_response_json);
+                }
+            } else {
+                // 解密：nonce 优先取 iv 参数，其次从 combined 文本头部切出
+                if (const Value* v = req.find("iv"); v && v->is_string() &&
+                                                       !v->as_string().empty()) {
+                    if (!hex_decode(v->as_string(), &nonce, &err))
+                        return fail(&resp, "nonce " + err, out_response_json);
+                }
+            }
+            if (!nonce.empty() && nonce.size() != 12) {
+                return fail(&resp, "GCM nonce 必须恰为 12 字节（24 个 hex 字符）",
+                            out_response_json);
+            }
+
+            std::string cipher_b64 = text->as_string();
+            std::string tag_b64;
+            if (combined) {
+                // combined：base64(nonce || ciphertext || tag)
+                std::string blob;
+                if (!b64_decode(cipher_b64, &blob, &err))
+                    return fail(&resp, err, out_response_json);
+                if (blob.size() < 12 + 16) {
+                    return fail(&resp,
+                                "combined 数据太短（至少 28 字节 = nonce 12 + tag 16）",
+                                out_response_json);
+                }
+                if (nonce.empty()) nonce = blob.substr(0, 12);
+                cipher_b64 = b64_encode(blob.substr(12, blob.size() - 28));
+                tag_b64 = b64_encode(blob.substr(blob.size() - 16));
+            } else if (op == "decrypt") {
+                if (const Value* v = req.find("tag"); v && v->is_string() &&
+                                                        !v->as_string().empty()) {
+                    tag_b64 = v->as_string();
+                } else {
+                    return fail(&resp, "GCM 解密需要 tag 参数（分离字段模式）或改用 combined",
+                                out_response_json);
+                }
+            }
+            if (nonce.empty()) {
+                return fail(&resp, "GCM 解密缺少 nonce（iv 参数或 combined 数据头部）",
+                            out_response_json);
+            }
+
+            std::string cipher, tag;
+            if (!b64_decode(cipher_b64, &cipher, &err))
                 return fail(&resp, err, out_response_json);
-            resp.set("iv", hex_encode(iv_bytes));
-            out = hex_encode(enc);
+            if (op == "decrypt") {
+                if (!b64_decode(tag_b64, &tag, &err))
+                    return fail(&resp, "tag " + err, out_response_json);
+            }
+
+            std::string result, tag_out;
+            if (!box::crypto::aes_gcm(op, key_bytes, nonce, aad, cipher, tag, &result,
+                                      &tag_out, &err)) {
+                resp.set("ok", false);
+                resp.set("valid", false);
+                resp.set("error", err);
+                *out_response_json = box::dup_cstr(resp.dump());
+                return *out_response_json ? BOX_OK : BOX_ERR_INTERNAL;
+            }
+            resp.set("nonce", b64_encode(nonce));
+            if (op == "encrypt") {
+                resp.set("ciphertext", b64_encode(result));
+                resp.set("tag", b64_encode(tag_out));
+                // combined 模式额外给出单串便捷形态
+                out = combined
+                          ? b64_encode(nonce + result + tag_out)
+                          : b64_encode(result);
+            } else {
+                out = result;
+                if (combined) resp.set("nonce", b64_encode(nonce));
+            }
         } else {
-            std::string cipher;
-            if (!hex_decode(text->as_string(), &cipher, &err)) {
-                return fail(&resp, "密文 " + err, out_response_json);
+            // cbc / ctr / ecb：iv 16 字节（ecb 不需要）
+            std::string iv_bytes;
+            if (mode != "ecb") {
+                if (const Value* v = req.find("iv"); v && v->is_string() &&
+                                                       !v->as_string().empty()) {
+                    if (!hex_decode(v->as_string(), &iv_bytes, &err)) {
+                        return fail(&resp, "IV " + err, out_response_json);
+                    }
+                } else if (const Value* e = req.find("_box_entropy");
+                           e && e->is_string() && e->as_string().size() >= 32) {
+                    if (!hex_decode(e->as_string().substr(16, 32), &iv_bytes, &err)) {
+                        return fail(&resp, "IV " + err, out_response_json);
+                    }
+                } else {
+                    return fail(&resp, "raw 格式需要显式 IV（32 个 hex 字符）",
+                                out_response_json);
+                }
+                if (iv_bytes.size() != 16) {
+                    return fail(&resp, "IV 必须是 32 个 hex 字符（16 字节）",
+                                out_response_json);
+                }
             }
-            std::string plain;
-            if (!box::crypto::aes_raw("decrypt", mode, key_bytes, iv_bytes, cipher, &plain,
-                                      &err))
-                return fail(&resp, err, out_response_json);
-            if (mode == "cbc" && !box::crypto::unpad_pkcs7(&plain, &err)) {
-                return fail(&resp, err + "（密钥错误或密文损坏）", out_response_json);
+
+            const bool pad = mode != "ctr" && padding == "pkcs7";
+            if (op == "encrypt") {
+                const std::string data =
+                    pad ? box::crypto::pad_pkcs7(text->as_string()) : text->as_string();
+                if (pad && data.empty())
+                    return fail(&resp, "空明文至少需要一个填充块", out_response_json);
+                std::string enc;
+                if (!box::crypto::aes_raw("encrypt", mode, key_bytes, iv_bytes, data, &enc,
+                                          &err))
+                    return fail(&resp, err, out_response_json);
+                if (mode != "ecb") resp.set("iv", hex_encode(iv_bytes));
+                out = hex_encode(enc);
+            } else {
+                std::string cipher;
+                if (!hex_decode(text->as_string(), &cipher, &err)) {
+                    return fail(&resp, "密文 " + err, out_response_json);
+                }
+                std::string plain;
+                if (!box::crypto::aes_raw("decrypt", mode, key_bytes, iv_bytes, cipher,
+                                          &plain, &err))
+                    return fail(&resp, err, out_response_json);
+                if (pad && !box::crypto::unpad_pkcs7(&plain, &err)) {
+                    return fail(&resp, err + "（密钥错误或密文损坏）", out_response_json);
+                }
+                if (mode == "ecb" && padding == "none" && plain.empty())
+                    return fail(&resp, "ECB + padding=none 不支持空输入", out_response_json);
+                out = plain;
             }
-            out = plain;
         }
     }
 
@@ -276,10 +403,15 @@ static const box::Module box_module_aes = {
         {"name":"key","type":"string","required":true},
         {"name":"op","type":"string","options":["encrypt","decrypt"],"default":"encrypt"},
         {"name":"format","type":"string","options":["cryptojs","raw"],"default":"cryptojs"},
-        {"name":"mode","type":"string","options":["cbc","ctr"],"default":"cbc"},
-        {"name":"iv","type":"string"},
-        {"name":"salt","type":"string"}])",
-    R"({"type":"string","copyable":true})",
+        {"name":"mode","type":"string","options":["cbc","ctr","ecb","gcm"],"default":"cbc"},
+        {"name":"bits","type":"number","default":128},
+        {"name":"padding","type":"string","options":["pkcs7","none"],"default":"pkcs7"},
+        {"name":"iv","type":"string","placeholder":"CBC/CTR/GCM 用：16 或 12 字节 hex；ECB 不需要"},
+        {"name":"salt","type":"string"},
+        {"name":"tag","type":"string","placeholder":"GCM 解密（分离字段）用：16 字节 tag 的 base64"},
+        {"name":"aad","type":"string","placeholder":"仅 GCM：附加认证数据"},
+        {"name":"combined","type":"bool","default":false,"placeholder":"仅 GCM：text 为 base64(nonce+密文+tag) 单串"}])",
+    R"({"type":"json-tree"})",
     &invoke,
 };
 

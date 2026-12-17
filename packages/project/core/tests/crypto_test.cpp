@@ -135,9 +135,9 @@ TEST(AesRawTest, CtrStreamRoundtripArbitraryLength) {
 
 TEST(AesRawTest, RejectsBadArgs) {
     std::string err, out;
-    EXPECT_FALSE(crypto::aes_raw("encrypt", "cbc", std::string(24, '\0'), std::string(16, '\0'),
+    EXPECT_FALSE(crypto::aes_raw("encrypt", "cbc", std::string(15, '\0'), std::string(16, '\0'),
                                  std::string(16, '\0'), &out, &err));
-    EXPECT_NE(err.find("16 或 32"), std::string::npos);
+    EXPECT_NE(err.find("16、24 或 32"), std::string::npos);
     EXPECT_FALSE(crypto::aes_raw("encrypt", "cbc", std::string(16, '\0'), std::string(8, '\0'),
                                  std::string(16, '\0'), &out, &err));
     EXPECT_FALSE(crypto::aes_raw("encrypt", "cbc", std::string(16, '\0'), std::string(16, '\0'),
@@ -145,6 +145,10 @@ TEST(AesRawTest, RejectsBadArgs) {
     EXPECT_NE(err.find("16 的倍数"), std::string::npos);
     EXPECT_FALSE(crypto::aes_raw("xor", "cbc", std::string(16, '\0'), std::string(16, '\0'),
                                  std::string(16, '\0'), &out, &err));
+    // ECB 拒绝带 IV
+    EXPECT_FALSE(crypto::aes_raw("encrypt", "ecb", std::string(16, '\0'), std::string(16, '\0'),
+                                 std::string(16, '\0'), &out, &err));
+    EXPECT_NE(err.find("ECB"), std::string::npos);
 }
 
 /* ---- CryptoJS / OpenSSL 信封 ---- */

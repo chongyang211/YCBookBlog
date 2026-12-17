@@ -13,6 +13,7 @@ add_library(box_core OBJECT
     src/support/json.cpp
     src/support/hash.cpp
     src/support/crypto.cpp
+    src/support/asn1.cpp
     third_party/qrcodegen/qrcodegen.cpp
     third_party/pugixml/pugixml.cpp
     src/modules/devtools/hello.cpp
@@ -30,6 +31,8 @@ add_library(box_core OBJECT
     src/modules/devtools/timestamp.cpp
     src/modules/devtools/qrcode_gen.cpp
     src/modules/security/aes.cpp
+    src/modules/security/keyinfo.cpp
+    src/modules/security/kdf.cpp
     src/modules/calc/radix.cpp
     src/modules/calc/unit.cpp
     src/modules/text/wordcount.cpp
@@ -65,6 +68,9 @@ if(BOX_BUILD_TESTS)
         tests/abi_test.cpp
         tests/hash_test.cpp
         tests/crypto_test.cpp
+        tests/aes_gcm_test.cpp
+        tests/keyinfo_test.cpp
+        tests/codec_v2_test.cpp
         tests/modules_test.cpp
         tests/json_path_test.cpp
         tests/json_convert_test.cpp)

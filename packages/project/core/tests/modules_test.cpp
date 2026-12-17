@@ -103,8 +103,34 @@ TEST_F(ModulesTest, HashAlgorithms) {
     EXPECT_EQ(sha256.find("hex")->as_string(),
               "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     EXPECT_EQ(sha256.find("algo")->as_string(), "sha256");
-    EXPECT_NE(invoke_bad("devtools.hash", R"({"text":"x","algo":"crc32"})")
+    // crc32：8 字符小写 hex（"123456789" → CBF43926）
+    j::Value crc = invoke_ok("devtools.hash", R"({"text":"123456789","algo":"crc32"})");
+    EXPECT_EQ(crc.find("hex")->as_string(), "cbf43926");
+    EXPECT_NE(invoke_bad("devtools.hash", R"({"text":"x","algo":"md6"})")
                   .find("不支持"),
+              std::string::npos);
+    // sha224 / sha384
+    j::Value s224 = invoke_ok("devtools.hash", R"({"text":"abc","algo":"sha224"})");
+    EXPECT_EQ(s224.find("hex")->as_string(),
+              "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7");
+    j::Value s384 = invoke_ok("devtools.hash", R"({"text":"abc","algo":"sha384"})");
+    EXPECT_EQ(s384.find("hex")->as_string(),
+              "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed"
+              "8086072ba1e7cc2358baeca134c825a7");
+    // HMAC（RFC 4231 测试向量 2：key "Jefe"，data "what do ya want for nothing?"）
+    j::Value hmac = invoke_ok(
+        "devtools.hash",
+        R"({"text":"what do ya want for nothing?","key":"Jefe","algo":"sha256"})");
+    EXPECT_EQ(hmac.find("hex")->as_string(),
+              "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
+    // format=base64
+    j::Value fmt = invoke_ok(
+        "devtools.hash",
+        R"({"text":"abc","algo":"sha256","format":"base64"})");
+    EXPECT_EQ(fmt.find("hex")->as_string(), "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=");
+    // HMAC 不支持的算法报错
+    EXPECT_NE(invoke_bad("devtools.hash", R"({"text":"x","key":"k","algo":"md5"})")
+                  .find("HMAC"),
               std::string::npos);
 }
 
@@ -474,10 +500,10 @@ TEST_F(ModulesTest, AesModuleErrors) {
                          R"({"text":"x","key":"pass","op":"decrypt","format":"cryptojs","mode":"cbc"})")
                   .find("Base64"),
               std::string::npos);
-    // 合法 hex 但长度不对（2 字节 ≠ 16/32）
+    // 合法 hex 但长度不对（2 字节 ≠ 16/24/32）
     EXPECT_NE(invoke_bad("security.aes",
                          R"({"text":"x","key":"abcd","op":"encrypt","format":"raw","mode":"cbc","iv":"000102030405060708090a0b0c0d0e0f"})")
-                  .find("32 或 64"),
+                  .find("32/48/64"),
               std::string::npos);
     EXPECT_NE(invoke_bad("security.aes",
                          R"({"text":"x","key":"2b7e151628aed2a6abf7158809cf4f3c","op":"encrypt","format":"raw","mode":"cbc"})")
@@ -640,7 +666,8 @@ TEST_F(ModulesTest, ManifestListsM2Modules) {
                          "devtools.json",    "devtools.json.diff", "devtools.uuid",
                          "devtools.timestamp", "devtools.qrcode", "security.aes",
                          "devtools.json.codegen", "devtools.jwt", "devtools.regex",
-                         "devtools.cron",    "devtools.json.path", "devtools.json.convert"};
+                         "devtools.cron",    "devtools.json.path", "devtools.json.convert",
+                         "security.kdf",     "security.key.info"};
     const j::Value* mods = m.find("modules");
     ASSERT_NE(mods, nullptr);
     for (const char* id : ids) {
