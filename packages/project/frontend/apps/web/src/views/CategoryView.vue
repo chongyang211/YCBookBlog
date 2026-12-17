@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { moduleStatus } from 'box-bridge'
+import { EmptyState } from 'box-ui'
 import { store } from '../store'
+import { platform } from '../platform'
+import ModuleCard from '../components/ModuleCard.vue'
+import ModuleIcon from '../components/ModuleIcon.vue'
 
 const route = useRoute()
 
@@ -11,47 +16,104 @@ const cat = computed(
 const mods = computed(() =>
   cat.value ? (store.manifest?.modules ?? []).filter((m) => m.category === cat.value!.id) : [],
 )
+
+// 按 ui.group 分组（无 group 归「全部」；只有一组时不显示组头）
+const groups = computed(() => {
+  const map = new Map<string, typeof mods.value>()
+  for (const m of mods.value) {
+    const g = m.ui?.group ?? '全部'
+    const list = map.get(g) ?? []
+    list.push(m)
+    map.set(g, list)
+  }
+  return [...map.entries()]
+})
 </script>
 
 <template>
-  <header class="topbar">
-    <router-link class="back" to="/">← 首页</router-link>
-  </header>
-
-  <div v-if="store.error" class="state error">核心加载失败：{{ store.error }}</div>
+  <div v-if="store.error" class="state">核心加载失败：{{ store.error }}</div>
   <div v-else-if="!store.ready" class="state">核心加载中…</div>
 
-  <div v-else-if="!cat" class="state">分类不存在或已下线。<router-link to="/">回首页</router-link></div>
+  <div v-else-if="!cat" class="state">
+    分类不存在或已下线。<router-link to="/">回首页</router-link>
+  </div>
 
   <template v-else>
     <header class="cat-head">
-      <h1>{{ cat.icon }} {{ cat.title }}</h1>
+      <h1><ModuleIcon :icon="cat.icon" :size="24" /> {{ cat.title }}</h1>
       <p class="muted">{{ cat.subtitle }}</p>
     </header>
 
-    <!-- coming：预告页（定位一句话 + 计划模块列表） -->
-    <div v-if="cat.status === 'coming'" class="state coming-box">
-      <p class="big">🔒 敬请期待</p>
-      <p class="muted">这个分类正在路上，首批计划收录：</p>
-      <ul class="plan">
-        <li v-for="(p, i) in cat.plan ?? []" :key="i">{{ p }}</li>
-      </ul>
-    </div>
+    <!-- coming：预告页 -->
+    <EmptyState v-if="moduleStatus(cat) === 'coming'" title="敬请期待" hint="这个分类正在路上，首批计划收录：">
+      <template #extra>
+        <ul class="plan">
+          <li v-for="(p, i) in cat.plan ?? []" :key="i">{{ p }}</li>
+        </ul>
+      </template>
+    </EmptyState>
 
-    <!-- hidden：默认隐藏，直链进入给说明（设置开关 M2 提供） -->
-    <div v-else-if="cat.status === 'hidden'" class="state coming-box">
-      <p class="big">🧪 实验室</p>
-      <p class="muted">该分类默认隐藏，正式版的设置页可开启。</p>
-    </div>
+    <!-- hidden：直链说明 -->
+    <EmptyState
+      v-else-if="moduleStatus(cat) === 'hidden'"
+      title="实验室"
+      hint="该分类默认隐藏，正式版的设置页可开启。"
+    />
 
     <!-- live：模块卡片列表 -->
-    <section v-else-if="mods.length" class="grid" aria-label="工具列表">
-      <router-link v-for="m in mods" :key="m.id" class="card mod" :to="`/t/${m.id}`">
-        <div class="title">🧩 {{ m.title }}</div>
-        <div class="sub mono">{{ m.id }}</div>
-      </router-link>
-    </section>
+    <template v-else-if="mods.length">
+      <section
+        v-for="[g, list] in groups"
+        :key="g"
+        class="group"
+        :aria-label="groups.length > 1 ? g : '工具列表'"
+      >
+        <h2 v-if="groups.length > 1 && g !== '全部'" class="group-title">{{ g }}</h2>
+        <div class="grid">
+          <ModuleCard v-for="m in list" :key="m.id" :module="m" :platform="platform" :to="`/t/${m.id}`" />
+        </div>
+      </section>
+    </template>
 
     <div v-else class="state">这个分类还没有上线模块，敬请期待。</div>
   </template>
 </template>
+
+<style scoped>
+.cat-head h1 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-1);
+  font-size: 20px;
+}
+.muted {
+  color: var(--text-muted);
+  font-size: 13px;
+  margin: 0;
+}
+.group {
+  margin-top: var(--space-4);
+}
+.group-title {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin: 0 0 var(--space-2);
+  font-weight: 500;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-3);
+}
+.plan {
+  margin: 0;
+  padding-left: var(--space-4);
+  color: var(--text-muted);
+  font-size: 13px;
+  text-align: left;
+}
+.state {
+  margin-top: var(--space-4);
+}
+</style>

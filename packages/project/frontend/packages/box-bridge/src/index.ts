@@ -7,54 +7,9 @@
 
 export const BOX_ABI_VERSION = 1
 
-// ---- manifest 类型（与核心 build_manifest() 输出一一对应） ----
-
-export type BoxCategoryStatus = 'live' | 'coming' | 'hidden'
-
-export interface BoxCategory {
-  id: string
-  title: string
-  icon: string
-  subtitle: string
-  status: BoxCategoryStatus
-  /** coming 分类在预告页展示的计划模块名列表 */
-  plan?: string[]
-}
-
-export type BoxParamType = 'string' | 'int' | 'bool' | 'number'
-
-export interface BoxParam {
-  name: string
-  type: BoxParamType
-  label?: string
-  /** string 型是否多行（textarea 渲染） */
-  multiline?: boolean
-  required?: boolean
-  /** string 型可选项（select 渲染） */
-  options?: string[]
-  min?: number
-  max?: number
-  default?: string | number | boolean
-}
-
-export interface BoxResultSpec {
-  type: string
-  copyable?: boolean
-}
-
-export interface BoxModule {
-  id: string
-  category: string
-  title: string
-  params: BoxParam[]
-  result: BoxResultSpec
-}
-
-export interface BoxManifest {
-  abi: number
-  categories: BoxCategory[]
-  modules: BoxModule[]
-}
+// manifest 类型与归一化在 ./manifest.ts（v2 只增字段），此处整体 re-export
+export * from './manifest'
+import type { BoxManifest } from './manifest'
 
 // ---- emscripten 实例（MODULARIZE=1 + EXPORT_ES6=1，导出名 BoxCore） ----
 

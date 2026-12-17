@@ -31,6 +31,11 @@
   + 商业化 UI（`box-ui` 设计系统、CodeMirror 6 工作台）+ 宿主能力桥 HostBridge
   （C ABI 不变；桌面壳单命令 `box_host_call`）+ manifest v2 扩展入口；分期
   V2-A..G 与 spec DEV-6..12 见 `plan/01`，`plan/00` 已同步回写（v2.1）
+- **DEV-6 已实施（2026-12-17，spec `approved`）**：
+  `specs/DEV-6.设计系统与工作台框架.md`（V2-A：`frontend/packages/box-ui/`
+  令牌/约 30 组件/CodeMirror 6 封装、渲染器/工作台注册表、⌘K 命令面板、
+  主题三态、能力徽标、manifest v2 前端适配；web 三页重写，单测 39/39，
+  入口 168KB ≤ 300KB 门禁）
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -46,6 +51,9 @@ project/
 │  ├─ 01.开发工具设计方案.md     # approved（v2）：五大工具族 + UI 设计系统 + HostBridge；P0/P1 批已落地
 │  ├─ 02.游戏盒设计方案.md       # draft：现成项目评估、候选品类、待拍板
 │  └─ 03.文件助手设计方案.md     # draft：任务字节通道、核心/宿主落位规则
+├─ specs/                     # 实施 spec（按 plan/01 §9 的 DEV 编号）
+│  ├─ DEV-6.设计系统与工作台框架.md         # implemented（V2-A，已实施）
+│  └─ DEV-6.设计系统与工作台框架-plan.md    # 实施计划（S1–S9 已完成）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/

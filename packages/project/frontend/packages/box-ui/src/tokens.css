@@ -1,0 +1,49 @@
+/* box-ui 设计令牌（plan/01 §5.2）——浅色 :root，深色 html[data-theme='dark'] 覆盖 */
+:root {
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --surface-2: #f1f3f6;
+  --border: #e4e7ec;
+  --text: #101828;
+  --text-muted: #667085;
+  --accent: #4f46e5;
+  --accent-soft: #eef2ff;
+  --accent-fg: #ffffff;
+  --success: #12b76a;
+  --warning: #f79009;
+  --danger: #f04438;
+  --code-bg: #0b1020;
+  --code-fg: #e6edf3;
+  --focus-ring: var(--accent);
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --dur-fast: 120ms;
+  --dur: 180ms;
+  --ease: ease-out;
+  --font-ui: -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+
+html[data-theme='dark'] {
+  --bg: #0f1115;
+  --surface: #171a21;
+  --surface-2: #1f2430;
+  --border: #2a3140;
+  --text: #e8ebf0;
+  --text-muted: #98a2b3;
+  --accent: #818cf8;
+  --accent-soft: #1e1b4b;
+  --accent-fg: #0b1020;
+  --success: #32d583;
+  --warning: #fdb022;
+  --danger: #f97066;
+  color-scheme: dark;
+}

@@ -13,5 +13,9 @@
     "types": ["vite/client"],
     "verbatimModuleSyntax": true
   },
-  "include": ["src/**/*", "../../packages/box-bridge/src/**/*"]
+  "include": [
+    "src/**/*",
+    "../../packages/box-bridge/src/**/*",
+    "../../packages/box-ui/src/**/*"
+  ]
 }

@@ -1,0 +1,82 @@
+// 能力探测注册表（DEV-6 本地实现）：探针可注册/覆盖；未注册一律 unavailable。
+// DEV-10 在启动入口注册真实探测（HostBridge / WebCrypto / BarcodeDetector），本文件不实现任何宿主调用。
+import { computed, reactive, ref, type ComputedRef } from 'vue'
+import type { BoxModule, BoxPlatform } from 'box-bridge'
+import { isPlatformSupported } from 'box-bridge'
+import { store } from './store'
+
+export type CapabilityState = 'available' | 'limited' | 'unavailable'
+export type CapabilityProbe = () => CapabilityState
+
+const probes = reactive(new Map<string, CapabilityProbe>())
+const version = ref(0)
+
+export function registerCapabilityProbe(name: string, probe: CapabilityProbe): void {
+  probes.set(name, probe)
+  version.value++
+}
+
+export function getCapabilityState(name: string): CapabilityState {
+  const probe = probes.get(name)
+  return probe ? probe() : 'unavailable'
+}
+
+export function useCapabilityStates(
+  names: () => string[],
+): ComputedRef<Record<string, CapabilityState>> {
+  return computed(() => {
+    void version.value
+    const out: Record<string, CapabilityState> = {}
+    for (const n of names()) out[n] = getCapabilityState(n)
+    return out
+  })
+}
+
+// 平台受限矩阵（plan/01 §3.2；示意值，最终以 DEV-10 真实探针为准）
+export const CAPABILITY_NOTES: Partial<Record<string, Partial<Record<BoxPlatform, CapabilityState>>>> = {
+  'net.whois.lookup': { web: 'unavailable', mobile: 'unavailable' },
+  'net.tls.inspect': { web: 'unavailable', mobile: 'unavailable' },
+  'net.tcp.probe': { web: 'unavailable', mobile: 'unavailable' },
+  'net.http.request': { web: 'limited' },
+  'net.dns.resolve': { web: 'limited' },
+  'net.rdap.lookup': { web: 'limited' },
+}
+
+// core 能力随 wasm 就绪变为 available
+registerCapabilityProbe('core', () => (store.ready ? 'available' : 'unavailable'))
+
+export function isModuleRunnable(m: BoxModule, platform: BoxPlatform): boolean {
+  return (
+    isPlatformSupported(m, platform) &&
+    (m.capabilities ?? []).every((c) => getCapabilityState(c) !== 'unavailable')
+  )
+}
+
+export interface ModuleBadge {
+  text: string
+  tone: 'neutral' | 'info' | 'warning' | 'danger'
+}
+
+export function computeModuleBadges(m: BoxModule, platform: BoxPlatform): ModuleBadge[] {
+  const badges: ModuleBadge[] = []
+  if (!isPlatformSupported(m, platform)) {
+    badges.push({ text: '当前端不可用', tone: 'danger' })
+  }
+  const caps = m.capabilities ?? []
+  if (!caps.length) {
+    badges.push({ text: '离线可用', tone: 'neutral' })
+    return badges
+  }
+  for (const c of caps) {
+    if (c.startsWith('net.')) badges.push({ text: '需联网', tone: 'info' })
+    else if (c === 'crypto.subtle') badges.push({ text: 'WebCrypto', tone: 'neutral' })
+    else if (c === 'qr.decode') badges.push({ text: '扫码识别', tone: 'neutral' })
+    else badges.push({ text: c, tone: 'neutral' })
+    const note = CAPABILITY_NOTES[c]?.[platform]
+    if (note === 'limited') badges.push({ text: '浏览器跨域限制', tone: 'warning' })
+    if (getCapabilityState(c) === 'unavailable' && note === 'unavailable') {
+      badges.push({ text: '仅桌面端', tone: 'warning' })
+    }
+  }
+  return badges
+}

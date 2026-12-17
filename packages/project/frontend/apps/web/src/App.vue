@@ -1,6 +1,9 @@
 <template>
-  <div class="app">
-    <router-view />
-    <footer class="foot">百宝箱 · C++ 核心 + wasm · 六端同源</footer>
-  </div>
+  <AppShell />
+  <ToastHost />
 </template>
+
+<script setup lang="ts">
+import AppShell from './components/AppShell.vue'
+import { ToastHost } from 'box-ui'
+</script>

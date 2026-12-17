@@ -8,6 +8,21 @@
       href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧰</text></svg>"
     />
     <title>百宝箱</title>
+    <script>
+      // 主题初始化（防首屏闪烁）：与 src/theme.ts 同逻辑，读取失败按 auto 处理
+      try {
+        var _p = localStorage.getItem('tb.theme')
+        if (_p !== 'light' && _p !== 'dark') _p = 'auto'
+        var _dark =
+          _p === 'dark' ||
+          (_p === 'auto' &&
+            window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = _dark ? 'dark' : 'light'
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light'
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>
