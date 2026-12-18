@@ -144,6 +144,7 @@ project/
 │  │  │  ├─ security/         # aes / kdf / key.info
 │  │  │  ├─ network/          # ip（info/cidr/convert）/ url（拆解）——离线纯函数
 │  │  │  ├─ calc/             # radix / unit / color（WCAG 对比度）
+│  │  │  ├─ media/            # image.inspect（头部/EXIF 摘要解析；重处理在宿主 Worker，见 plan/04）
 │  │  │  └─ text/             # wordcount / passgen / case（命名风格）/ diff（行级对比）
 │  ├─ third_party/            # nlohmann/json / qrcodegen / tiny-aes + NOTICE.md（来源/版本/许可/本地补丁）
 │  ├─ tests/                  # GoogleTest

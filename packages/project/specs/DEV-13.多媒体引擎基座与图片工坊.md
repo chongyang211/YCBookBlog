@@ -1,6 +1,6 @@
 # 百宝箱 · DEV-13 多媒体引擎基座与图片工坊（第一批）Spec
 
-> 状态：`approved`（plan/04 §13 按建议口径拍板：用户指令「帮我熟悉这个然后开始开发」即按建议口径进入实施）｜日期：2026-12-18｜上级：`plan/04.多媒体处理设计方案.md`
+> 状态：`implemented`（批次一已实施 2026-12-18；批次二待回补）｜日期：2026-12-18｜上级：`plan/04.多媒体处理设计方案.md`
 > 范围：DEV-13（多媒体引擎基座与图片工坊 P0）拆两批实施；本 spec 记录整体口径与批次一实施明细。
 > 约束：不改 C ABI；主 wasm ≤2MB；本地处理不上传；无 GPL 依赖。
 
@@ -45,3 +45,4 @@ ctest 全量（含 media_inspect 新例）、vitest 全量（引擎队列/参数
 | 日期 | 修订 | 说明 |
 |---|---|---|
 | 2026-12-18 | 初稿 approved | 用户指令「开始开发」按 plan/04 §13 建议口径拍板；批次一范围与偏离记录如上 |
+| 2026-12-18 | 批次一实施完成，status → implemented | §2 全部落地；验证：ctest 206/206（+9 media_inspect 例，期望值手工夹具构造含 EXIF+GPS 的 JPEG）、vitest 166/166（+7 引擎例：命名/base64/inspect 适配/批量失败隔离/取消/探针降级/manifest 注册）、wasm 1.3MB ≤2MB、build 门禁入口 284.7KB ≤300KB（ImageStudio 经 defineAsyncComponent 懒加载解决首屏超限）、wasm node 冒烟全过（真实 1×1 PNG + 垃圾输入）。批次二待回补 §2.3 偏离项 |
