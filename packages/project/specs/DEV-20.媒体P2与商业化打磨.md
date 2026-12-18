@@ -1,6 +1,6 @@
 # 百宝箱 · DEV-20 媒体 P2 与商业化打磨 Spec
 
-> 状态：`approved`（draft → approved，2026-12-18；§8 十项按建议口径拍板）｜阶段：V3-F（多媒体第七期）｜起草：2026-12-18
+> 状态：`implemented`（draft → approved → implemented，2026-12-18 同日；§8 十项按建议口径拍板）｜阶段：V3-F（多媒体第七期）｜起草：2026-12-18
 > 上游：`plan/04.多媒体处理设计方案.md`（approved）§5.1/§5.2/§5.4 的 P2 项、§7.4 预设导入导出、§9.1 M6、§10 DEV-20 行；DEV-13/14/16/17/18/19 均已 implemented。
 > 编号说明：plan/04 §10 原编 DEV-18「媒体 P2 与商业化打磨」，被视频工坊 P1 占用后顺延为 DEV-19，再被信息架构重构占用，本 spec 取 **DEV-20**。
 > 约束：不改 C ABI；核心零改动（ctest 227/227 不回退）；新依赖一律懒加载不进入口（入口 JS ≤300KB，当前 294.4KB，余量约 5.6KB）；本地优先四条红线不变。
@@ -153,7 +153,7 @@ frontend/apps/web/src/
 | Q1 | 范围与批次 | 按 §4 拆两批：先做打磨（预设/粘贴/资源治理/审计），再做 P2 功能；一次评审、分批实施 | 范围/排期 |
 | Q2 | 原生增强（FFmpeg sidecar、`fs.saveFile`/`fs.share`） | **本 spec 不做**。桌面壳是 Tauri，接入需 Rust 工具链与插件能力配置，单独立项评审；Web 端继续用浏览器下载与剪贴板能力 | 范围 |
 | Q3 | 预设范围 | 首批只覆盖 6 个内置预设对应的工具；其余工具后续按需加，预设层本身对全部工具开放 | 范围 |
-| Q4 | 动图解码依赖 | 实施前先做 API spike：核对 mediabunny 是否支持 GIF/APNG/WebP 动图解码；不支持则评估引入纯 JS 解码库（候选 gifuct-js，MIT，需核实许可与体积）。spike 结论回填本节后再定 | 依赖 |
+| Q4 | 动图解码依赖 | 实施前先做 API spike：核对 mediabunny 是否支持 GIF/APNG/WebP 动图解码；不支持则评估引入纯 JS 解码库（候选 gifuct-js，MIT，需核实许可与体积）。spike 结论回填本节后再定 | 依赖 | **mediabunny 不支持动图解码**（1.66.8 类型声明全文无 GIF/APNG 相关 API，只有 `canDecodeVideo`）。改用浏览器原生 `ImageDecoder` 逐帧解码 GIF/APNG/WebP 动图，零新增依赖；能力探针不可用时工具禁用并提示换用 Chrome/Edge。未引入 gifuct-js：它只能覆盖 GIF，APNG/WebP 动图仍需 `ImageDecoder`，收益不抵依赖成本 |
 | Q5 | 动图输出格式 | 合成只做 GIF（复用 gifenc）；APNG/动态 WebP 编码不做 | 范围 |
 | Q6 | 相似图检测上限与阈值 | ≤500 张；dHash 9×8；阈值默认 10、可调 0–64 | 稳定性 |
 | Q7 | ID3 写回范围 | 仅四个文本帧；封面不编辑、原样保留；输出新文件 | 范围 |
@@ -172,3 +172,69 @@ frontend/apps/web/src/
 | ID3 写回破坏既有帧 | 纯函数做字节级保留，单测覆盖「未编辑帧字节不变」 |
 | 审计修复牵动 DEV-19 新壳 | 修复限于样式与交互，不改共享层接口；改动面大的登记为建议 |
 | DEV-19 未提交，改动叠加 | 建议用户先提交 DEV-19，再开始本 spec 实施，便于回退与审阅 |
+
+---
+
+## 8.1 实施记录（2026-12-18，两批 + 收尾一次完成）
+
+**批一 打磨**
+
+- **预设系统**：`media/core/presets.ts`（纯函数：保存/删除/导入导出/损坏降级）+ `preset-builtin.ts`（内置预设表，随工作台懒加载）+ `preset-bridge.ts`（工具向文件上下文登记「参数读写器」`collect`/`apply`）+ `components/PresetBar.vue`（套用 / 存为预设 / 删除自定义 / 单独导入导出）。`MediaContext` 新增 `paramBridge`；存储 key `tb.media.presets` 登记 `DATA_KEYS`（9 → 10），随设置页整包导出。
+- **已接入预设的工具**：图片 压缩/转换，音频 转换，视频 压缩，视频 分辨率与竖屏（`ResizeTab`）。其余工具的预设条显示「该工具暂未接入预设」——预设层对全部工具开放，但逐个工具登记读写器只做了内置预设覆盖的范围（见「偏离」）。
+- **粘贴导入**：`media/core/clipboard.ts`（`extractClipboardImages` / `pasteFileName`）；`FileSlot` 在图片工坊监听 `paste`，剪贴板图片进文件槽，无文件名的截图按 `paste-时分秒.png` 命名。
+- **资源治理**：`media/core/resources.ts`（`registerMediaContext` / `mediaUsage` / `useMediaUsage` / `clearMediaResults` / `trackObjectUrl` / `releaseAllObjectUrls` / 卸载清理）。三个 Studio 登记各自上下文；设置页新增「媒体结果（仅占用内存）」区块，显示占用并可一键清空。
+
+**批二 P2 功能**
+
+- **动图拆帧** `media.image.frames`：`engine/frames.ts`（`frameName` / `checkFrameCap` / `checkAnimateParams` / `naturalSort` / `decodeAnimation`）+ `FramesTab.vue`；用浏览器原生 `ImageDecoder` 逐帧解码 GIF/APNG/WebP 动图，输出 PNG 帧序列 zip。
+- **序列帧合成 GIF** `media.image.animate`：`AnimateTab.vue`，文件槽内多图按文件名自然排序，帧率 1–25、宽度 ≤800、可循环；复用 gifenc。
+- **相似图检测** `media.image.similar`：`engine/similar.ts`（`dhashFromGray` / `dhashFromRgba` / `hamming` / `groupSimilar` 并查集分组）+ `SimilarTab.vue`，阈值 0–64 默认 10，上限 500 张，可整组打包。
+- **图片对比** `media.image.diff`：`engine/diff.ts`（`diffStats` / `renderDiff`）+ `DiffTab.vue`，滑块对比 + 差异像素数/占比 + 差异高亮图；第二张尺寸不一致时缩放到第一张尺寸并提示。
+- **锐化**：`FilterParams.sharpen`（0–100）+ `applySharpen`（反锐化掩模，单独一趟邻域运算），滤镜面板新增滑杆。
+- **ID3 写回**：`engine/id3.ts` 增 `listId3Frames` / `writeId3Tag` / `isMp3File`；`TagTab.vue` 增编辑表单，输出新文件，封面等其他帧按原始字节保留。
+- **注册表与 manifest**：图片工坊新增四条工具（13 → 17）；媒体宿主条目 39 → 43（工具 36 → 40）。
+
+**验证**
+
+- vitest **346/346**（+36：`media-presets.test.ts` 15 例、`media-p2.test.ts` 21 例；设置页 key 数 9 → 10、图片 manifest 顺序断言同步）；vue-tsc 全绿；build 门禁全绿（入口 **297.3KB ≤300KB**）；ctest **227/227**（核心零改动）。
+- 浏览器冒烟（vite dev + IDE 内置浏览器）：压缩工具选预设「聊天分享 JPEG 60」后质量滑杆变 60、输出格式变 JPEG；音频转换显示「播客 MP3 128k」、视频压缩显示「1080p 压缩 / 720p 压缩」；设置页显示「媒体结果（仅占用内存）」区块与 10 个数据项；三个工坊切换无控制台告警。
+- 单测拦下的缺陷：帧延迟换算初版把每秒 1000ms 写成 100ms（帧延迟会短 10 倍），已修正并由用例锁定。
+
+**偏离与说明**
+
+| # | 偏离 | 处理 |
+|---|---|---|
+| 1 | FR-2 的内置预设「微信 1MB 内」无法实现：压缩引擎没有「目标大小」模式（plan/04 §5.1 标为 P1，未实施） | 改为「聊天分享 JPEG 60」（质量 60 + JPEG）；名称如实反映参数，不承诺体积 |
+| 2 | Q3「预设层对全部工具开放」：仅内置预设覆盖的 6 类工具登记了参数读写器，其余 20 余个独立工具组件未登记 | 预设条如实提示「暂未接入」；后续按需逐个登记，属增量工作 |
+| 3 | Q4 建议里的「评估引入纯 JS 解码库」：评估后未引入（见 §8 Q4 spike 结论） | 仅 `ImageDecoder` 路径；Firefox 等不支持的浏览器禁用并提示 |
+| 4 | 仅三个 Studio 自己创建的 ObjectURL 进了统一登记；独立工具组件各自创建并自行释放的 URL 未改接 | 已有卸载释放逻辑，行为不变；统一登记可后续收敛 |
+
+**未验证项（留用户手测）**
+
+- 粘贴导入（内置浏览器无法模拟系统剪贴板粘贴；提取逻辑有单测）。
+- 动图拆帧（`ImageDecoder` 逐帧解码）、序列帧合成 GIF、相似图检测、图片对比、锐化导出、ID3 写回的真实文件全流程——本轮只验证了界面渲染与无告警，没有用真实文件跑通。
+- 预设的保存/导入导出在界面上的完整往返（纯函数有单测，界面只验证了套用）。
+
+---
+
+## 9. 响应式与可访问性审计（2026-12-18）
+
+| # | 检查项 | 结论 | 处理 |
+|---|---|---|---|
+| A1 | 1440×900：三个工坊两栏布局、无横向溢出 | 通过（导航 190px + 内容区，导航吸附且高度小于视口） | — |
+| A2 | 390×844：三个工坊单栏、无横向溢出 | 通过（`scrollWidth` = 390） | — |
+| A3 | 390×844：导航不遮挡工具区 | **不通过 → 已修**：DEV-19 的窄屏规则写在基础规则之前，被同选择器的基础规则覆盖，`position: static` 实际未生效 | 媒体查询移到样式表末尾 |
+| A4 | 390×844：导航过长 | **不通过 → 已修**：17 个工具纵向排列高约 696px，要滑过整列才到文件槽 | 窄屏改为紧凑换行，高度降到约 335px，文件槽上移到约 496px 处 |
+| A5 | 键盘：选文件 / 切工具 / 运行 / 下载 | 通过：导航是原生 `button`，文件槽是 `label + input`，预设是原生 `select`；全局 `:focus-visible` 样式存在 | — |
+| A6 | 文件槽「移除」按钮只有 `title` | 已修：补 `aria-label`（含文件名） | — |
+| A7 | 对比度 | 文字均使用既有颜色变量（DEV-12 已按 WCAG AA 修正 `--text-muted` 等），本轮未新增颜色 | 未逐元素实测对比度数值 |
+| A8 | 预设下拉套用后停在已选项，重复选同一项不触发 | 已修：套用后重置选中态 | — |
+
+---
+
+## 10. 评审记录与修订
+
+| 日期 | 修订 | 说明 |
+|---|---|---|
+| 2026-12-18 | 初稿 → approved | 用户「按照你的建议优化」，§8 Q1–Q10 全按建议口径拍板 |
+| 2026-12-18 | approved → implemented | 批一打磨 + 批二 P2 功能一次实施完成（§8.1）；响应式与可访问性审计结论见 §9；vitest 346/346、ctest 227/227、vue-tsc 与 build 门禁全绿（入口 297.3KB） |

@@ -1,5 +1,5 @@
 // DEV-20 批一：预设 / 资源治理 / 粘贴导入
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { createMediaContext, type MediaParamBridge } from '../../src/media/core/context'
 import { extractClipboardImages, pasteFileName } from '../../src/media/core/clipboard'
 import {
@@ -148,18 +148,25 @@ describe('media/core/resources 结果占用与清空', () => {
   })
 
   it('ObjectURL：登记后释放幂等，未登记的 url 不动', () => {
+    // jsdom 没有 URL.revokeObjectURL，测试内补一个记录器
     const revoked: string[] = []
-    const spy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation((u: string) => revoked.push(u))
-    expect(trackObjectUrl('u1')).toBe('u1')
-    releaseObjectUrl('u1')
-    releaseObjectUrl('u1')
-    releaseObjectUrl('unknown')
-    expect(revoked).toEqual(['u1'])
-    trackObjectUrl('u2')
-    releaseAllObjectUrls()
-    releaseAllObjectUrls()
-    expect(revoked).toEqual(['u1', 'u2'])
-    spy.mockRestore()
+    const original = URL.revokeObjectURL
+    URL.revokeObjectURL = (u: string) => {
+      revoked.push(u)
+    }
+    try {
+      expect(trackObjectUrl('u1')).toBe('u1')
+      releaseObjectUrl('u1')
+      releaseObjectUrl('u1')
+      releaseObjectUrl('unknown')
+      expect(revoked).toEqual(['u1'])
+      trackObjectUrl('u2')
+      releaseAllObjectUrls()
+      releaseAllObjectUrls()
+      expect(revoked).toEqual(['u1', 'u2'])
+    } finally {
+      URL.revokeObjectURL = original
+    }
   })
 })
 

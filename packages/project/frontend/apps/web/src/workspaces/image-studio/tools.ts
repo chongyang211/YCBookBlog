@@ -20,4 +20,8 @@ export const imageTools: MediaTool[] = [
   { id: 'media.image.collage', title: '拼图长图', subtitle: '横向/纵向拼接，对齐/间距/圆角/背景色', icon: '🧱', group: '生成与拆分', load: () => import('./tabs/CollageTab.vue') },
   { id: 'media.image.split', title: '九宫格切图', subtitle: 'N×M 等分或自定义边距，批量导出或 zip', icon: '🔀', group: '生成与拆分', load: () => import('./tabs/SplitTab.vue') },
   { id: 'media.image.svg', title: 'SVG 转 PNG', subtitle: '指定尺寸栅格化，安全渲染不执行脚本', icon: '🧾', group: '生成与拆分', load: () => import('./tabs/SvgTab.vue') },
+  { id: 'media.image.frames', title: '动图拆帧', subtitle: 'GIF/APNG/WebP 动图拆成 PNG 帧序列，打包 zip', icon: '🎞️', group: '生成与拆分', load: () => import('./tabs/FramesTab.vue') },
+  { id: 'media.image.animate', title: '合成 GIF', subtitle: '多张图片按文件名顺序合成 GIF，可调帧率/宽度/循环', icon: '🎬', group: '生成与拆分', load: () => import('./tabs/AnimateTab.vue') },
+  { id: 'media.image.similar', title: '相似图检测', subtitle: '感知指纹两两比对，相似图片分组并可整组打包', icon: '👀', group: '信息与数据', load: () => import('./tabs/SimilarTab.vue') },
+  { id: 'media.image.diff', title: '图片对比', subtitle: '两张图滑块对比，逐像素差异统计与高亮图', icon: '≠', group: '信息与数据', load: () => import('./tabs/DiffTab.vue') },
 ]

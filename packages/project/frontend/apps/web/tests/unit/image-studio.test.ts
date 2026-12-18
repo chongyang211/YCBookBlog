@@ -65,11 +65,11 @@ describe('image-studio engine', () => {
     expect(caps.encode).toEqual([])
   })
 
-  it('媒体宿主模块注册进 manifest：入口卡可见、工具隐藏，路由与能力齐（DEV-13/14/17/19：图片入口+13 工具、音频入口+10 工具）', () => {
+  it('媒体宿主模块注册进 manifest：入口卡可见、工具隐藏，路由与能力齐（DEV-13/14/17/19/20：图片入口+17 工具、音频入口+10 工具）', () => {
     const manifest = { categories: [], modules: [] } as unknown as BoxManifest
     const merged = registerHostModules(manifest, [...mediaModules, ...audioModules])
     const media = merged.modules.filter((m) => m.category === 'media')
-    expect(media.length).toBe(25)
+    expect(media.length).toBe(29)
     // 工具条目全部 ui.hidden（分类页不铺卡片，命令面板可搜、/t/<id> 直达）
     for (const m of media.filter((x) => x.id.startsWith('media.image.') && x.id !== 'media.image.studio')) {
       expect(m.impl).toBe('host')
@@ -96,6 +96,10 @@ describe('image-studio engine', () => {
       'media.image.collage',
       'media.image.split',
       'media.image.svg',
+      'media.image.frames',
+      'media.image.animate',
+      'media.image.similar',
+      'media.image.diff',
     ])
     for (const m of media.filter((x) => x.id.startsWith('media.audio.') && x.id !== 'media.audio.studio')) {
       expect(m.impl).toBe('host')

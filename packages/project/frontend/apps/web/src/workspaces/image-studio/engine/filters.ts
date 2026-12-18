@@ -23,6 +23,8 @@ export interface FilterParams {
   sepia: number
   /** 0..20 px 高斯模糊半径（走 ctx.filter，不参与像素遍历） */
   blur: number
+  /** 0..100 锐化强度（反锐化掩模，需邻域，单独一趟处理） */
+  sharpen: number
 }
 
 export function defaultFilters(): FilterParams {
@@ -36,6 +38,7 @@ export function defaultFilters(): FilterParams {
     sepia: 0,
     invert: 0,
     blur: 0,
+    sharpen: 0,
   }
 }
 
@@ -49,7 +52,8 @@ export function isFilterNeutral(p: FilterParams): boolean {
     p.grayscale === 0 &&
     p.sepia === 0 &&
     p.invert === 0 &&
-    p.blur === 0
+    p.blur === 0 &&
+    p.sharpen === 0
   )
 }
 
@@ -136,6 +140,33 @@ export function applyFilterPixels(data: Uint8ClampedArray, p: FilterParams): voi
     data[i] = r
     data[i + 1] = g
     data[i + 2] = b
+  }
+}
+
+/* ---- 锐化（DEV-20）：反锐化掩模 out = in + amount × (in − 3×3 均值)，alpha 不动；amount=0 直接返回 ---- */
+export function applySharpen(data: Uint8ClampedArray, width: number, height: number, amount: number): void {
+  if (amount <= 0 || width < 1 || height < 1) return
+  const k = (Math.min(100, amount) / 100) * 1.5
+  const src = new Uint8ClampedArray(data)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4
+      for (let c = 0; c < 3; c++) {
+        let sum = 0
+        let n = 0
+        for (let dy = -1; dy <= 1; dy++) {
+          const yy = y + dy
+          if (yy < 0 || yy >= height) continue
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx
+            if (xx < 0 || xx >= width) continue
+            sum += src[(yy * width + xx) * 4 + c]
+            n++
+          }
+        }
+        data[i + c] = src[i + c] + k * (src[i + c] - sum / n)
+      }
+    }
   }
 }
 

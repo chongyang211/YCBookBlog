@@ -132,3 +132,113 @@ export function id3TotalSize(bytes: Uint8Array): number {
   const footer = (bytes[5] & 0x10) !== 0 ? 10 : 0
   return 10 + size + footer
 }
+
+/* ---- 写回（DEV-20）：仅四个文本帧；其余帧按原始字节原样保留 ---- */
+
+export interface Id3Tags {
+  title?: string
+  artist?: string
+  album?: string
+  year?: string
+}
+
+export interface Id3FrameRaw {
+  id: string
+  /** 整帧原始字节（10 字节帧头 + 帧体） */
+  bytes: Uint8Array
+}
+
+const TEXT_FRAME_IDS = new Set(['TIT2', 'TPE1', 'TALB', 'TYER', 'TDRC'])
+
+/** 列出标签内全部帧的原始字节；无 ID3v2 标签或版本低于 2.3 返回 null */
+export function listId3Frames(bytes: Uint8Array): { major: number; flags: number; frames: Id3FrameRaw[] } | null {
+  if (!hasId3Header(bytes)) return null
+  const major = bytes[3]
+  if (major < 3 || major > 4) return null
+  const flags = bytes[5]
+  const tagEnd = Math.min(bytes.length, 10 + readSynchsafe(bytes, 6))
+  let p = 10
+  if ((flags & 0x40) !== 0 && p + 4 <= tagEnd) {
+    const extSize = major === 4 ? readSynchsafe(bytes, p) : readUint32(bytes, p)
+    p += Math.max(4, extSize)
+  }
+  const frames: Id3FrameRaw[] = []
+  while (p + 10 <= tagEnd) {
+    if (bytes[p] === 0 && bytes[p + 1] === 0 && bytes[p + 2] === 0 && bytes[p + 3] === 0) break
+    const frame = findFrameEnd(bytes, p, tagEnd, major)
+    if (!frame) break
+    const id = String.fromCharCode(bytes[p], bytes[p + 1], bytes[p + 2], bytes[p + 3])
+    frames.push({ id, bytes: bytes.slice(p, p + frame.headerLen + frame.size) })
+    p += frame.headerLen + frame.size
+  }
+  return { major, flags, frames }
+}
+
+function writeSynchsafe(n: number): Uint8Array {
+  return new Uint8Array([(n >> 21) & 0x7f, (n >> 14) & 0x7f, (n >> 7) & 0x7f, n & 0x7f])
+}
+
+/** UTF-16LE 带 BOM（ID3 编码字节 1）；TextEncoder 只出 UTF-8，故手工按码元小端编码 */
+function encodeUtf16Le(text: string): Uint8Array {
+  const out = new Uint8Array(2 + text.length * 2)
+  out[0] = 0xff
+  out[1] = 0xfe
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    out[2 + i * 2] = code & 0xff
+    out[3 + i * 2] = code >> 8
+  }
+  return out
+}
+
+function buildTextFrame(id: string, text: string, major: number): Uint8Array {
+  // v2.4 用 UTF-8（编码 3），v2.3 用带 BOM 的 UTF-16（编码 1）
+  const payload = major === 4 ? new Uint8Array([3, ...new TextEncoder().encode(text)]) : new Uint8Array([1, ...encodeUtf16Le(text)])
+  const header = new Uint8Array(10)
+  header.set([...id].map((c) => c.charCodeAt(0)), 0)
+  header.set(major === 4 ? writeSynchsafe(payload.length) : new Uint8Array([payload.length >>> 24, (payload.length >>> 16) & 0xff, (payload.length >>> 8) & 0xff, payload.length & 0xff]), 4)
+  const out = new Uint8Array(10 + payload.length)
+  out.set(header, 0)
+  out.set(payload, 10)
+  return out
+}
+
+/**
+ * 写回文本标签，返回新的文件字节（不修改入参）
+ * - 空字符串 = 删除该帧；未给出的字段（undefined）= 删除（调用方应传当前值以保留）
+ * - 四个文本帧以外的帧（封面等）按原始字节保留；标签的扩展头/页脚与反同步/压缩标志不保留
+ * - 无标签的文件新建 ID3v2.3 标签；原有标签保持原版本
+ */
+export function writeId3Tag(bytes: Uint8Array, tags: Id3Tags): Uint8Array {
+  const existing = listId3Frames(bytes)
+  const major = existing ? existing.major : 3
+  if (existing && existing.flags & 0x80) throw new Error('带反同步标志的 ID3 标签暂不支持写回')
+  const kept = existing ? existing.frames.filter((f) => !TEXT_FRAME_IDS.has(f.id)) : []
+  const fresh: Uint8Array[] = []
+  const add = (id: string, value: string | undefined): void => {
+    const text = (value ?? '').trim()
+    if (text) fresh.push(buildTextFrame(id, text, major))
+  }
+  add('TIT2', tags.title)
+  add('TPE1', tags.artist)
+  add('TALB', tags.album)
+  add(major === 4 ? 'TDRC' : 'TYER', tags.year)
+  const all = [...kept, ...fresh.map((bytes) => ({ bytes }))]
+  const bodyLength = all.reduce((acc, f) => acc + f.bytes.length, 0)
+  if (bodyLength >= 2 ** 28) throw new Error('标签体积超过 ID3 上限')
+  const out = new Uint8Array(10 + bodyLength + (bytes.length - id3TotalSize(bytes)))
+  out.set([0x49, 0x44, 0x33, major, 0, 0], 0)
+  out.set(writeSynchsafe(bodyLength), 6)
+  let p = 10
+  for (const f of all) {
+    out.set(f.bytes, p)
+    p += f.bytes.length
+  }
+  out.set(bytes.subarray(id3TotalSize(bytes)), p)
+  return out
+}
+
+/** 是否 MP3 文件（按 MIME 或扩展名；写回只支持 MP3 的 ID3v2 标签） */
+export function isMp3File(file: File): boolean {
+  return file.type === 'audio/mpeg' || /\.mp3$/i.test(file.name)
+}

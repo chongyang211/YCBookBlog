@@ -2,7 +2,7 @@
 // 图片工坊 P1 · 滤镜 tab（DEV-17）：九滤镜实时预览（低清代理）+ 原分辨率导出
 import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, ErrorPanel, Slider, Switch, useToast } from 'box-ui'
-import { applyFilterPixels, blurFilterCss, defaultFilters, isFilterNeutral, type FilterParams } from '../engine/filters'
+import { applyFilterPixels, applySharpen, blurFilterCss, defaultFilters, isFilterNeutral, type FilterParams } from '../engine/filters'
 import { canvasToBlob, loadToCanvas } from './common'
 import { useMediaContext } from '../../../media/components/context-key'
 import { derivedName } from '../../../media/core/download'
@@ -67,6 +67,7 @@ function render(): void {
   }
   const data = ctx.getImageData(0, 0, dom.width, dom.height)
   applyFilterPixels(data.data, p.value)
+  applySharpen(data.data, dom.width, dom.height, p.value.sharpen)
   ctx.putImageData(data, 0, 0)
 }
 
@@ -98,6 +99,7 @@ async function exportPng(): Promise<void> {
     }
     const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
     applyFilterPixels(data.data, p.value)
+    applySharpen(data.data, canvas.width, canvas.height, p.value.sharpen)
     ctx.putImageData(data, 0, 0)
     const blob = await canvasToBlob(canvas, 'image/png')
     media.emitResults([{ name: derivedName(file.value.name, 'filter', 'png'), blob, note: `原分辨率 ${canvas.width}×${canvas.height}`, toolId: 'media.image.filter' }], true)
@@ -144,6 +146,7 @@ watch(
         <Slider v-model="p.sepia" :min="0" :max="100" label="褐色 Sepia" />
         <Slider v-model="p.invert" :min="0" :max="100" label="反相" />
         <Slider v-model="p.blur" :min="0" :max="20" :step="0.5" label="模糊 px" />
+        <Slider v-model="p.sharpen" :min="0" :max="100" label="锐化" />
         <div class="ops">
           <Button variant="secondary" @click="reset">重置</Button>
           <Button variant="primary" :loading="busy" :disabled="!canExport()" @click="exportPng">

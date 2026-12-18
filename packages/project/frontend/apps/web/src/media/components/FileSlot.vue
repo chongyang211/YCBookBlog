@@ -82,7 +82,7 @@ function toneOf(status: string): 'success' | 'danger' | 'info' | 'neutral' {
       >
         <span class="name">{{ f.file.name }}</span>
         <StatusBadge :tone="toneOf(f.status)">{{ STATUS_LABEL[f.status] }}</StatusBadge>
-        <button class="x" type="button" title="移除" @click.stop="ctx.removeFile(i)">×</button>
+        <button class="x" type="button" title="移除" :aria-label="`移除文件 ${f.file.name}`" @click.stop="ctx.removeFile(i)">×</button>
         <span v-if="f.message" class="msg">{{ f.message }}</span>
       </li>
     </ul>

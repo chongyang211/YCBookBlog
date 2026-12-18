@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // media/components/PresetBar —— 工具参数预设条（DEV-20）
 // 套用内置/自定义预设、把当前参数存为预设、删除自定义预设、单独导入导出 JSON
-import { computed, ref, shallowRef } from 'vue'
+import { computed, nextTick, ref, shallowRef } from 'vue'
 import { Button, Input, Select, useToast } from 'box-ui'
 import type { MediaContext } from '../core/context'
 import { downloadBlob } from '../core/download'
@@ -34,8 +34,10 @@ const options = computed(() => [
 const customPresets = computed(() => presets.value.filter((p) => !p.builtin))
 
 function onSelect(v: string): void {
+  // 先记住再清空，保证同一个预设可以连续再次选择（原生 select 选同一项不会触发 change）
+  selected.value = v
+  void nextTick(() => (selected.value = ''))
   const preset = presets.value.find((p) => p.id === v)
-  selected.value = ''
   if (!preset) return
   if (!applyPreset(bridge.value, preset)) {
     toast.push('该工具暂未接入预设', 'neutral')

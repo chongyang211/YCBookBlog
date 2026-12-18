@@ -102,11 +102,6 @@ watch(
 
 <style scoped>
 .shell { display: grid; grid-template-columns: 190px 1fr; gap: var(--space-4); align-items: start; }
-@media (max-width: 960px) {
-  .shell { grid-template-columns: 1fr; }
-  /* 单列时导航不再吸附，避免盖住下方工具区 */
-  .nav { position: static; }
-}
 .nav { display: flex; flex-direction: column; gap: var(--space-3); position: sticky; top: var(--space-3); }
 .caption { color: var(--text-muted); font-size: 11px; margin: 0; }
 .group { display: flex; flex-direction: column; gap: 2px; }
@@ -131,4 +126,14 @@ watch(
 .tool { display: flex; flex-direction: column; gap: var(--space-3); }
 .tool-head h2 { margin: 0; font-size: 15px; }
 .muted { color: var(--text-muted); font-size: 12px; margin: 0; }
+
+/* 窄屏规则必须放在基础规则之后：同选择器按书写顺序取胜，写在前面会被后面的基础规则覆盖 */
+@media (max-width: 960px) {
+  .shell { grid-template-columns: 1fr; }
+  /* 单列时导航不再吸附，避免盖住下方工具区；并改为紧凑换行，免得手机上要滑过整列工具才到文件槽（DEV-20 审计） */
+  .nav { position: static; flex-direction: row; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+  .caption { width: 100%; }
+  .group { display: contents; }
+  .group-title { width: 100%; margin: var(--space-1) 0 2px; }
+}
 </style>
