@@ -19,6 +19,7 @@ export const DATA_KEYS: DataKeyInfo[] = [
   { key: 'tb.api.environments', label: '接口环境变量', kind: 'list' },
   { key: 'tb.api.history', label: '接口请求历史', kind: 'list' },
   { key: 'tb.audiostudio.history', label: '音频工坊历史', kind: 'list' },
+  { key: 'tb.videostudio.history', label: '视频工坊历史', kind: 'list' },
 ]
 
 /** 含敏感信息的 key（导出前需警告） */

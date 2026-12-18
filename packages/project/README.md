@@ -113,6 +113,27 @@
   `tb.audiostudio.history` ≤20 条登记 data-keys。vitest 194/194（+24）、
   入口 286.2KB ≤300KB、lamejs chunk 165KB 懒加载。mediabunny/M4A 无损
   直通/Worker 化随 DEV-15 视频工坊补；浏览器侧全流程手测留用户。
+- **DEV-15 工具收敛与新增已实施（2026-12-18，spec
+  `specs/DEV-15.工具收敛与新增.md`，未 commit）**：收敛批六个重复模块
+  `ui_json` 增 `{"hidden":true}`，前端三处过滤，devtools 卡片 16→11、
+  security 3→1。P0 四项：`text.case`、`text.diff`（LCS 复用
+  DiffRenderer）、`calc.color`（WCAG）、`devtools.timestamp` 增 `text`
+  反向解析。P1 四项：`text.clean`（正则删行/去重/排序管线）、
+  `network.status`（RFC 9110/9111 55 条中文速查）、`calc.datecalc`
+  （diff/add/workdays 纯算历法）、`devtools.lorem`（键名启发式中文假
+  数据，seed 可复现）；第 7 项 `media.image2base64` 取消（与 DEV-13
+  `media.image.base64` 重复）。核心 ctest 227/227、wasm 1.4MB ≤2MB、
+  build 门禁全绿、wasm node 冒烟 11/11。前端零改动。
+- **DEV-16 视频工坊 P0 已实施（2026-12-18，spec
+  `specs/DEV-16.视频工坊P0.md`，未 commit；编号按 specs/ 空缺重编，plan/04
+  §10 原 DEV-15/16/17/18 顺延）**：mediabunny 1.66.8（MPL-2.0，懒加载
+  800.8KB 独立 chunk + NOTICE 登记）承载视频管线；六操作（转换/裁剪
+  极速·精确/合并 无损·统一重编码/压缩 质量·码率·目标大小/截帧/去音轨）
+  + `video-studio` 六 tab 工作台（`<video>` + 胶片条 + 波形选区）+
+  重编码类 op 进 Worker（纯转封装/截帧主线程）；提取音频升级 mediabunny
+  主路径（AAC→M4A 无损直通 + OGG·AAC 编码，DEV-14 延后项闭环）。
+  vitest 231/231（+37）、ctest 227/227、build 门禁全绿（入口静态依赖无）。
+  真机冒烟留用户。
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -145,7 +166,8 @@ project/
 │  ├─ DEV-12.商业化打磨与测试-plan.md       # 实施计划（A 批已完成；B 批 e2e/桌面兼容另行立项）
 │  ├─ DEV-13.多媒体引擎基座与图片工坊.md    # implemented（V3-A：media.image.inspect + image-studio 工作台 + 批次二 zip/自由裁剪）
 │  ├─ DEV-14.音频工坊P0.md                  # implemented（V3-B：音频工坊 5 操作，WebAudio 解码 + WAV/MP3 输出；mediabunny 随 DEV-15）
-│  └─ DEV-15.工具收敛与新增.md              # implemented（模块收敛 hidden + P0 四项 text.case/text.diff/calc.color/timestamp 反解析）
+│  ├─ DEV-15.工具收敛与新增.md              # implemented（模块收敛 hidden + P0 四项 text.case/text.diff/calc.color/timestamp 反解析 + P1 四项 text.clean/network.status/calc.datecalc/devtools.lorem；media.image2base64 取消）
+│  └─ DEV-16.视频工坊P0.md                  # implemented（V3-C：六 op 转换/裁剪/合并/压缩/截帧/去音轨，mediabunny 懒加载 + Worker 分派 + extract 升级 M4A 直通/OGG·AAC）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/

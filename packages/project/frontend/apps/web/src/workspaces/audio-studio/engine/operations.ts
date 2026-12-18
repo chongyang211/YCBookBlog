@@ -46,7 +46,12 @@ export function validateAudioParams(
   fileCount = 1,
 ): string | null {
   const p = params as ConvertParams & TrimParams & MergeParams & VolumeParams & ExtractParams
-  if (p.format !== 'wav' && p.format !== 'mp3') return '输出格式仅支持 WAV / MP3（P0 口径）'
+  if (op === 'extract') {
+    // DEV-16 升级：m4a/ogg 档由 mediabunny 路径处理，运行时按内核能力判定（resolveExtractTarget）
+    if (!['wav', 'mp3', 'm4a', 'ogg'].includes(p.format)) return '输出格式仅支持 WAV / MP3 / M4A / OGG'
+  } else {
+    if (p.format !== 'wav' && p.format !== 'mp3') return '输出格式仅支持 WAV / MP3'
+  }
   if (p.format === 'mp3' && ![128, 192, 256, 320].includes(p.bitrate)) return 'MP3 码率仅支持 128/192/256/320 kbps'
   if ((op === 'convert' || op === 'extract') && p.sampleRate !== undefined && p.sampleRate !== 0 && !SAMPLE_RATES.includes(p.sampleRate)) {
     return `采样率档位无效（可选：保持 / ${SAMPLE_RATES.join(' / ')}）`
@@ -222,6 +227,22 @@ export async function runAudioOp(
     if (f.size > MAX_FILE_BYTES) return Promise.reject(new Error(`${f.name} 超过单文件上限 300MB`))
   }
   hooks?.onProgress?.(0.1, '解码中…')
+  // DEV-16 extract 升级：mediabunny 主路径（M4A 直通/OGG·AAC/MP3/WAV）；null → 兜底走既有 WebAudio 管线
+  if (op === 'extract') {
+    hooks?.signal?.throwIfAborted()
+    try {
+      const { extractViaMediabunny } = await import('./extract')
+      const direct = await extractViaMediabunny(files[0], params as ExtractParams, hooks)
+      if (direct) return direct
+    } catch (e) {
+      if (hooks?.signal?.aborted || (e instanceof DOMException && e.name === 'AbortError')) throw e
+      throw e
+    }
+    // 兜底仅支持 mp3/wav（m4a/ogg 走不到这里——mediabunny 已读入但产出 null 的场景视为容器不认）
+    if ((params as ExtractParams).format !== 'mp3' && (params as ExtractParams).format !== 'wav') {
+      throw new Error('该视频文件无法在本机提取音频（容器可能不受支持）')
+    }
+  }
   const inputs: DecodedAudio[] = []
   for (const f of files) {
     hooks?.signal?.throwIfAborted()

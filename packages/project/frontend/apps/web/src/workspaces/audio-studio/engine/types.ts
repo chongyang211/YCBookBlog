@@ -88,8 +88,8 @@ export interface VolumeParams {
 }
 
 export interface ExtractParams {
-  /** P0 仅 mp3/wav（m4a 无损直通随 mediabunny 延后） */
-  format: 'mp3' | 'wav'
+  /** DEV-16 升级：m4a（AAC 源无损直通/重编码）/ogg（Opus，内核可用时）随 mediabunny 引入 */
+  format: 'mp3' | 'wav' | 'm4a' | 'ogg'
   bitrate: Mp3Bitrate
   /** 可选片段（秒） */
   start?: number
@@ -105,10 +105,10 @@ export const MAX_GAP_MS = 5000
 /** 常用采样率档（0=保持） */
 export const SAMPLE_RATES = [8000, 11025, 16000, 22050, 32000, 44100, 48000, 88200, 96000]
 
-export function audioOutputName(input: string, op: AudioOp, format: AudioFormat): string {
+export function audioOutputName(input: string, op: AudioOp, ext: string): string {
   const dot = input.lastIndexOf('.')
   const base = dot > 0 ? input.slice(0, dot) : input
-  return `${base}-${op}.${format}`
+  return `${base}-${op}.${ext}`
 }
 
 export function audioMime(format: AudioFormat): string {

@@ -85,6 +85,16 @@ registerCapabilityProbe('media.audio', () =>
     : 'unavailable',
 )
 
+// media.video 探针（DEV-16）：mediabunny 懒加载 + 能力分层——
+// 无 WebCodecs 也保留转封装/去音轨/截帧/直通提取（available + UI 降级提示）；
+// 仅无 Blob/File 环境才 unavailable（jsdom 测试环境走 unavailable）
+registerCapabilityProbe('media.video', () =>
+  typeof Blob !== 'undefined' &&
+  typeof File !== 'undefined'
+    ? 'available'
+    : 'unavailable',
+)
+
 export function isModuleRunnable(m: BoxModule, platform: BoxPlatform): boolean {
   return (
     isPlatformSupported(m, platform) &&
@@ -113,6 +123,7 @@ export function computeModuleBadges(m: BoxModule, platform: BoxPlatform): Module
     else if (c === 'qr.decode') badges.push({ text: '扫码识别', tone: 'neutral' })
     else if (c === 'media.canvas') badges.push({ text: '本地处理 · 不上传', tone: 'neutral' })
     else if (c === 'media.audio') badges.push({ text: '本地处理 · 不上传', tone: 'neutral' })
+    else if (c === 'media.video') badges.push({ text: '本地处理 · 不上传', tone: 'neutral' })
     else badges.push({ text: c, tone: 'neutral' })
     const note = CAPABILITY_NOTES[c]?.[platform]
     if (note === 'limited') badges.push({ text: '浏览器跨域限制', tone: 'warning' })

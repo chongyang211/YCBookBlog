@@ -154,11 +154,34 @@ function audioModule(id: string, title: string, subtitle: string, icon: string):
 }
 
 export const audioModules: BoxModule[] = [
-  audioModule('media.audio.convert', '音频格式转换', 'MP3/WAV 输出，采样率/声道可选（音频工坊）', '🎵'),
+  audioModule('media.audio.convert', '音频格式转换', 'MP3/WAV/M4A/OGG 输出，采样率/声道可选（音频工坊）', '🎵'),
   audioModule('media.audio.trim', '音频裁剪', '波形选区 + 淡入淡出（音频工坊）', '✂️'),
   audioModule('media.audio.merge', '音频拼接', '多段顺序拼接，采样率/声道统一，段间静音（音频工坊）', '🔗'),
   audioModule('media.audio.volume', '音量调整', '增益 / 峰值标准化（两遍法）（音频工坊）', '🔊'),
-  audioModule('media.audio.extract', '提取音频', '从视频提取音轨输出 MP3/WAV（音频工坊）', '🎬'),
+  audioModule('media.audio.extract', '提取音频', '从视频提取音轨：M4A 无损直通 / MP3 / WAV / OGG（音频工坊）', '🎬'),
+]
+
+// 视频宿主模块（DEV-16）：全部路由到视频工坊；mute 内嵌为 convert 参数不单列（spec §8.1 Q1）
+function videoModule(id: string, title: string, subtitle: string, icon: string): BoxModule {
+  return {
+    id,
+    category: 'media',
+    title,
+    subtitle,
+    icon,
+    params: [],
+    result: { type: 'json-tree' },
+    capabilities: ['media.video'],
+    ui: { workspace: 'video-studio' },
+  }
+}
+
+export const videoModules: BoxModule[] = [
+  videoModule('media.video.convert', '视频格式转换', 'MP4/MOV/WebM/MKV 互转，转封装优先秒级（视频工坊）', '🎞️'),
+  videoModule('media.video.trim', '视频裁剪', '极速（关键帧重封装）/ 精确（重编码）双模式（视频工坊）', '✂️'),
+  videoModule('media.video.merge', '视频合并', '一致性检查 → 无损拼接或统一重编码（视频工坊）', '🔗'),
+  videoModule('media.video.compress', '视频压缩', '分辨率/帧率/编码/质量或目标大小（视频工坊）', '🗜️'),
+  videoModule('media.video.frame', '视频截帧', '定位抓帧导出 PNG/JPEG/WebP（视频工坊）', '📸'),
 ]
 
 // ---- 调用入口（按模块 id 分派到能力） ----
@@ -185,6 +208,13 @@ export async function hostInvoke(
     case 'media.audio.extract':
       // 音频模块同口径：引导进入音频工坊
       throw new Error('该工具需要选择文件，请在音频工坊中使用（media 分类 → 音频格式转换等任一入口）')
+    case 'media.video.convert':
+    case 'media.video.trim':
+    case 'media.video.merge':
+    case 'media.video.compress':
+    case 'media.video.frame':
+      // 视频模块同口径：引导进入视频工坊
+      throw new Error('该工具需要选择文件，请在视频工坊中使用（media 分类 → 视频格式转换等任一入口）')
     case 'network.dns':
       return getHostBridge().call(
         'net.dns.resolve',
