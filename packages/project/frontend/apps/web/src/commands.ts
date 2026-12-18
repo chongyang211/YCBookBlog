@@ -13,7 +13,7 @@ export function buildModuleCommands(
 ): PaletteItem[] {
   if (!manifest) return []
   return manifest.modules
-    .filter((m) => moduleStatus(m) !== 'hidden')
+    .filter((m) => moduleStatus(m) !== 'hidden' && !m.ui?.hidden)
     .map((m: BoxModule) => ({
       id: `tool:${m.id}`,
       group: '工具',

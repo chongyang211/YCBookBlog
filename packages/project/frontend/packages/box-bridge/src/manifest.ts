@@ -72,6 +72,8 @@ export interface BoxExample {
 export interface BoxUi {
   layout?: 'form' | 'split' | 'workspace' | (string & {})
   workspace?: string
+  /** 分类页/命令面板不铺卡片（能力已收敛进工作台），直链 /t/<id> 仍可访问 */
+  hidden?: boolean
   group?: string
   examples?: BoxExample[]
 }

@@ -22,11 +22,19 @@ const manifest: BoxManifest = {
       result: { type: 'string' },
       status: 'hidden',
     },
+    {
+      id: 'devtools.json.path',
+      category: 'devtools',
+      title: 'JSONPath 查询',
+      params: [],
+      result: { type: 'string' },
+      ui: { hidden: true },
+    },
   ],
 }
 
 describe('buildModuleCommands', () => {
-  it('过滤 hidden；keywords 含 id/category/tags', () => {
+  it('过滤 hidden（status 与 ui.hidden）；keywords 含 id/category/tags', () => {
     const items = buildModuleCommands(manifest, { devtools: '开发工具' })
     expect(items).toHaveLength(1)
     expect(items[0].id).toBe('tool:devtools.json')

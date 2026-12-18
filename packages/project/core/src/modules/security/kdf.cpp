@@ -126,6 +126,8 @@ static const box::Module box_module_kdf = {
         {"name":"format","type":"string","options":["hex","base64"],"default":"hex"}])",
     R"({"type":"string","copyable":true})",
     &invoke,
+    // 收敛进安全工作台（security-lab「派生」分区）
+    R"({"hidden":true})",
 };
 
 BOX_REGISTER_MODULE(box_module_kdf)

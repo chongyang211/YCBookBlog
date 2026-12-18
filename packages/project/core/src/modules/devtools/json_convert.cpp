@@ -772,6 +772,8 @@ static const box::Module box_module_json_convert = {
         {"name":"xml_attr_prefix","type":"string","default":"@"}])",
     R"({"type":"string","copyable":true})",
     &invoke,
+    // 收敛进 JSON 工具箱（json-lab「互转」操作）
+    R"({"hidden":true})",
 };
 
 BOX_REGISTER_MODULE(box_module_json_convert)

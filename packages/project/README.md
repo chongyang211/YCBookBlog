@@ -143,8 +143,8 @@ project/
 │  │  │  │                    # / regex / cron
 │  │  │  ├─ security/         # aes / kdf / key.info
 │  │  │  ├─ network/          # ip（info/cidr/convert）/ url（拆解）——离线纯函数
-│  │  │  ├─ calc/             # radix / unit
-│  │  │  └─ text/             # wordcount / passgen
+│  │  │  ├─ calc/             # radix / unit / color（WCAG 对比度）
+│  │  │  └─ text/             # wordcount / passgen / case（命名风格）/ diff（行级对比）
 │  ├─ third_party/            # nlohmann/json / qrcodegen / tiny-aes + NOTICE.md（来源/版本/许可/本地补丁）
 │  ├─ tests/                  # GoogleTest
 │  └─ apps/smoke.cpp          # 冒烟程序

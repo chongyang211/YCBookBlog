@@ -8,7 +8,9 @@ import ModuleIcon from '../components/ModuleIcon.vue'
 const cats = computed(() =>
   (store.manifest?.categories ?? []).filter((c) => moduleStatus(c) !== 'hidden'),
 )
-const liveCount = computed(() => store.manifest?.modules.length ?? 0)
+// 卡片口径不含 ui.hidden（能力已收敛进工作台的模块）
+const visibleModules = computed(() => (store.manifest?.modules ?? []).filter((m) => !m.ui?.hidden))
+const liveCount = computed(() => visibleModules.value.length)
 </script>
 
 <template>
@@ -44,7 +46,7 @@ const liveCount = computed(() => store.manifest?.modules.length ?? 0)
       </div>
       <p class="sub">{{ c.subtitle }}</p>
       <p class="count">
-        {{ (store.manifest?.modules ?? []).filter((m) => m.category === c.id).length }} 个模块
+        {{ visibleModules.filter((m) => m.category === c.id).length }} 个模块
       </p>
     </router-link>
   </section>

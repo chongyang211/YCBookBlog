@@ -152,6 +152,8 @@ static const box::Module box_module_json_diff = {
         {"name":"b","type":"string","multiline":true,"required":true}])",
     R"({"type":"json_diff"})",
     &invoke,
+    // 收敛进 JSON 工具箱（json-lab「对比」操作）
+    R"({"hidden":true})",
 };
 
 BOX_REGISTER_MODULE(box_module_json_diff)

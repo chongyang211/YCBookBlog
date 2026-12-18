@@ -513,6 +513,8 @@ static const box::Module box_module_keyinfo = {
     R"([{"name":"text","type":"string","multiline":true,"required":true,"placeholder":"PEM（证书/私钥/公钥）或 hex DER"}])",
     R"({"type":"cert"})",
     &invoke,
+    // 收敛进安全工作台（security-lab「密钥/证书」分区）
+    R"({"hidden":true})",
 };
 
 BOX_REGISTER_MODULE(box_module_keyinfo)

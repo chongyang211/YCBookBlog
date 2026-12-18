@@ -312,6 +312,8 @@ static const box::Module box_module_json_codegen = {
         {"name":"root","type":"string","default":"Root"}])",
     R"({"type":"string","copyable":true})",
     &invoke,
+    // 收敛进 JSON 工具箱（json-lab「类型生成」操作）
+    R"({"hidden":true})",
 };
 
 BOX_REGISTER_MODULE(box_module_json_codegen)

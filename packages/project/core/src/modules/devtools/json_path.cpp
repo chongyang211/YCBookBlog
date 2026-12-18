@@ -520,6 +520,8 @@ static const box::Module box_module_json_path = {
         {"name":"limit","type":"int","min":1,"max":1000,"default":200}])",
     R"({"type":"json-tree"})",
     &invoke,
+    // 分类页不铺卡片：能力已收敛进 JSON 工具箱（json-lab「JSONPath」操作），直链可访问
+    R"({"hidden":true})",
 };
 
 BOX_REGISTER_MODULE(box_module_json_path)

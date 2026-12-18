@@ -46,8 +46,11 @@ add_library(box_core OBJECT
     src/modules/security/kdf.cpp
     src/modules/calc/radix.cpp
     src/modules/calc/unit.cpp
+    src/modules/calc/color.cpp
     src/modules/text/wordcount.cpp
     src/modules/text/passgen.cpp
+    src/modules/text/case.cpp
+    src/modules/text/diff.cpp
 )
 add_library(box::core ALIAS box_core)
 
@@ -88,7 +91,8 @@ if(BOX_BUILD_TESTS)
         tests/curl_test.cpp
         tests/modules_test.cpp
         tests/json_path_test.cpp
-        tests/json_convert_test.cpp)
+        tests/json_convert_test.cpp
+        tests/p0_tools_test.cpp)
     target_link_libraries(box_tests PRIVATE box_core GTest::gtest_main)
     include(GoogleTest)
     gtest_discover_tests(box_tests)

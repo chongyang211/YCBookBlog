@@ -14,7 +14,11 @@ const cat = computed(
   () => store.manifest?.categories.find((c) => c.id === route.params.categoryId) ?? null,
 )
 const mods = computed(() =>
-  cat.value ? (store.manifest?.modules ?? []).filter((m) => m.category === cat.value!.id) : [],
+  cat.value
+    ? (store.manifest?.modules ?? []).filter(
+        (m) => m.category === cat.value!.id && !m.ui?.hidden,
+      )
+    : [],
 )
 
 // 按 ui.group 分组（无 group 归「全部」；只有一组时不显示组头）
