@@ -62,6 +62,16 @@ export interface ConvertParams {
   format: 'image/png' | 'image/jpeg' | 'image/webp'
 }
 
+export type CropRatio = '' | '1:1' | '4:3' | '16:9' | '3:4' | '9:16' | 'custom'
+
+/** 自由裁剪矩形（归一化 0-1，B2-T2） */
+export interface CropRect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
 export interface AdjustParams {
   resizeMode: 'none' | 'percent' | 'longEdge' | 'custom'
   percent: number
@@ -69,7 +79,9 @@ export interface AdjustParams {
   width: number
   height: number
   allowUpscale: boolean
-  cropRatio: '' | '1:1' | '4:3' | '16:9' | '3:4' | '9:16'
+  cropRatio: CropRatio
+  /** 自由裁剪矩形，cropRatio === 'custom' 时生效（与比例裁切互斥） */
+  cropRect: CropRect | null
   rotate: 0 | 90 | 180 | 270
   flipH: boolean
   flipV: boolean

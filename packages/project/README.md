@@ -100,6 +100,19 @@
   注册/注销配对修复 + `?` 帮助面板；响应式：底部 Tab「搜索」修为打开命令
   面板。vitest 159/159，入口 282.9KB ≤ 300KB。B 批（Playwright e2e、
   桌面兼容矩阵）待桌面壳就绪另行立项；浏览器侧手测清单见 spec §6.2。
+- **DEV-14 音频工坊 P0 已实施（2026-12-18，spec `specs/DEV-14.音频工坊P0.md`
+  approved→实施，未 commit）**：按现实调整口径（spec §8.1 拍板）：主线程
+  Web Audio `decodeAudioData` 解码单轨 + WAV（TS 直写 16/24-bit）/MP3
+  （@breezystack/lamejs 懒加载，LGPL-3.0 已登记 NOTICE）输出；5 操作
+  （convert/trim/merge/volume/extract）引擎在
+  `apps/web/src/workspaces/audio-studio/engine/`（pcm 纯函数/wav-writer/
+  mp3-lame/decode/operations，线性插值重采样+峰值标准化两遍法）；音频工坊
+  `AudioStudio.vue`（波形 WaveformCanvas 选区拖拽/TransportBar 循环试听/
+  示例音频脚本合成/批量队列/zip 复用 export-zip）；宿主模块
+  `media.audio.*` 五条（ui.workspace=audio-studio）+ `media.audio` 探针 +
+  `tb.audiostudio.history` ≤20 条登记 data-keys。vitest 194/194（+24）、
+  入口 286.2KB ≤300KB、lamejs chunk 165KB 懒加载。mediabunny/M4A 无损
+  直通/Worker 化随 DEV-15 视频工坊补；浏览器侧全流程手测留用户。
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -129,7 +142,10 @@ project/
 │  ├─ DEV-11.接口调试客户端.md              # implemented（V2-F A 批已实施：devtools.curl + api 分类 + ApiClient 工作台；B 批待桌面壳）
 │  ├─ DEV-11.接口调试客户端-plan.md         # 实施计划（A 批已完成；B 批待桌面壳另行立项）
 │  ├─ DEV-12.商业化打磨与测试.md            # implemented（V2-G A 批已实施：设置页/数据导出清除/a11y+对比度/性能护栏/快捷键）
-│  └─ DEV-12.商业化打磨与测试-plan.md       # 实施计划（A 批已完成；B 批 e2e/桌面兼容另行立项）
+│  ├─ DEV-12.商业化打磨与测试-plan.md       # 实施计划（A 批已完成；B 批 e2e/桌面兼容另行立项）
+│  ├─ DEV-13.多媒体引擎基座与图片工坊.md    # implemented（V3-A：media.image.inspect + image-studio 工作台 + 批次二 zip/自由裁剪）
+│  ├─ DEV-14.音频工坊P0.md                  # implemented（V3-B：音频工坊 5 操作，WebAudio 解码 + WAV/MP3 输出；mediabunny 随 DEV-15）
+│  └─ DEV-15.工具收敛与新增.md              # implemented（模块收敛 hidden + P0 四项 text.case/text.diff/calc.color/timestamp 反解析）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/

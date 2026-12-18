@@ -1,13 +1,15 @@
 <script setup lang="ts">
 // 图片工坊（DEV-13 批次一）：压缩 / 转换 / 调整 / EXIF / 信息 / Base64
 // 本地处理不上传；顺序批量、单项失败隔离、可取消
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, EmptyState, ErrorPanel, Input, Select, Slider, StatusBadge, Switch, useToast } from 'box-ui'
 import { getBox } from '../box/loader'
 import { downloadBlob } from './qr-studio/export'
+import { downloadZip, zipFiles } from './image-studio/export-zip'
 import { defaultAdjust, fileToDataUrl, inspectImage, runImageBatch } from './image-studio/engine/image'
 import { probeImageCaps } from './image-studio/engine/capabilities'
 import type { ImageCaps, ImageMeta, ImageResultItem } from './image-studio/engine/types'
+import CropOverlay from './image-studio/CropOverlay.vue'
 
 const toast = useToast()
 
@@ -51,6 +53,18 @@ const longEdgeStr = ref('1920')
 const widthStr = ref('1920')
 const heightStr = ref('1080')
 const rotateStr = ref('0')
+
+// 自由裁剪与比例裁切互斥：选比例或清除时丢弃 cropRect，仅 custom 保留
+watch(
+  () => adjust.value.cropRatio,
+  (v) => {
+    if (v !== 'custom') adjust.value.cropRect = null
+  },
+)
+
+function resetCrop(): void {
+  adjust.value.cropRect = null
+}
 
 function adjustParams(): typeof adjust.value {
   return {
@@ -206,6 +220,24 @@ function downloadAll(): void {
   items.forEach((f, i) => setTimeout(() => downloadBlob(f.result!.blob, f.result!.outName), i * 200))
 }
 
+const zipping = ref(false)
+
+async function zipAll(): Promise<void> {
+  const items = files.value.filter((f) => f.result).map((f) => f.result!)
+  if (!items.length) return
+  err.value = ''
+  zipping.value = true
+  try {
+    const data = await zipFiles(items)
+    downloadZip(data)
+    toastOk(`已打包 ${items.length} 个文件`)
+  } catch (e: unknown) {
+    err.value = `打包失败：${e instanceof Error ? e.message : String(e)}`
+  } finally {
+    zipping.value = false
+  }
+}
+
 /* ---- info / exif：读第一个文件 ---- */
 async function readFirst(): Promise<void> {
   const first = files.value[0]
@@ -339,6 +371,14 @@ const hasGps = computed(() => Boolean(meta.value?.exif?.gps?.present))
           <Button variant="secondary" :disabled="!files.some((f) => f.result)" @click="downloadAll">
             下载结果
           </Button>
+          <Button
+            variant="secondary"
+            :loading="zipping"
+            :disabled="zipping || !files.some((f) => f.result)"
+            @click="zipAll"
+          >
+            打包 zip
+          </Button>
           <Button variant="ghost" :disabled="!files.length" @click="clearAll">清空</Button>
         </div>
       </aside>
@@ -414,16 +454,24 @@ const hasGps = computed(() => Boolean(meta.value?.exif?.gps?.present))
           </label>
           <Select
             v-model="adjust.cropRatio"
-            label="裁切比例（居中裁切）"
+            label="裁切"
             :options="[
               { value: '', label: '不裁切' },
-              { value: '1:1', label: '1:1' },
-              { value: '4:3', label: '4:3' },
-              { value: '16:9', label: '16:9' },
-              { value: '3:4', label: '3:4' },
-              { value: '9:16', label: '9:16' },
+              { value: '1:1', label: '1:1（居中裁切）' },
+              { value: '4:3', label: '4:3（居中裁切）' },
+              { value: '16:9', label: '16:9（居中裁切）' },
+              { value: '3:4', label: '3:4（居中裁切）' },
+              { value: '9:16', label: '9:16（居中裁切）' },
+              { value: 'custom', label: '自由裁剪（图上框选）' },
             ]"
           />
+          <template v-if="adjust.cropRatio === 'custom'">
+            <CropOverlay v-if="previewUrl" v-model="adjust.cropRect" :src="previewUrl" />
+            <p v-else class="muted">先在左侧选择图片，再在预览图上框选裁剪区域。</p>
+            <label class="inline">
+              <Button variant="ghost" :disabled="!adjust.cropRect" @click="resetCrop">清除裁剪框</Button>
+            </label>
+          </template>
           <Select
             v-model="rotateStr"
             label="旋转"

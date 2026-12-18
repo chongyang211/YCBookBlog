@@ -138,6 +138,29 @@ export const mediaModules: BoxModule[] = [
   mediaModule('media.image.base64', '图片 Base64', 'Data URL 互转（底层复用 devtools.codec 口径，图片工坊）', '🏷️'),
 ]
 
+// 音频宿主模块（DEV-14）：全部路由到音频工坊；capabilities 走 media.audio 探针
+function audioModule(id: string, title: string, subtitle: string, icon: string): BoxModule {
+  return {
+    id,
+    category: 'media',
+    title,
+    subtitle,
+    icon,
+    params: [],
+    result: { type: 'json-tree' },
+    capabilities: ['media.audio'],
+    ui: { workspace: 'audio-studio' },
+  }
+}
+
+export const audioModules: BoxModule[] = [
+  audioModule('media.audio.convert', '音频格式转换', 'MP3/WAV 输出，采样率/声道可选（音频工坊）', '🎵'),
+  audioModule('media.audio.trim', '音频裁剪', '波形选区 + 淡入淡出（音频工坊）', '✂️'),
+  audioModule('media.audio.merge', '音频拼接', '多段顺序拼接，采样率/声道统一，段间静音（音频工坊）', '🔗'),
+  audioModule('media.audio.volume', '音量调整', '增益 / 峰值标准化（两遍法）（音频工坊）', '🔊'),
+  audioModule('media.audio.extract', '提取音频', '从视频提取音轨输出 MP3/WAV（音频工坊）', '🎬'),
+]
+
 // ---- 调用入口（按模块 id 分派到能力） ----
 
 export async function hostInvoke(
@@ -155,6 +178,13 @@ export async function hostInvoke(
     case 'media.image.base64':
       // 媒体模块需要文件输入，通用卡片表单无法承载文件：引导进入图片工坊
       throw new Error('该工具需要选择文件，请在图片工坊中使用（media 分类 → 图片压缩等任一入口）')
+    case 'media.audio.convert':
+    case 'media.audio.trim':
+    case 'media.audio.merge':
+    case 'media.audio.volume':
+    case 'media.audio.extract':
+      // 音频模块同口径：引导进入音频工坊
+      throw new Error('该工具需要选择文件，请在音频工坊中使用（media 分类 → 音频格式转换等任一入口）')
     case 'network.dns':
       return getHostBridge().call(
         'net.dns.resolve',

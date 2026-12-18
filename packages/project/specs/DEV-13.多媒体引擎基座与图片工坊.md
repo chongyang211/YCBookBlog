@@ -1,6 +1,6 @@
 # 百宝箱 · DEV-13 多媒体引擎基座与图片工坊（第一批）Spec
 
-> 状态：`implemented`（批次一已实施 2026-12-18；批次二待回补）｜日期：2026-12-18｜上级：`plan/04.多媒体处理设计方案.md`
+> 状态：`implemented`（批次一、批次二均已实施 2026-12-18）｜日期：2026-12-18｜上级：`plan/04.多媒体处理设计方案.md`
 > 范围：DEV-13（多媒体引擎基座与图片工坊 P0）拆两批实施；本 spec 记录整体口径与批次一实施明细。
 > 约束：不改 C ABI；主 wasm ≤2MB；本地处理不上传；无 GPL 依赖。
 
@@ -26,15 +26,20 @@ Q1 按 M1 图片 → M2 音频 → M3 视频；Q2 优先 @jsquash（批次二评
 - 工作台 `ImageStudio.vue`：左侧文件队列（拖入/点击/多选）、中央预览、右侧参数检查器 + 结果（前后体积对比、下载）。
 - 宿主模块注册 6 条：`media.image.compress/convert/resize/exif/info/base64`（impl:'host'，ui.workspace='image-studio'，capabilities:['media.canvas']）；`hostInvoke` 对 media 模块给出「请使用图片工坊」引导（卡片不经工作台不可传文件）。
 
-### 2.3 偏离记录（批次二回补）
+### 2.3 批次二（B2-T1/B2-T2，2026-12-18 实施）
 
-| 偏离 | 原因 | 回补批次 |
+- **B2-T1 批量 zip 导出**：依赖 `fflate`（MIT，Q10 口径）；`image-studio/export-zip.ts` 提供 `zipFiles(items)`（同名 outName 自动 `-2` 序号去重，level 6）与 `downloadZip`（Blob 下载）；`ImageStudio.vue` 队列操作区新增「打包 zip」按钮（有结果项才可用，loading 态，失败进 ErrorPanel）。`blobToBytes` 走 FileReader（兼容 jsdom）。
+- **B2-T2 自由裁剪框**：`image-studio/CropOverlay.vue`——归一化 rect（0-1），拖拽新建 / 框内拖动 / 四角手柄 / 方向键微调（Shift 调右下边，步进 0.01/0.05）/ Esc 清除 / 小于 0.02 自动丢弃；overlay 与 img 渲染框严格重合（shrink-wrap，不用 object-fit contain）。`AdjustParams.cropRect: CropRect | null`（types.ts），`cropRatio` 增 `'custom'` 与比例裁切互斥（watch 选非 custom 即清空 cropRect）；`renderToCanvas` 经 `normCropRect`（纯函数，可测）把归一化矩形映射为源像素矩形；调整面板在 custom 下展示覆盖预览 + 清除按钮。
+- **本批验证**：vitest 170/170（+4：zip 打包回环 unzip 验证、同名去重、normCropRect 映射与越界钳制、defaultAdjust 字段）；build 门禁全绿（入口 284.7KB ≤300KB，ImageStudio chunk 35.3KB 含 fflate/CropOverlay）；vue-tsc 全量类型检查通过。
+
+### 2.4 偏离记录（批次二未回补项，明确延后）
+
+| 偏离 | 原因 | 状态 |
 |---|---|---|
-| 引擎放 `apps/web` 内而非独立 `box-media` 包 | 新增 workspace 包需 npm 重装链接；接口按包形态设计，平移零成本 | 批次二 |
-| AVIF/JXL 编码未接 @jsquash | Canvas 快路径已覆盖 PNG/JPEG/WebP 主干；jsquash 依赖体积需评估 | 批次二 |
-| Media Worker 池未建 | 批次一 Canvas 操作耗时短、主线程 await 足够；Worker 池随视频/音频管线一并落 | 批次二 |
-| 批量导出 zip 未接 | files zip 未就绪、fflate 待批次二；暂逐个下载 | 批次二 |
-| 自由裁剪框（CropOverlay）未做 | 先做比例居中裁切；自由框组件随 P1 滤镜批次 | 批次二 |
+| 引擎放 `apps/web` 内而非独立 `box-media` 包 | 新增 workspace 包需 npm 重装链接；接口按包形态设计，平移零成本 | 延后（待用户拍板独立包时机） |
+| AVIF/JXL 编码未接 @jsquash | Canvas 快路径已覆盖 PNG/JPEG/WebP 主干；jsquash 每 codec 独立 wasm chunk，单 chunk ≤1MB 门禁与集成风险需专项评估 | 延后（P1） |
+| Media Worker 池未建 | 批次一 Canvas 操作耗时短、主线程 await 足够；Worker 池随视频/音频管线一并落 | 延后（随 DEV-14） |
+| 示例素材未落 | 素材生成脚本与展示位随后续打磨批次统一落，不阻塞功能 | 延后 |
 
 ## 3. 验证口径
 
@@ -46,3 +51,4 @@ ctest 全量（含 media_inspect 新例）、vitest 全量（引擎队列/参数
 |---|---|---|
 | 2026-12-18 | 初稿 approved | 用户指令「开始开发」按 plan/04 §13 建议口径拍板；批次一范围与偏离记录如上 |
 | 2026-12-18 | 批次一实施完成，status → implemented | §2 全部落地；验证：ctest 206/206（+9 media_inspect 例，期望值手工夹具构造含 EXIF+GPS 的 JPEG）、vitest 166/166（+7 引擎例：命名/base64/inspect 适配/批量失败隔离/取消/探针降级/manifest 注册）、wasm 1.3MB ≤2MB、build 门禁入口 284.7KB ≤300KB（ImageStudio 经 defineAsyncComponent 懒加载解决首屏超限）、wasm node 冒烟全过（真实 1×1 PNG + 垃圾输入）。批次二待回补 §2.3 偏离项 |
+| 2026-12-18 | 批次二（B2-T1/B2-T2）实施完成 | 新增 §2.3：fflate 批量 zip 导出 + CropOverlay 自由裁剪（cropRatio='custom' 互斥口径）；偏离表移至 §2.4 仅余延后项（box-media 独立包/jsquash/Worker 池/示例素材，理由已更新）。验证：vitest 170/170、build 门禁入口 284.7KB ≤300KB、vue-tsc 通过。已踩坑：fflate zip 参数序（files 在前）、jsdom Blob 无 arrayBuffer（FileReader 兜底）、SFC script setup 禁 export 类型（CropRect 移 types.ts） |

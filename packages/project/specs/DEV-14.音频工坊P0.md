@@ -1,6 +1,6 @@
 # 百宝箱 · DEV-14 音频工坊 P0 Spec
 
-> 状态：`draft`（2026-12-17 起草，待评审拍板 §8）｜日期：2026-12-17｜阶段：V3-B（多媒体第二期）｜预估：1.5–2 周
+> 状态：`implemented`（批一、批二均已实施 2026-12-18）｜日期：2026-12-17（approved/implemented 2026-12-18）｜阶段：V3-B（多媒体第二期）｜预估：1.5–2 周
 > 上游：`plan/04.多媒体处理设计方案.md`（v1 draft）§3.3 音频方案对比 / §3.5 大文件与内存 / §3.6 取消与进度 / §4 总体架构 / §5.2 音频工坊 / §6.2/§6.4 UI·UX / §9 分期 / §10 DEV-14；`plan/01.开发工具设计方案.md`（HostBridge、`impl`、manifest v2）。
 > 前置：DEV-13（`box-media` 引擎基座、媒体 Worker 池与任务/取消/进度契约、产物注册表、`mediaHostModules` 合并、`fs.pickFiles/saveFile`、`media-ui` 组件、`NOTICE.md` 登记）已实施。
 > 约束：不改 C ABI；不改核心既有模块契约（DEV-13 的 `media.image.inspect` 不动）；不新增网络请求；主 wasm ≤ 2MB（音频全部在宿主 Worker，核心零增量或仅可选 `media.audio.wav` 小函数）；入口 JS ≤ 300KB、JS chunk ≤ 1MB；音频 WASM/JS 编解码资产懒加载并登记 `NOTICE.md`；本地优先四条红线。
@@ -228,7 +228,7 @@ audio: {
 | FR-13 | 预设/历史/示例：内置预设（播客 MP3 128k/铃声 30s/双声道 44.1k 等）、`tb.media.presets` 自定义、`tb.audiostudio.history` ≤20 条仅元信息、示例音频一键加载（脚本生成 ≤200KB） | G7 |
 | FR-14 | 能力探针：`media.audio` 三态 + 富能力对象；工作台能力提示；不支持格式禁用与替代建议 | G8 |
 | FR-15 | 隐私与合规：全程无外发请求；输出不写 ID3；lamejs/mediabunny 登记于 `NOTICE.md`（许可证/来源/体积）；LGPL 组件独立懒加载隔离 | G9 |
-| FR-16 | 工程门禁：核心零改动回归（164 测试不回退）；前端单测覆盖解码抽象/PCM 工具/参数校验/队列取消/波形缓存；构建门禁全绿 | G1/G9 |
+| FR-16 | 工程门禁：核心零改动回归（206 测试不回退，2026-12-18 口径更新）；前端单测覆盖解码抽象/PCM 工具/参数校验/队列取消/波形缓存；构建门禁全绿 | G1/G9 |
 
 ---
 
@@ -316,8 +316,59 @@ audio: {
 
 ---
 
+## 8.1 拍板结论（2026-12-18 用户拍板）
+
+**Q1-Q9 逐项**：Q1 五条目（fade/transform 内嵌）✓；Q2 上限按建议（单文件 ≤300MB 且 ≤2h、merge ≤20 段）✓；Q3 lamejs 接受（独立懒加载 + NOTICE 登记 + 源码获取说明）✓；Q4 mediabunny **P0 不引入**（M4A remux 无损直通、OGG/AAC 编码随 DEV-15 视频工坊一起引入 mediabunny 时补；P0 extract 输出仅 mp3/wav）；Q5 WebCodecs `AudioEncoder` **P0 不依赖**（P0 编码仅 WAV + MP3）；Q6 线性插值（降采样标注混叠提示）✓；Q7 localStorage `tb.media.wavecache` ≤5 条 ✓；Q8 示例脚本合成 ≤200KB ✓；Q9 无损文案随 remux 延后生效（P0 不显示「无损」徽标）。
+
+**前置差异修正（2026-12-18 代码实况核对，覆盖 §2 表）**：
+
+| spec 原假设 | 实况 | 本 spec 修正 |
+|---|---|---|
+| box-media 引擎包已建 | 不存在；DEV-13 引擎在 `apps/web/src/workspaces/image-studio/engine/` | 引擎放 `apps/web/src/workspaces/audio-studio/engine/`（同模式），包化延后（同 DEV-13 §2.4 偏离） |
+| media.worker.ts 已存在 | 不存在（仅 DEV-8 box.worker.ts） | P0 全主线程管线（分块处理；`decodeAudioData` 一次性解码例外），Worker 化随 DEV-15 |
+| media-ui 组件已有 | 不存在 | 波形/选区/播放组件放 `workspaces/audio-studio/` 下 |
+| 核心测试 164 | 206/206（DEV-13/15 后） | FR-16 口径更新为 206 不回退 |
+
+**批次拆分（拍板）**：批一 = 引擎层（pcm/wav-writer/mp3-lame/decode/operations + 参数校验 + 单测 + lamejs 安装）；批二 = 波形组件 + AudioStudio 工作台 + 批量队列 + 历史/示例 + 探针 + 模块注册 + 收尾。§3.1 目录结构按上述落位调整；§3.2 主路径/兜底双轨简化为「decodeAudioData 单轨（主线程）」；§3.3 表仅保留 WAV/MP3 两行生效；FR-4 的 Opus/AAC 与 remux 条款顺延至 mediabunny 引入批（本 spec 批次二标注「延后」）；FR-1 双路径简化口径同上。
+
+## 8.2 实施记录（2026-12-18，两批完成，未 commit）
+
+### 8.2.1 批一：引擎层
+
+- 依赖：`@breezystack/lamejs` 1.2.7（LGPL-3.0；npm `lamejs@1.2.1` 有 MPEGMode 未定义缺陷，node 实测复现后弃用，NOTICE.md 已登记）。ESM 包，`import('@breezystack/lamejs')` 动态加载成独立 chunk。
+- `audio-studio/engine/types.ts`：AudioOp/参数契约/上限常量（≤300MB/2h/20 段/gap ≤5000ms）/SAMPLE_RATES/`audioOutputName`/`fmtDuration`。
+- `pcm.ts`：peakOf/dbToGain/gainToDb、mixChannels（双→单均值、单→双复制）、resampleLinear（线性插值）、applyGain（钳 ±1）、applyFades（线性，首样本 0 起/尾样本 0 止）、sliceChannels、silenceChannels、floatToInt16/floatToInt24Packed。
+- `wav-writer.ts`：`encodeWavBytes`（RIFF 头 16/24-bit + 交错写入）→ `encodeWav` Blob；estimateWavBytes。
+- `mp3-lame.ts`：懒加载单例、1152 帧分块 encodeBuffer、进度回调、estimateMp3Bytes。
+- `decode.ts`：`decodeAudioBlob`（AudioContext/webkitAudioContext + decodeAudioData → Float32 声道数组；失败中文报错）、`hasWebAudio`。
+- `operations.ts`：`validateAudioParams`（静态）/`validateAgainstDuration`（解码后）/`processDecoded`（五 op 语义收敛，纯函数）/`encodeAudio`/`runAudioOp`（编排 + 进度 0.1/0.5/0.6-1.0 分段）。
+- 单测 `tests/unit/media-audio-engine.test.ts` 17 例（量化/重采样/淡入淡出/WAV 头逐字段对拍/MP3 编码体积与码率同量级/校验边界/五 op 编排）。
+
+### 8.2.2 批二：工作台与接线
+
+- `engine/waveform.ts`：computePeaks（跨声道分桶 min/max）、waveCacheKey。
+- `WaveformCanvas.vue`：DPR 感知 Canvas 绘制（峰值条/中线/时间刻度/选区外压暗/播放头），拖拽建选区（<0.05s 视为单击清除）、双击清除、ResizeObserver 重绘。
+- `TransportBar.vue`：audio 元素播放/暂停、循环选区（timeupdate 出点回跳入点）、试听选区按钮、播放头 rAF 上抛。
+- `store.ts`：`tb.audiostudio.history` ≤20 条仅元信息，lastTs 单调递增。
+- `examples.ts`：脚本合成示例音频（8kHz 单声道 WAV：3s 和弦 ≈48KB / 10s 音序 ≈160KB，≤200KB 口径）。
+- `AudioStudio.vue`：五 tab（转换/裁剪/拼接/音量/提取）+ 文件队列（点选切换波形预览）+ 波形区（选区自动回填 trim/extract 参数）+ 参数检查器 + 结果卡片 + 下载/打包 zip（复用 export-zip，入参放宽为结构化 `{outName, blob}`）。
+- 接线：capabilities.ts `media.audio` 探针（AudioContext 存在→available）+「本地处理 · 不上传」徽标；host/registry.ts `audioModules` 五条（ui.workspace=audio-studio，hostInvoke 引导错误）；store.ts manifest 合并；workspaces-register.ts defineAsyncComponent 懒加载；settings/data-keys.ts 登记 `tb.audiostudio.history`（第 8 个 key）。
+
+### 8.2.3 验证
+
+- vitest **194/194**（批一 +17、批二 +7：波形/历史/示例/manifest/探针三态；settings key 数 7→8 同步更新）。
+- build 门禁全绿：入口 **286.2KB ≤300KB**（wiring +1.5KB）、lamejs chunk **165KB 懒加载**、AudioStudio chunk 30.2KB、入口静态依赖无。
+- vue-tsc 全量类型检查通过；核心零改动（本 spec 无 C++ 变更，ctest 206/206 基线不回退口径成立）。
+- 浏览器手测留用户：音频全流程（拖入/波形选区/裁剪听感/拼接静音/标准化/视频提取/zip）。
+
+### 8.2.4 偏离与踩坑
+
+- 偏离（均按 §8.1 拍板口径实施，非实施期新增）：mediabunny 未引入（M4A 直通/OGG/AAC 编码延后）；WebCodecs 不依赖；主线程管线（Worker 化延后）；波形渐进/多级缩放简化为一次性分桶（10 分钟文件 jsdom 外实测待浏览器手测确认）。
+- 踩坑：①jsdom Blob/File 均无 `arrayBuffer()`（FileReader 兜底，三次复发）；②`@breezystack/lamejs` 为 ESM，node require 得空对象须动态 import；其类型 `encodeBuffer` 返回与本地 `Int8Array` 声明冲突，放宽为 `ArrayBufferView & {length}`；③box-ui Switch 无 disabled prop；Slider modelValue 是 number（字符串态仅适用 Input）。
+
 ## 9. 评审记录与修订
 
 | 日期 | 修订 | 说明 |
 |---|---|---|
 | 2026-12-17 | 初稿（draft） | 按 `plan/04` §5.2/§9/§10 DEV-14 起草；依赖 DEV-13 引擎基座（未实施，同为 draft）；代码实况核对自 2026-12-17 工作区：无 `media.audio.*` 模块、无音频解码/编码/波形实现、`media.worker.ts` 仅图片任务、无 mediabunny/lamejs 依赖 |
+| 2026-12-18 | draft → approved | 用户拍板 §8.1：P0 按现实调整口径（主线程 WebAudio 解码单轨、WAV+MP3 输出、不引 mediabunny/WebCodecs、引擎在 apps/web、批一/批二拆分）；lamejs 接受；上限按建议；前置差异修正落盘（§2 表四项修正 + §3.2/§3.3/FR-1/FR-4 简化口径） |

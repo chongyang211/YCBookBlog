@@ -77,6 +77,14 @@ registerCapabilityProbe('media.canvas', () =>
     : 'unavailable',
 )
 
+// media.audio 探针（DEV-14）：Web Audio decodeAudioData 存在即 available（P0 主线程单轨口径）
+registerCapabilityProbe('media.audio', () =>
+  typeof window !== 'undefined' &&
+  ('AudioContext' in window || 'webkitAudioContext' in window)
+    ? 'available'
+    : 'unavailable',
+)
+
 export function isModuleRunnable(m: BoxModule, platform: BoxPlatform): boolean {
   return (
     isPlatformSupported(m, platform) &&
@@ -104,6 +112,7 @@ export function computeModuleBadges(m: BoxModule, platform: BoxPlatform): Module
     else if (c === 'crypto.subtle') badges.push({ text: 'WebCrypto', tone: 'neutral' })
     else if (c === 'qr.decode') badges.push({ text: '扫码识别', tone: 'neutral' })
     else if (c === 'media.canvas') badges.push({ text: '本地处理 · 不上传', tone: 'neutral' })
+    else if (c === 'media.audio') badges.push({ text: '本地处理 · 不上传', tone: 'neutral' })
     else badges.push({ text: c, tone: 'neutral' })
     const note = CAPABILITY_NOTES[c]?.[platform]
     if (note === 'limited') badges.push({ text: '浏览器跨域限制', tone: 'warning' })

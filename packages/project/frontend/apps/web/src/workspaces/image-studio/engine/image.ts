@@ -85,17 +85,44 @@ async function decode(file: Blob, signal?: AbortSignal): Promise<Decoded> {
   return { width: w, height: h, draw: img, close: () => {} }
 }
 
+/* ---- 自由裁剪矩形 → 源像素矩形（归一化输入，越界钳制，B2-T2） ---- */
+export function normCropRect(
+  srcW: number,
+  srcH: number,
+  rect: { x: number; y: number; w: number; h: number },
+): { sx: number; sy: number; sw: number; sh: number } {
+  const nx = Math.min(1, Math.max(0, rect.x))
+  const ny = Math.min(1, Math.max(0, rect.y))
+  const nw = Math.min(1 - nx, Math.max(0, rect.w))
+  const nh = Math.min(1 - ny, Math.max(0, rect.h))
+  if (nw <= 0 || nh <= 0 || srcW <= 0 || srcH <= 0) return { sx: 0, sy: 0, sw: srcW, sh: srcH }
+  return {
+    sx: Math.round(nx * srcW),
+    sy: Math.round(ny * srcH),
+    sw: Math.max(1, Math.round(nw * srcW)),
+    sh: Math.max(1, Math.round(nh * srcH)),
+  }
+}
+
 /* ---- 画布绘制：裁切（比例居中裁切）→ 缩放 → 旋转/翻转 ---- */
 function renderToCanvas(
   src: Decoded,
   p: AdjustParams,
 ): HTMLCanvasElement {
-  // 1) 源裁切矩形（比例居中裁切）
+  // 1) 源裁切矩形（custom=自由裁剪矩形；其余比例=居中裁切）
   let sx = 0,
     sy = 0,
     sw = src.width,
     sh = src.height
-  if (p.cropRatio) {
+  if (p.cropRatio === 'custom' && p.cropRect) {
+    const m = normCropRect(src.width, src.height, p.cropRect)
+    if (m.sw > 0 && m.sh > 0 && (m.sx !== 0 || m.sy !== 0 || m.sw !== src.width || m.sh !== src.height)) {
+      sx = m.sx
+      sy = m.sy
+      sw = m.sw
+      sh = m.sh
+    }
+  } else if (p.cropRatio) {
     const [rw, rh] = p.cropRatio.split(':').map(Number)
     if (rw > 0 && rh > 0) {
       const target = rw / rh
@@ -257,6 +284,7 @@ export function defaultAdjust(): AdjustParams {
     height: 1080,
     allowUpscale: false,
     cropRatio: '',
+    cropRect: null,
     rotate: 0,
     flipH: false,
     flipV: false,
