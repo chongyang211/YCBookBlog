@@ -113,6 +113,31 @@ export const hostModules: BoxModule[] = [
   },
 ]
 
+// ---- 媒体宿主模块（DEV-13）：全部路由到图片工坊，卡片仅作 manifest/命令面板入口 ----
+
+function mediaModule(id: string, title: string, subtitle: string, icon: string): BoxModule {
+  return {
+    id,
+    category: 'media',
+    title,
+    subtitle,
+    icon,
+    params: [],
+    result: { type: 'json-tree' },
+    capabilities: ['media.canvas'],
+    ui: { workspace: 'image-studio' },
+  }
+}
+
+export const mediaModules: BoxModule[] = [
+  mediaModule('media.image.compress', '图片压缩', '本地压缩 PNG/JPEG/WebP，前后体积对比与批量（图片工坊）', '🖼️'),
+  mediaModule('media.image.convert', '图片转换', 'PNG/JPEG/WebP 互转，透明通道处理（图片工坊）', '🔄'),
+  mediaModule('media.image.resize', '图片调整', '缩放 / 比例裁切 / 旋转 / 翻转（图片工坊）', '📐'),
+  mediaModule('media.image.exif', 'EXIF 查看与清除', '头部解析 + GPS 标红 + 重编码去元数据（图片工坊）', '🛡️'),
+  mediaModule('media.image.info', '图片信息', '格式 / 尺寸 / 位深 / 透明 / 动画帧（图片工坊）', 'ℹ️'),
+  mediaModule('media.image.base64', '图片 Base64', 'Data URL 互转（底层复用 devtools.codec 口径，图片工坊）', '🏷️'),
+]
+
 // ---- 调用入口（按模块 id 分派到能力） ----
 
 export async function hostInvoke(
@@ -122,6 +147,14 @@ export async function hostInvoke(
 ): Promise<unknown> {
   const p = request ?? {}
   switch (moduleId) {
+    case 'media.image.compress':
+    case 'media.image.convert':
+    case 'media.image.resize':
+    case 'media.image.exif':
+    case 'media.image.info':
+    case 'media.image.base64':
+      // 媒体模块需要文件输入，通用卡片表单无法承载文件：引导进入图片工坊
+      throw new Error('该工具需要选择文件，请在图片工坊中使用（media 分类 → 图片压缩等任一入口）')
     case 'network.dns':
       return getHostBridge().call(
         'net.dns.resolve',

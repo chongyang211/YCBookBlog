@@ -8,6 +8,7 @@ import QrStudio from '../workspaces/QrStudio.vue'
 import DnsLab from '../workspaces/DnsLab.vue'
 import DomainLab from '../workspaces/DomainLab.vue'
 import ApiClient from '../workspaces/ApiClient.vue'
+import ImageStudio from '../workspaces/ImageStudio.vue'
 
 registerWorkspace('json-lab', JsonLab)
 registerWorkspace('codec-lab', CodecLab)
@@ -16,3 +17,4 @@ registerWorkspace('qr-studio', QrStudio)
 registerWorkspace('network-dns', DnsLab)
 registerWorkspace('network-domain', DomainLab)
 registerWorkspace('api-client', ApiClient)
+registerWorkspace('image-studio', ImageStudio)

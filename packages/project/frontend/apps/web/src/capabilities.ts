@@ -69,6 +69,14 @@ registerCapabilityProbe('net.dns.resolve', netProbe)
 registerCapabilityProbe('net.rdap.lookup', netProbe)
 registerCapabilityProbe('net.http.request', netProbe)
 
+// media.canvas 探针（DEV-13）：createImageBitmap 与画布编码可用的基础盘，图片工坊本地处理入口
+registerCapabilityProbe('media.canvas', () =>
+  typeof createImageBitmap === 'function' &&
+  (typeof OffscreenCanvas !== 'undefined' || typeof document !== 'undefined')
+    ? 'available'
+    : 'unavailable',
+)
+
 export function isModuleRunnable(m: BoxModule, platform: BoxPlatform): boolean {
   return (
     isPlatformSupported(m, platform) &&
@@ -95,6 +103,7 @@ export function computeModuleBadges(m: BoxModule, platform: BoxPlatform): Module
     if (c.startsWith('net.')) badges.push({ text: '需联网', tone: 'info' })
     else if (c === 'crypto.subtle') badges.push({ text: 'WebCrypto', tone: 'neutral' })
     else if (c === 'qr.decode') badges.push({ text: '扫码识别', tone: 'neutral' })
+    else if (c === 'media.canvas') badges.push({ text: '本地处理 · 不上传', tone: 'neutral' })
     else badges.push({ text: c, tone: 'neutral' })
     const note = CAPABILITY_NOTES[c]?.[platform]
     if (note === 'limited') badges.push({ text: '浏览器跨域限制', tone: 'warning' })

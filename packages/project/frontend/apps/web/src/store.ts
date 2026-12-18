@@ -3,7 +3,7 @@
 import { reactive } from 'vue'
 import { registerHostModules, type BoxManifest } from 'box-bridge'
 import { getBox } from './box/loader'
-import { hostModules } from './host/registry'
+import { hostModules, mediaModules } from './host/registry'
 
 export const store = reactive({
   ready: false,
@@ -13,7 +13,7 @@ export const store = reactive({
 
 getBox()
   .then((box) => {
-    store.manifest = registerHostModules(box.list(), hostModules)
+    store.manifest = registerHostModules(box.list(), [...hostModules, ...mediaModules])
     store.ready = true
   })
   .catch((e: unknown) => {

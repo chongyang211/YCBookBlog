@@ -51,6 +51,7 @@ add_library(box_core OBJECT
     src/modules/text/passgen.cpp
     src/modules/text/case.cpp
     src/modules/text/diff.cpp
+    src/modules/media/image_inspect.cpp
 )
 add_library(box::core ALIAS box_core)
 
@@ -92,7 +93,8 @@ if(BOX_BUILD_TESTS)
         tests/modules_test.cpp
         tests/json_path_test.cpp
         tests/json_convert_test.cpp
-        tests/p0_tools_test.cpp)
+        tests/p0_tools_test.cpp
+        tests/media_inspect_test.cpp)
     target_link_libraries(box_tests PRIVATE box_core GTest::gtest_main)
     include(GoogleTest)
     gtest_discover_tests(box_tests)
