@@ -75,10 +75,10 @@ describe('audio examples 示例音频', () => {
 })
 
 describe('audio 宿主模块与探针', () => {
-  it('五个音频宿主模块 manifest 注册（audio-studio 路由）', () => {
+  it('十个音频宿主模块 manifest 注册（audio-studio 路由，DEV-14 五条 + DEV-17 五条）', () => {
     const manifest = { categories: [], modules: [] } as unknown as BoxManifest
     const merged = registerHostModules(manifest, audioModules)
-    expect(merged.modules.length).toBe(5)
+    expect(merged.modules.length).toBe(10)
     for (const m of merged.modules) {
       expect(m.impl).toBe('host')
       expect(m.ui?.workspace).toBe('audio-studio')

@@ -136,6 +136,13 @@ export const mediaModules: BoxModule[] = [
   mediaModule('media.image.exif', 'EXIF 查看与清除', '头部解析 + GPS 标红 + 重编码去元数据（图片工坊）', '🛡️'),
   mediaModule('media.image.info', '图片信息', '格式 / 尺寸 / 位深 / 透明 / 动画帧（图片工坊）', 'ℹ️'),
   mediaModule('media.image.base64', '图片 Base64', 'Data URL 互转（底层复用 devtools.codec 口径，图片工坊）', '🏷️'),
+  mediaModule('media.image.filter', '图片滤镜调色', '亮度/对比度/饱和度/色相/色温/灰度/反相/褐色/模糊（图片工坊）', '🎨'),
+  mediaModule('media.image.watermark', '图片水印', '文字/Logo 水印，九宫格/平铺/透明度/旋转（图片工坊）', '🔖'),
+  mediaModule('media.image.favicon', '图标生成', '多尺寸 PNG + favicon.ico 打包（图片工坊）', '🧩'),
+  mediaModule('media.image.collage', '拼图长图', '横向/纵向拼接，对齐/间距/圆角/背景色（图片工坊）', '🧱'),
+  mediaModule('media.image.split', '九宫格切图', 'N×M 等分或自定义边距，批量导出或 zip（图片工坊）', '🔀'),
+  mediaModule('media.image.palette', '主色提取', '直方图量化 top-K + 点图取色放大镜（图片工坊）', '🌈'),
+  mediaModule('media.image.svg', 'SVG 转 PNG', '指定尺寸栅格化，安全渲染不执行脚本（图片工坊）', '🧾'),
 ]
 
 // 音频宿主模块（DEV-14）：全部路由到音频工坊；capabilities 走 media.audio 探针
@@ -159,6 +166,11 @@ export const audioModules: BoxModule[] = [
   audioModule('media.audio.merge', '音频拼接', '多段顺序拼接，采样率/声道统一，段间静音（音频工坊）', '🔗'),
   audioModule('media.audio.volume', '音量调整', '增益 / 峰值标准化（两遍法）（音频工坊）', '🔊'),
   audioModule('media.audio.extract', '提取音频', '从视频提取音轨：M4A 无损直通 / MP3 / WAV / OGG（音频工坊）', '🎬'),
+  audioModule('media.audio.speed', '音频变速', '0.25×–4× 变速变调（重采样），时长与试听（音频工坊）', '⏩'),
+  audioModule('media.audio.mix', '音频混音', '多轨叠加，音量/平衡/偏移，软限幅（音频工坊）', '🎚️'),
+  audioModule('media.audio.silence', '静音切分', '检测/删除静音，按静音自动分段（音频工坊）', '🤫'),
+  audioModule('media.audio.tag', '音频标签', 'MP3 ID3v2 标题/艺术家/专辑/封面查看（音频工坊）', '🏷'),
+  audioModule('media.audio.ringtone', '铃声制作', '片段 + 淡入淡出 + 30s/40s 上限一站式（音频工坊）', '🔔'),
 ]
 
 // 视频宿主模块（DEV-16）：全部路由到视频工坊；mute 内嵌为 convert 参数不单列（spec §8.1 Q1）
@@ -199,6 +211,13 @@ export async function hostInvoke(
     case 'media.image.exif':
     case 'media.image.info':
     case 'media.image.base64':
+    case 'media.image.filter':
+    case 'media.image.watermark':
+    case 'media.image.favicon':
+    case 'media.image.collage':
+    case 'media.image.split':
+    case 'media.image.palette':
+    case 'media.image.svg':
       // 媒体模块需要文件输入，通用卡片表单无法承载文件：引导进入图片工坊
       throw new Error('该工具需要选择文件，请在图片工坊中使用（media 分类 → 图片压缩等任一入口）')
     case 'media.audio.convert':
@@ -206,6 +225,11 @@ export async function hostInvoke(
     case 'media.audio.merge':
     case 'media.audio.volume':
     case 'media.audio.extract':
+    case 'media.audio.speed':
+    case 'media.audio.mix':
+    case 'media.audio.silence':
+    case 'media.audio.tag':
+    case 'media.audio.ringtone':
       // 音频模块同口径：引导进入音频工坊
       throw new Error('该工具需要选择文件，请在音频工坊中使用（media 分类 → 音频格式转换等任一入口）')
     case 'media.video.convert':

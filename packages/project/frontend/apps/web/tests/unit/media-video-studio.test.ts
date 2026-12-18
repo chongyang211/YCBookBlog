@@ -33,8 +33,8 @@ describe('video 宿主模块与探针', () => {
     }
   })
 
-  it('音频模块清单升级后仍为五条（extract 文案更新不增条目）', () => {
-    expect(audioModules.length).toBe(5)
+  it('音频模块清单 DEV-17 升级后为十条（DEV-14 五条 + DEV-17 五条）', () => {
+    expect(audioModules.length).toBe(10)
     const extract = audioModules.find((m) => m.id === 'media.audio.extract')
     expect(extract?.subtitle).toContain('M4A')
   })

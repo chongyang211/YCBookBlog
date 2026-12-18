@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // 图片工坊（DEV-13 批次一）：压缩 / 转换 / 调整 / EXIF / 信息 / Base64
+// DEV-17 P1：滤镜 / 水印 / 图标 / 更多（拼图·切图·取色·SVG）——独立子组件懒加载
 // 本地处理不上传；顺序批量、单项失败隔离、可取消
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, EmptyState, ErrorPanel, Input, Select, Slider, StatusBadge, Switch, useToast } from 'box-ui'
 import { getBox } from '../box/loader'
 import { downloadBlob } from './qr-studio/export'
@@ -10,6 +11,11 @@ import { defaultAdjust, fileToDataUrl, inspectImage, runImageBatch } from './ima
 import { probeImageCaps } from './image-studio/engine/capabilities'
 import type { ImageCaps, ImageMeta, ImageResultItem } from './image-studio/engine/types'
 import CropOverlay from './image-studio/CropOverlay.vue'
+
+const FilterTab = defineAsyncComponent(() => import('./image-studio/tabs/FilterTab.vue'))
+const WatermarkTab = defineAsyncComponent(() => import('./image-studio/tabs/WatermarkTab.vue'))
+const FaviconTab = defineAsyncComponent(() => import('./image-studio/tabs/FaviconTab.vue'))
+const MoreTab = defineAsyncComponent(() => import('./image-studio/tabs/MoreTab.vue'))
 
 const toast = useToast()
 
@@ -20,15 +26,22 @@ function toastErr(text: string): void {
   toast.push(text, 'danger')
 }
 
-type Tab = 'compress' | 'convert' | 'adjust' | 'exif' | 'info' | 'base64'
+type Tab = 'compress' | 'convert' | 'adjust' | 'exif' | 'info' | 'base64' | 'filter' | 'watermark' | 'favicon' | 'more'
 const TABS: Array<{ value: Tab; label: string }> = [
   { value: 'compress', label: '压缩' },
   { value: 'convert', label: '转换' },
   { value: 'adjust', label: '调整' },
+  { value: 'filter', label: '滤镜' },
+  { value: 'watermark', label: '水印' },
+  { value: 'favicon', label: '图标' },
+  { value: 'more', label: '更多' },
   { value: 'exif', label: 'EXIF' },
   { value: 'info', label: '信息' },
   { value: 'base64', label: 'Base64' },
 ]
+
+/** DEV-17 P1 tab：整块交给独立子组件（交互模型与批量队列不同） */
+const isP1Tab = computed(() => tab.value === 'filter' || tab.value === 'watermark' || tab.value === 'favicon' || tab.value === 'more')
 
 interface QueueItem {
   file: File
@@ -343,7 +356,15 @@ const hasGps = computed(() => Boolean(meta.value?.exif?.gps?.present))
       </span>
     </header>
 
-    <div class="body">
+    <!-- DEV-17 P1 tab：独立子组件整块渲染 -->
+    <template v-if="isP1Tab">
+      <FilterTab v-if="tab === 'filter'" />
+      <WatermarkTab v-else-if="tab === 'watermark'" />
+      <FaviconTab v-else-if="tab === 'favicon'" />
+      <MoreTab v-else />
+    </template>
+
+    <div v-else class="body">
       <!-- 左：文件队列 -->
       <aside class="queue">
         <label class="drop">

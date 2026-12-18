@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // 音频工坊（DEV-14 P0 批二）：转换 / 裁剪 / 拼接 / 音量 / 提取
+// DEV-17 P1：变速 / 混音 / 静音切分 / 更多（标签·铃声）——独立子组件懒加载
 // 本地处理不上传；P0 口径：主线程 WebAudio 解码 + WAV/MP3 输出（spec §8.1）
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, EmptyState, ErrorPanel, Input, Select, Slider, StatusBadge, Switch, useToast } from 'box-ui'
 import { downloadBlob } from './qr-studio/export'
 import { downloadZip, zipFiles } from './image-studio/export-zip'
@@ -14,6 +15,11 @@ import { makeExampleAudio } from './audio-studio/examples'
 import WaveformCanvas from './audio-studio/WaveformCanvas.vue'
 import TransportBar from './audio-studio/TransportBar.vue'
 
+const SpeedTab = defineAsyncComponent(() => import('./audio-studio/tabs/SpeedTab.vue'))
+const MixTab = defineAsyncComponent(() => import('./audio-studio/tabs/MixTab.vue'))
+const SilenceTab = defineAsyncComponent(() => import('./audio-studio/tabs/SilenceTab.vue'))
+const MoreTab = defineAsyncComponent(() => import('./audio-studio/tabs/MoreTab.vue'))
+
 const toast = useToast()
 
 function toastOk(text: string): void {
@@ -23,14 +29,21 @@ function toastErr(text: string): void {
   toast.push(text, 'danger')
 }
 
-type Tab = 'convert' | 'trim' | 'merge' | 'volume' | 'extract'
+type Tab = 'convert' | 'trim' | 'merge' | 'volume' | 'extract' | 'speed' | 'mix' | 'silence' | 'more'
 const TABS: Array<{ value: Tab; label: string }> = [
   { value: 'convert', label: '转换' },
   { value: 'trim', label: '裁剪' },
   { value: 'merge', label: '拼接' },
   { value: 'volume', label: '音量' },
   { value: 'extract', label: '提取' },
+  { value: 'speed', label: '变速' },
+  { value: 'mix', label: '混音' },
+  { value: 'silence', label: '静音切分' },
+  { value: 'more', label: '更多' },
 ]
+
+/** DEV-17 P1 tab：整块交给独立子组件（交互模型与批量队列不同；更多 tab 收纳标签+铃声，Q1） */
+const isP1Tab = computed(() => tab.value === 'speed' || tab.value === 'mix' || tab.value === 'silence' || tab.value === 'more')
 
 interface QueueItem {
   file: File
@@ -213,12 +226,15 @@ function buildParams(): Record<string, unknown> {
         start: extractFormat.value === 'mp3' ? Number(extractStartStr.value) || 0 : undefined,
         end: extractFormat.value === 'mp3' && Number(extractEndStr.value) > 0 ? Number(extractEndStr.value) : undefined,
       }
+    default:
+      // DEV-17 P1 tab（speed/mix/silence/more）不经过本函数（独立子组件自管参数）
+      return {}
   }
 }
 
 function currentParamsValid(): string | null {
   try {
-    return validateAudioParams(tab.value, buildParams() as unknown as Parameters<typeof validateAudioParams>[1], files.value.length)
+    return validateAudioParams(tab.value as AudioOp, buildParams() as unknown as Parameters<typeof validateAudioParams>[1], files.value.length)
   } catch {
     return '参数无效'
   }
@@ -344,7 +360,15 @@ const needsSelection = computed(() => tab.value === 'trim' || tab.value === 'ext
       <span v-else class="caps warn">当前环境不支持 Web Audio 解码</span>
     </header>
 
-    <div class="body">
+    <!-- DEV-17 P1 tab：独立子组件整块渲染 -->
+    <template v-if="isP1Tab">
+      <SpeedTab v-if="tab === 'speed'" />
+      <MixTab v-else-if="tab === 'mix'" />
+      <SilenceTab v-else-if="tab === 'silence'" />
+      <MoreTab v-else />
+    </template>
+
+    <div v-else class="body">
       <!-- 左：文件队列 -->
       <aside class="queue">
         <label class="drop">

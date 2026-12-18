@@ -65,11 +65,11 @@ describe('image-studio engine', () => {
     expect(caps.encode).toEqual([])
   })
 
-  it('媒体宿主模块注册进 manifest：impl=host、路由正确、分类与能力齐（DEV-13 图片 6 条 + DEV-14 音频 5 条）', () => {
+  it('媒体宿主模块注册进 manifest：impl=host、路由正确、分类与能力齐（DEV-13 图片 6 + DEV-14 音频 5 + DEV-17 图片 7 + 音频 5）', () => {
     const manifest = { categories: [], modules: [] } as unknown as BoxManifest
     const merged = registerHostModules(manifest, [...mediaModules, ...audioModules])
     const media = merged.modules.filter((m) => m.category === 'media')
-    expect(media.length).toBe(11)
+    expect(media.length).toBe(23)
     for (const m of media.filter((x) => x.id.startsWith('media.image.'))) {
       expect(m.impl).toBe('host')
       expect(m.ui?.workspace).toBe('image-studio')
@@ -82,6 +82,13 @@ describe('image-studio engine', () => {
       'media.image.exif',
       'media.image.info',
       'media.image.base64',
+      'media.image.filter',
+      'media.image.watermark',
+      'media.image.favicon',
+      'media.image.collage',
+      'media.image.split',
+      'media.image.palette',
+      'media.image.svg',
     ])
     for (const m of media.filter((x) => x.id.startsWith('media.audio.'))) {
       expect(m.impl).toBe('host')
@@ -94,6 +101,11 @@ describe('image-studio engine', () => {
       'media.audio.merge',
       'media.audio.volume',
       'media.audio.extract',
+      'media.audio.speed',
+      'media.audio.mix',
+      'media.audio.silence',
+      'media.audio.tag',
+      'media.audio.ringtone',
     ])
   })
 })

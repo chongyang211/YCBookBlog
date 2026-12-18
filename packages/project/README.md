@@ -134,6 +134,18 @@
   主路径（AAC→M4A 无损直通 + OGG·AAC 编码，DEV-14 延后项闭环）。
   vitest 231/231（+37）、ctest 227/227、build 门禁全绿（入口静态依赖无）。
   真机冒烟留用户。
+- **DEV-17 图片与音频工坊 P1 已实施（2026-12-18，spec
+  `specs/DEV-17.图片与音频工坊P1.md`，未 commit；plan/04 §10 原 DEV-16
+  重编）**：图片 P1 七项（滤镜九种单次像素遍历 / 文字·Logo 水印九宫格平铺 /
+  favicon 多尺寸 PNG + PNG-in-ICO 自写封装 / 拼图长图 / 九宫格切图 /
+  直方图量化主色 + 放大镜取色 / SVG blob-URL 安全栅格）+ 音频 P1 五项
+  （变速变调重采样 0.25–4× / 混音 ≤4 软膝 tanh 限幅 / 静音滑窗检测·删除·
+  切分 / ID3v2.3·2.4 仅读解析 / 铃声 30s·40s 模板，M4A 走 mediabunny
+  AudioSampleSource）。manifest 媒体条目 11→23；ImageStudio 增
+  滤镜/水印/图标/更多四 tab，AudioStudio 增 变速/混音/静音切分/更多四 tab
+  （P1 tab 均独立子组件懒加载，「更多」内收纳，Q1 口径）。零新 npm 依赖。
+  vitest 275/275（+44）、ctest 227/227、build 门禁全绿（入口 289.5KB
+  ≤300KB）。真机冒烟（ICO favicon/SVG 恶意样本/铃声 M4A）留用户。
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -168,6 +180,7 @@ project/
 │  ├─ DEV-14.音频工坊P0.md                  # implemented（V3-B：音频工坊 5 操作，WebAudio 解码 + WAV/MP3 输出；mediabunny 随 DEV-15）
 │  ├─ DEV-15.工具收敛与新增.md              # implemented（模块收敛 hidden + P0 四项 text.case/text.diff/calc.color/timestamp 反解析 + P1 四项 text.clean/network.status/calc.datecalc/devtools.lorem；media.image2base64 取消）
 │  └─ DEV-16.视频工坊P0.md                  # implemented（V3-C：六 op 转换/裁剪/合并/压缩/截帧/去音轨，mediabunny 懒加载 + Worker 分派 + extract 升级 M4A 直通/OGG·AAC）
+│  └─ DEV-17.图片与音频工坊P1.md            # implemented（V3-D：图片 P1 七项滤镜/水印/图标/拼图/切图/取色/SVG + 音频 P1 五项变速/混音/静音/标签/铃声，manifest 23 条）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/
