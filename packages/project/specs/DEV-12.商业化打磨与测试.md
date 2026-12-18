@@ -1,6 +1,6 @@
 # 百宝箱 · DEV-12 商业化打磨与测试 Spec
 
-> 状态：`approved`（2026-12-18 用户按建议口径确认 §8 七项）｜日期：2026-12-18｜阶段：V2-G｜预估：0.5–1 周
+> 状态：`implemented`（2026-12-18，A 批实施完成；B 批 e2e/桌面兼容待 Playwright 与桌面壳另行立项）｜日期：2026-12-18｜阶段：V2-G｜预估：0.5–1 周
 > 上游：`plan/01.开发工具设计方案.md` §5.5（交互与可访问性规范）/ §5.6（首次体验与打磨）/ §8 V2-G / §9 DEV-12 / §10.2（质量与性能指标）/ §11-10、§11-12
 > 前置：DEV-6（box-ui/设计系统）、DEV-7..11（全部工作台与宿主模块）均已实施。
 > 约束：不改 C ABI（本期不触碰核心）；不引入新外部依赖除非明示拍板（Playwright 等见 §8）；不 commit/push。
@@ -163,3 +163,4 @@ frontend/apps/web/src/settings/README 不需要——逻辑薄，测试入 tests
 |---|---|---|
 | 2026-12-18 | 初稿（draft） | 依据 plan/01 §8 V2-G / §5.5-5.6 / §10.2 与 2026-12-18 代码侦察（现状证据见 §1）起草；范围切分 A/B 两批；§8 七项待拍板 |
 | 2026-12-18 | §8 七项确认，状态 → approved | 用户「继续」按建议口径拍板（i18n 最小口径/导入整体覆盖/Playwright 不引入/阈值 512KB/帮助面板做/紧凑密度不做/审计脚本不入库）；进入 plan 与实施（A 批） |
+| 2026-12-18 | 状态 → implemented（A 批） | A 批实施完成：①设置页 `/settings`（外观/数据/关于三分区）+ `settings/data-keys.ts`（7 key 登记、整包导出 version 1、按 key 整体覆盖导入、二次确认清除、敏感导出警告）+ AppShell 左栏/抽屉/底部 Tab 设置入口；②a11y：Input/Textarea/Select 增 ariaLabel 直达内部控件、Button aria-busy、JsonViewer/RawViewer region 语义、QrStudio/ApiClient 12 处原生控件补 aria-label（JsonLab/CodecLab/SecurityLab/DnsLab 复核已在 label 包裹内无需改）；③对比度审计：11 项低于 AA——浅色 `--text-muted` #667085→**#5E6A7E**（on surface-2 4.48→4.92），新增浅色语义文字变体 `--success-text:#067647`/`--warning-text:#B54708`/`--danger-text:#B42318`（深色沿用亮色），21 处文字前景换用 text 变体（border 场景保留原色），dark accentFg 按真实令牌 #0B1020 复核 6.35 PASS（审计脚本曾误填 #FFFFFF）；复跑 ALL PASS；④性能：JsonViewer 高亮阈值 512KB 降级（HIGHLIGHT_LIMIT 导出）、JsonTree 预构建上限 20000（NODE_LIMIT 导出，超限层 truncated=条目数）；⑤快捷键：useHotkeys 重构注册/注销配对（修卸载不清理）、`?` 帮助 Modal（HelpHost）；⑥响应式：底部 Tab「搜索」修为打开命令面板（palette.ts 总线）；⑦测试：vitest 159/159（+23：settings 10/a11y 13），build 门禁入口 282.9KB ≤300KB。教训：①SFC script setup 不能 export 常量（thresholds.ts 抽出）；②深度优先构建下链式结构超限时深层已建完省不掉节点，NODE_LIMIT 测试须用「宽根+子数组」结构（且注意根层 CHILD_LIMIT=200 先截断）；③VTU 下 expose 的对象经 w.vm 取不到，测试用闭包注入；④Modal 无 footer slot，确认按钮放默认 slot |

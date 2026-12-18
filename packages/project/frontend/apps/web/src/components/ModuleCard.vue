@@ -83,6 +83,6 @@ const tags = computed(() => (props.module.tags ?? []).slice(0, 3))
 }
 .note {
   font-size: 11px;
-  color: var(--danger);
+  color: var(--danger-text);
 }
 </style>

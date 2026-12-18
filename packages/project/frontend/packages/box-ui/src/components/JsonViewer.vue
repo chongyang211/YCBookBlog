@@ -38,7 +38,7 @@ const html = computed(() => (oversized.value ? '' : highlight(props.code, props.
 .degraded {
   margin: 0 0 var(--space-2);
   font-size: 12px;
-  color: var(--warning);
+  color: var(--warning-text);
 }
 .mono {
   margin: 0;

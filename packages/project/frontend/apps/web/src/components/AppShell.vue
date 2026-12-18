@@ -6,6 +6,7 @@ import { store } from '../store'
 import { moduleStatus } from 'box-bridge'
 import ModuleIcon from './ModuleIcon.vue'
 import PaletteHost from './PaletteHost.vue'
+import HelpHost from './HelpHost.vue'
 import { openPalette } from '../palette'
 
 const route = useRoute()
@@ -63,6 +64,7 @@ const crumb = computed(() => {
           </template>
         </nav>
         <PaletteHost />
+        <HelpHost />
       </header>
 
       <main class="content">

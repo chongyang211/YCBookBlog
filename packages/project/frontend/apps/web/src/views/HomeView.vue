@@ -110,7 +110,7 @@ const liveCount = computed(() => store.manifest?.modules.length ?? 0)
 }
 .badge {
   font-size: 11px;
-  color: var(--warning);
+  color: var(--warning-text);
   background: color-mix(in srgb, var(--warning) 14%, transparent);
   border-radius: 999px;
   padding: 1px 8px;

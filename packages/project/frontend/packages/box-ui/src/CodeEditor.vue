@@ -230,6 +230,6 @@ defineExpose({ focus, goToLine, getSelectionText })
 .error-msg {
   margin: var(--space-1) 0 0;
   font-size: 12px;
-  color: var(--danger);
+  color: var(--danger-text);
 }
 </style>

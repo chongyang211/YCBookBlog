@@ -74,11 +74,11 @@ const KIND_TONE: Record<DiffChange['kind'], 'success' | 'danger' | 'warning'> = 
   word-break: break-all;
 }
 .from {
-  color: var(--danger);
+  color: var(--danger-text);
   text-decoration: line-through;
 }
 .to {
-  color: var(--success);
+  color: var(--success-text);
 }
 .arrow {
   color: var(--text-muted);

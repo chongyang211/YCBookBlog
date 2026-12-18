@@ -34,12 +34,12 @@ const counts = computed(
   color: var(--text-muted);
 }
 .add {
-  color: var(--success);
+  color: var(--success-text);
 }
 .del {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 .chg {
-  color: var(--warning);
+  color: var(--warning-text);
 }
 </style>

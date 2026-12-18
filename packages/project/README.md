@@ -88,6 +88,18 @@
   核心 ctest 178/178，前端 136/136，入口 273.5KB ≤ 300KB，wasm 1.2MB。
   B 批（Capacitor HTTP、multipart、OAuth2、Postman/OpenAPI 导入）待桌面
   壳就绪另行立项；真机浏览器冒烟留手测。
+- **DEV-12-A 已实施（2026-12-18，spec `implemented`，未 commit）**：
+  `specs/DEV-12.商业化打磨与测试.md`（V2-G A 批）：设置页 `/settings`
+  （外观/数据/关于三分区）+ `settings/data-keys.ts` 统一登记 7 个 `tb.*`
+  key（整包导出 version 1 / 按 key 整体覆盖导入 / 二次确认清除 / 含令牌
+  导出警告）；a11y：box-ui Input/Textarea/Select ariaLabel 直达内部控件 +
+  Button aria-busy + JsonViewer/RawViewer region 语义 + 12 处原生控件补
+  label + 对比度审计（muted 调深为 #5E6A7E、新增 --success/warning/
+  danger-text 深色变体、21 处文字前景替换，复跑 ALL PASS）；性能：JsonViewer
+  高亮 512KB 阈值降级 + JsonTree 预构建 20000 上限；快捷键：useHotkeys
+  注册/注销配对修复 + `?` 帮助面板；响应式：底部 Tab「搜索」修为打开命令
+  面板。vitest 159/159，入口 282.9KB ≤ 300KB。B 批（Playwright e2e、
+  桌面兼容矩阵）待桌面壳就绪另行立项；浏览器侧手测清单见 spec §6.2。
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -115,7 +127,9 @@ project/
 │  ├─ DEV-10.网络工具与宿主能力桥.md        # implemented（V2-E A 批已实施：network.ip/url 核心 + HostBridge + 四宿主模块；B 批待 Rust）
 │  ├─ DEV-10.网络工具与宿主能力桥-plan.md   # 实施计划（A 批已完成；B 批待 Rust 工具链另行立项）
 │  ├─ DEV-11.接口调试客户端.md              # implemented（V2-F A 批已实施：devtools.curl + api 分类 + ApiClient 工作台；B 批待桌面壳）
-│  └─ DEV-11.接口调试客户端-plan.md         # 实施计划（A 批已完成；B 批待桌面壳另行立项）
+│  ├─ DEV-11.接口调试客户端-plan.md         # 实施计划（A 批已完成；B 批待桌面壳另行立项）
+│  ├─ DEV-12.商业化打磨与测试.md            # implemented（V2-G A 批已实施：设置页/数据导出清除/a11y+对比度/性能护栏/快捷键）
+│  └─ DEV-12.商业化打磨与测试-plan.md       # 实施计划（A 批已完成；B 批 e2e/桌面兼容另行立项）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/

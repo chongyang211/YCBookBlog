@@ -117,7 +117,7 @@ input.cell {
 .del {
   border: none;
   background: none;
-  color: var(--danger);
+  color: var(--danger-text);
   font-size: 16px;
   cursor: pointer;
   padding: 0 4px;

@@ -238,7 +238,7 @@ function onSubmit(): void {
   font-weight: 500;
 }
 .req {
-  color: var(--danger);
+  color: var(--danger-text);
   margin-left: 2px;
 }
 .hint {
@@ -266,7 +266,7 @@ function onSubmit(): void {
 .error {
   margin: 0;
   font-size: 13px;
-  color: var(--danger);
+  color: var(--danger-text);
 }
 .actions {
   display: flex;

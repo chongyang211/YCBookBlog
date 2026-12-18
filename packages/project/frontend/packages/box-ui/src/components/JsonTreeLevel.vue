@@ -125,10 +125,10 @@ export default { name: 'JsonTreeLevel' }
   word-break: break-all;
 }
 .scalar.string {
-  color: var(--success);
+  color: var(--success-text);
 }
 .scalar.number {
-  color: var(--warning);
+  color: var(--warning-text);
 }
 .scalar.boolean,
 .scalar.null {

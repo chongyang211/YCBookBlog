@@ -184,7 +184,7 @@ function doClearKey(key: string): void {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--danger);
   border-radius: var(--radius-sm);
-  color: var(--danger);
+  color: var(--danger-text);
   font-size: 13px;
 }
 .card {
@@ -278,6 +278,6 @@ function doClearKey(key: string): void {
 }
 .mini-btn:hover:not(:disabled) {
   border-color: var(--danger);
-  color: var(--danger);
+  color: var(--danger-text);
 }
 </style>

@@ -1,6 +1,6 @@
 # DEV-12-A 实施计划（商业化打磨与测试 · Web 批）
 
-> 状态：`in-progress`｜日期：2026-12-18｜依据：`specs/DEV-12.商业化打磨与测试.md`（approved，§8 七项按建议口径拍板；A 批范围见 spec §1）
+> 状态：`done`（A 批 2026-12-18 完成；B 批 e2e/桌面兼容待 Playwright 与桌面壳就绪另行立项）｜日期：2026-12-18｜依据：`specs/DEV-12.商业化打磨与测试.md`（approved，§8 七项按建议口径拍板；A 批范围见 spec §1）
 > 约束：不触碰核心（无 C++/wasm 改动，不改 C ABI）；不引入新外部依赖（Playwright 不做）；不 commit/push。
 
 ## 1. 设计概述
