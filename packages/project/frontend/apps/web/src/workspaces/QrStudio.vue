@@ -417,7 +417,7 @@ function wipeHistory(): void {
     <!-- 生成 -->
     <section v-if="section === 'gen'" class="pane">
       <label class="lbl">内容</label>
-      <textarea v-model="gen.text" rows="4" class="ta" placeholder="要编码进二维码的文本 / URL / payload" />
+      <textarea v-model="gen.text" rows="4" class="ta" aria-label="二维码内容" placeholder="要编码进二维码的文本 / URL / payload" />
       <div class="row">
         <div class="field">
           <label class="lbl">纠错级别</label>
@@ -506,7 +506,7 @@ function wipeHistory(): void {
     <!-- 内容模板 -->
     <section v-else-if="section === 'template'" class="pane">
       <label class="lbl">模板类型</label>
-      <select v-model="tplId" class="mini-select">
+      <select v-model="tplId" class="mini-select" aria-label="模板类型">
         <option v-for="t in TEMPLATES" :key="t.id" :value="t.id">{{ t.label }}</option>
       </select>
       <template v-for="f in tpl.fields" :key="f.key">
@@ -516,9 +516,10 @@ function wipeHistory(): void {
           v-model="tplForm[f.key]"
           rows="2"
           class="ta"
+          :aria-label="f.label"
           :placeholder="f.placeholder"
         />
-        <select v-else-if="f.type === 'select'" v-model="tplForm[f.key]" class="mini-select">
+        <select v-else-if="f.type === 'select'" v-model="tplForm[f.key]" class="mini-select" :aria-label="f.label">
           <option v-for="o in f.options" :key="o" :value="o">{{ o }}</option>
         </select>
         <Input v-else v-model="tplForm[f.key]" :placeholder="f.placeholder" />
@@ -533,7 +534,7 @@ function wipeHistory(): void {
     <!-- 批量生成 -->
     <section v-else-if="section === 'batch'" class="pane">
       <label class="lbl">多行内容（每行一条，≤50 条）</label>
-      <textarea v-model="batch.text" rows="6" class="ta" placeholder="第一行内容&#10;第二行内容" />
+      <textarea v-model="batch.text" rows="6" class="ta" aria-label="批量内容" placeholder="第一行内容&#10;第二行内容" />
       <div class="row">
         <div class="field">
           <label class="lbl">纠错级别</label>

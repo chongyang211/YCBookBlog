@@ -344,7 +344,7 @@ function fmtTime(ts: number): string {
           </ul>
           <EmptyState v-if="!collections.length" title="暂无集合。" hint="在下方「保存请求」把常用请求存进集合。" />
           <div class="save-box">
-            <select v-model="saveColId" class="mini-select">
+            <select v-model="saveColId" class="mini-select" aria-label="保存目标集合">
               <option value="">保存到新集合</option>
               <option v-for="c in collections" :key="c.id" :value="c.id">{{ c.name }}</option>
             </select>
@@ -360,7 +360,7 @@ function fmtTime(ts: number): string {
 
         <div v-else class="side-body">
           <div class="env-ops">
-            <select :value="activeEnvId" class="mini-select" @change="selectEnv(($event.target as HTMLSelectElement).value)">
+            <select :value="activeEnvId" class="mini-select" aria-label="当前环境" @change="selectEnv(($event.target as HTMLSelectElement).value)">
               <option value="">不使用环境</option>
               <option v-for="e in envs" :key="e.id" :value="e.id">{{ e.name }}</option>
             </select>
@@ -380,7 +380,7 @@ function fmtTime(ts: number): string {
       <!-- 中栏：请求构建 -->
       <section class="main">
         <div class="req-line">
-          <select v-model="form.method" class="mini-select method-select">
+          <select v-model="form.method" class="mini-select method-select" aria-label="请求方法">
             <option v-for="m in METHODS" :key="m" :value="m">{{ m }}</option>
           </select>
           <Input v-model="form.url" class="url-input" placeholder="https://httpbin.org/get" @keyup.enter="send" />
@@ -417,7 +417,7 @@ function fmtTime(ts: number): string {
         </div>
 
         <div v-else-if="requestTab === 'auth'" class="auth-box">
-          <select v-model="form.auth.type" class="mini-select">
+          <select v-model="form.auth.type" class="mini-select" aria-label="认证方式">
             <option v-for="t in AUTH_TYPES" :key="t.id" :value="t.id">{{ t.label }}</option>
           </select>
           <template v-if="form.auth.type === 'basic'">
@@ -428,7 +428,7 @@ function fmtTime(ts: number): string {
           <template v-if="form.auth.type === 'api_key'">
             <Input v-model="form.auth.name" placeholder="参数名（默认 X-API-Key）" />
             <Input v-model="form.auth.key" placeholder="值" />
-            <select v-model="form.auth.in" class="mini-select">
+            <select v-model="form.auth.in" class="mini-select" aria-label="API Key 位置">
               <option value="header">放在 Header</option>
               <option value="query">放在 Query</option>
             </select>
@@ -445,13 +445,13 @@ function fmtTime(ts: number): string {
               <button :class="{ on: form.bodyType === 'urlencoded' }" class="mini-btn" @click="setBodyType('urlencoded')">form</button>
             </div>
             <template v-if="form.bodyType === 'raw'">
-              <select v-model="form.bodyRawLang" class="mini-select">
+              <select v-model="form.bodyRawLang" class="mini-select" aria-label="请求体格式">
                 <option value="json">JSON</option>
                 <option value="text">Text</option>
                 <option value="xml">XML</option>
                 <option value="html">HTML</option>
               </select>
-              <textarea v-model="form.bodyRaw" rows="6" class="ta mono" placeholder='{"key": "value"}' />
+              <textarea v-model="form.bodyRaw" rows="6" class="ta mono" aria-label="请求体内容" placeholder='{"key": "value"}' />
             </template>
             <template v-else-if="form.bodyType === 'urlencoded'">
               <div v-for="(r, i) in form.bodyForm" :key="i" class="kv-row">
@@ -469,13 +469,13 @@ function fmtTime(ts: number): string {
         <div class="aux-ops">
           <button class="mini-btn" @click="showCurl = !showCurl">curl 导入</button>
           <span class="muted sep">|</span>
-          <select v-model="snippetLang" class="mini-select">
+          <select v-model="snippetLang" class="mini-select" aria-label="片段语言">
             <option v-for="l in SNIPPET_LANGS" :key="l.id" :value="l.id">{{ l.label }}</option>
           </select>
           <button class="mini-btn" @click="genCode">生成片段</button>
         </div>
         <div v-if="showCurl" class="aux-panel">
-          <textarea v-model="curlText" rows="3" class="ta mono" placeholder="curl -X POST https://x.y/p -H 'Content-Type: application/json' -d '{&quot;a&quot;:1}'" />
+          <textarea v-model="curlText" rows="3" class="ta mono" aria-label="curl 命令" placeholder="curl -X POST https://x.y/p -H 'Content-Type: application/json' -d '{&quot;a&quot;:1}'" />
           <Button variant="secondary" @click="importCurl">解析并回填</Button>
           <ErrorPanel v-if="curlErr" :title="curlErr" />
         </div>

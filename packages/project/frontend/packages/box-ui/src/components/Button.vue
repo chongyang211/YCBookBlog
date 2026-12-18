@@ -17,6 +17,7 @@ const props = withDefaults(
     :class="[props.variant, props.size]"
     :type="props.type"
     :disabled="props.disabled || props.loading"
+    :aria-busy="props.loading ? 'true' : undefined"
   >
     <span v-if="props.loading" class="spinner" aria-hidden="true" />
     <slot />

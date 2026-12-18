@@ -6,6 +6,7 @@ import { store } from '../store'
 import { moduleStatus } from 'box-bridge'
 import ModuleIcon from './ModuleIcon.vue'
 import PaletteHost from './PaletteHost.vue'
+import { openPalette } from '../palette'
 
 const route = useRoute()
 const drawerOpen = ref(false)
@@ -45,6 +46,7 @@ const crumb = computed(() => {
         <router-link v-for="c in cats" :key="c.id" class="nav-item" :to="`/c/${c.id}`">
           <ModuleIcon :icon="c.icon" :size="16" /><span>{{ c.title }}</span>
         </router-link>
+        <router-link class="nav-item settings-link" to="/settings"><Icon name="settings" />设置</router-link>
       </nav>
     </aside>
 
@@ -71,11 +73,12 @@ const crumb = computed(() => {
 
     <!-- 窄屏抽屉 -->
     <Modal v-model="drawerOpen" title="分类导航">
-      <nav class="drawer-nav" aria-label="分类抽屉">
+      <nav class="drawer-nav" aria-label="导航抽屉">
         <router-link class="nav-item" to="/"><Icon name="home" />首页</router-link>
         <router-link v-for="c in cats" :key="c.id" class="nav-item" :to="`/c/${c.id}`">
           <ModuleIcon :icon="c.icon" :size="16" /><span>{{ c.title }}</span>
         </router-link>
+        <router-link class="nav-item" to="/settings"><Icon name="settings" />设置</router-link>
       </nav>
     </Modal>
 
@@ -85,9 +88,10 @@ const crumb = computed(() => {
       <button type="button" aria-label="打开分类" @click="drawerOpen = true">
         <Icon name="grid" />
       </button>
-      <button type="button" aria-label="搜索" @click="drawerOpen = true">
+      <button type="button" aria-label="搜索工具" @click="openPalette">
         <Icon name="search" />
       </button>
+      <router-link to="/settings" aria-label="设置"><Icon name="settings" /></router-link>
     </nav>
   </div>
 </template>

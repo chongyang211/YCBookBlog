@@ -5,13 +5,18 @@
   --surface-2: #f1f3f6;
   --border: #e4e7ec;
   --text: #101828;
-  --text-muted: #667085;
+  /* 5E6A7E：原 667085 在 surface-2 上 4.48 不足 AA（DEV-12 对比度审计） */
+  --text-muted: #5e6a7e;
   --accent: #4f46e5;
   --accent-soft: #eef2ff;
   --accent-fg: #ffffff;
   --success: #12b76a;
   --warning: #f79009;
   --danger: #f04438;
+  /* 语义色文字变体：语义色直接作前景文字时用（浅色下 700 深度，AA 达标） */
+  --success-text: #067647;
+  --warning-text: #b54708;
+  --danger-text: #b42318;
   --code-bg: #0b1020;
   --code-fg: #e6edf3;
   --focus-ring: var(--accent);
@@ -45,5 +50,9 @@ html[data-theme='dark'] {
   --success: #32d583;
   --warning: #fdb022;
   --danger: #f97066;
+  /* 深色下语义色作文字已达标，text 变体沿用亮色 */
+  --success-text: #32d583;
+  --warning-text: #fdb022;
+  --danger-text: #f97066;
   color-scheme: dark;
 }

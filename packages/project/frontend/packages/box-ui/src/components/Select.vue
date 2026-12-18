@@ -10,6 +10,8 @@ const props = withDefaults(
     error?: string
     required?: boolean
     options: BoxParamOption[]
+    /** 无可见 label 时给内部控件的可访问名（DEV-12 FR-5） */
+    ariaLabel?: string
   }>(),
   { modelValue: '' },
 )
@@ -26,6 +28,7 @@ const fid = useId()
       class="control"
       :value="props.modelValue"
       :required="props.required"
+      :aria-label="props.ariaLabel"
       :aria-invalid="props.error ? 'true' : undefined"
       @change="emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
     >

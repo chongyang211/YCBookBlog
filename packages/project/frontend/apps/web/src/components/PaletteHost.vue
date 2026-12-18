@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { CommandPalette, Icon, ThemeToggle, type PaletteItem, type ThemePreference } from 'box-ui'
 import { store } from '../store'
 import { buildModuleCommands, buildStaticCommands, type ModuleTitleMap } from '../commands'
 import { preference, setPreference } from '../theme'
 import { useHotkeys } from '../composables/useHotkeys'
+import { paletteOpen } from '../palette'
 
 const router = useRouter()
 
-const open = ref(false)
+const open = paletteOpen
 
 const items = computed<PaletteItem[]>(() => {
   const titles: ModuleTitleMap = {}

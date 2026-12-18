@@ -1,10 +1,10 @@
 <script setup lang="ts">
-const props = defineProps<{ code: string }>()
+const props = withDefaults(defineProps<{ code: string; label?: string }>(), { label: '结果' })
 </script>
 
 <template>
   <div class="raw">
-    <pre class="mono">{{ props.code }}</pre>
+    <pre class="mono" role="region" :aria-label="props.label">{{ props.code }}</pre>
   </div>
 </template>
 

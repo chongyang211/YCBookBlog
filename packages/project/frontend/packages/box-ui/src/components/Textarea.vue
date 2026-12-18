@@ -10,6 +10,8 @@ const props = withDefaults(
     placeholder?: string
     required?: boolean
     rows?: number
+    /** 无可见 label 时给内部控件的可访问名（DEV-12 FR-5） */
+    ariaLabel?: string
   }>(),
   { modelValue: '', rows: 6 },
 )
@@ -31,6 +33,7 @@ const describedBy = computed(() =>
       :value="props.modelValue"
       :placeholder="props.placeholder"
       :required="props.required"
+      :aria-label="props.ariaLabel"
       :aria-invalid="props.error ? 'true' : undefined"
       :aria-describedby="describedBy"
       spellcheck="false"
