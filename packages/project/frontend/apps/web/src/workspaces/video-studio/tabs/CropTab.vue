@@ -1,18 +1,21 @@
 <script setup lang="ts">
-// video-studio/tabs/PictureTab —— 画面：裁剪/旋转/翻转/分辨率缩放/竖屏三模式（DEV-18 G1/G2）
+// video-studio/tabs/CropTab —— 裁剪旋转：裁剪框/旋转/翻转（DEV-18 G1；DEV-19 自原「画面」tab 拆出）
 // 帧管线逐帧重编码（无重编码能力时禁用）；输出分辨率实时预览（planTransform 纯函数）
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
-import { Button, ErrorPanel, Input, Select, Switch, useToast } from 'box-ui'
-import { downloadBlob } from '../../qr-studio/export'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { Button, EmptyState, ErrorPanel, Input, Select, Switch, useToast } from 'box-ui'
+import { useMediaContext } from '../../../media/components/context-key'
+import { derivedName } from '../../../media/core/download'
 import { probeVideoFile } from '../engine/probe'
-import { runVideoTransform, planTransform, ratioCropRect, type CropRatio, type PadMode } from '../engine/transform'
+import { runVideoTransform, planTransform, ratioCropRect, type CropRatio } from '../engine/transform'
 import { fmtDuration } from '../engine/types'
 import type { VideoFileMeta } from '../engine/types'
-import { firstVideoFile, fmtBytes, reEncodeAvailable } from './common'
+import { fmtBytes } from '../../../media/core/format'
+import { reEncodeAvailable } from './common'
 
 const toast = useToast()
 
-const file = shallowRef<File | null>(null)
+const media = useMediaContext()
+const file = media.current
 const meta = shallowRef<VideoFileMeta | null>(null)
 const url = ref('')
 const busy = ref(false)
@@ -26,23 +29,10 @@ onBeforeUnmount(() => {
   if (urlToRevoke) URL.revokeObjectURL(urlToRevoke)
 })
 
-function onPick(e: Event): void {
-  const input = e.target as HTMLInputElement
-  const f = input.files?.length ? firstVideoFile(input.files) : null
-  input.value = ''
-  void load(f)
-}
-
-function onDrop(e: DragEvent): void {
-  e.preventDefault()
-  void load(e.dataTransfer?.files.length ? firstVideoFile(e.dataTransfer.files) : null)
-}
-
 async function load(f: File | null): Promise<void> {
   if (!f) return
   err.value = ''
   if (urlToRevoke) URL.revokeObjectURL(urlToRevoke)
-  file.value = f
   meta.value = null
   try {
     meta.value = await probeVideoFile(f, f.name)
@@ -62,11 +52,6 @@ const cropHStr = ref('100')
 const rotate = ref<'0' | '90' | '180' | '270'>('0')
 const flipH = ref(false)
 const flipV = ref(false)
-const useTarget = ref(false)
-const targetWStr = ref('720')
-const targetHStr = ref('1280')
-const pad = ref<PadMode>('blur')
-const bgColor = ref('#000000')
 
 const srcDims = computed(() => ({ w: meta.value?.width || 0, h: meta.value?.height || 0 }))
 
@@ -86,9 +71,7 @@ function buildTransform(): Parameters<typeof runVideoTransform>[0]['params'] {
     rotate: Number(rotate.value) as 0 | 90 | 180 | 270,
     flipH: flipH.value,
     flipV: flipV.value,
-    target: useTarget.value
-      ? { width: Number(targetWStr.value) || 0, height: Number(targetHStr.value) || 0, pad: pad.value, bgColor: bgColor.value }
-      : null,
+    target: null,
   }
 }
 
@@ -116,10 +99,8 @@ async function run(): Promise<void> {
         onProgress: (frac, text) => (progress.value = `${text} ${Math.round(frac * 100)}%`),
       },
     })
-    const dot = file.value.name.lastIndexOf('.')
-    const base = dot > 0 ? file.value.name.slice(0, dot) : file.value.name
-    const outName = `${base}-picture.mp4`
-    downloadBlob(blob, outName)
+    const outName = derivedName(file.value.name, 'crop', 'mp4')
+    media.emitResults([{ name: outName, blob, note: `${outDims.value} · ${fmtBytes(blob.size)}`, toolId: 'media.video.crop' }], true)
     toast.push(`画面处理完成：${outName}（${fmtBytes(blob.size)}，${outDims.value}）`, 'success')
   } catch (e: unknown) {
     if (e instanceof DOMException && e.name === 'AbortError') return
@@ -129,18 +110,24 @@ async function run(): Promise<void> {
     progress.value = ''
   }
 }
+
+/* ---- 统一文件槽：当前文件变化时重新探测 ---- */
+watch(
+  file,
+  (f) => {
+    meta.value = null
+    url.value = ''
+    if (f) void load(f)
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
-  <div class="tab" @dragover.prevent @drop="onDrop">
-    <p class="hint">画面裁剪 / 旋转 / 翻转 / 分辨率与竖屏适配（模糊背景 · 纯色填充 · 裁切填满）。逐帧重编码，耗时与分辨率成正比。</p>
-    <ErrorPanel v-if="!encodeOk" tone="warning" title="能力降级" detail="当前环境不支持视频重编码，画面处理不可用。建议换用 Chrome / Edge。" />
+  <div class="tab">
+    <p class="hint">裁剪框（比例预设或手填百分比）+ 旋转 90°/180°/270° + 水平/垂直翻转。逐帧重编码，耗时与分辨率成正比；缩放与竖屏适配请用「分辨率与竖屏」工具。</p>
+    <ErrorPanel v-if="!encodeOk" tone="warning" title="能力降级" detail="当前环境不支持视频重编码，裁剪旋转不可用。建议换用 Chrome / Edge。" />
     <ErrorPanel v-if="err" tone="danger" title="处理失败" :detail="err" />
-
-    <label class="drop">
-      <input type="file" accept="video/*" hidden @change="onPick" />
-      {{ file ? file.name : '拖入视频，或点击选择（单文件）' }}
-    </label>
 
     <div v-if="file && meta" class="grid">
       <section class="left">
@@ -181,31 +168,12 @@ async function run(): Promise<void> {
             <label class="inline"><Switch v-model="flipV" /> 垂直翻转</label>
           </div>
         </div>
-        <label class="inline"><Switch v-model="useTarget" /> 缩放 / 竖屏适配</label>
-        <template v-if="useTarget">
-          <div class="row2">
-            <Input v-model="targetWStr" type="number" label="目标宽" />
-            <Input v-model="targetHStr" type="number" label="目标高" />
-          </div>
-          <Select
-            v-model="pad"
-            label="适配模式"
-            :options="[
-              { value: 'blur', label: '模糊背景填充' },
-              { value: 'solid', label: '纯色填充' },
-              { value: 'cover', label: '裁切填满' },
-            ]"
-          />
-          <div v-if="pad === 'solid'" class="color-row">
-            <span class="muted">填充色</span>
-            <input v-model="bgColor" type="color" class="color" />
-          </div>
-        </template>
         <p class="muted">输出分辨率：{{ outDims || '—' }}</p>
         <p v-if="progress" class="muted">{{ progress }}</p>
         <Button variant="primary" :loading="busy" :disabled="!canRun" @click="run">开始处理（重编码 MP4）</Button>
       </section>
     </div>
+    <EmptyState v-else-if="!file" title="尚未选择视频" hint="在上方文件槽拖入或选择视频文件。" />
   </div>
 </template>
 

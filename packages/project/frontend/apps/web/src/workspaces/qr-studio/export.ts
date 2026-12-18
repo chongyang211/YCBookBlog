@@ -1,5 +1,6 @@
 // qr-studio 导出（DEV-9 F1）：SVG 字符串（矢量，含样式不含位图 Logo）与 PNG（canvas，可含 Logo）
 import { collectDots, drawQrCanvasAsync, findersOf, type DrawOpts } from './render'
+import { downloadBlob } from '../../media/core/download'
 
 /* SVG 路径工具（与 canvas 几何口径一致） */
 function svgCircle(cx: number, cy: number, r: number, fill: string): string {
@@ -93,14 +94,8 @@ export async function pngBlob(opts: DrawOpts, targetPixels: number): Promise<Blo
   })
 }
 
-export function downloadBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
+// 下载实现已收敛到 media/core/download.ts（DEV-19）；此处保留命名以兼容既有引用
+export { downloadBlob }
 
 export function downloadSvg(svg: string, filename: string): void {
   downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), filename)

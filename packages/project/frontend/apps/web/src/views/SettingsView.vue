@@ -15,12 +15,23 @@ import {
   keyCount,
   type DataExport,
 } from '../settings/data-keys'
+import { fmtBytes } from '../media/core/format'
+import { clearMediaResults, useMediaUsage } from '../media/core/resources'
 
 const notice = ref('')
 const err = ref('')
 const clearOpen = ref(false)
 const warnOpen = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
+
+/* 媒体结果只存在于内存（不落盘）：这里显示占用并可一键清空（DEV-20） */
+const mediaUsage = useMediaUsage()
+
+function doClearMediaResults(): void {
+  const bytes = mediaUsage.value.bytes
+  const n = clearMediaResults()
+  notice.value = n ? `已清空 ${n} 个媒体结果，释放 ${fmtBytes(bytes)}` : '当前没有媒体结果'
+}
 
 const counts = computed<Record<string, number>>(() => {
   const m: Record<string, number> = {}
@@ -121,6 +132,17 @@ function doClearKey(key: string): void {
         <Button variant="danger" :disabled="totalItems === 0" @click="clearOpen = true">清除全部…</Button>
       </div>
       <p class="hint muted">导出文件包含全部本机数据；接口集合与环境变量可能存有令牌/密钥，请妥善保管。导入按 key 整体覆盖本机数据。</p>
+    </section>
+
+    <section class="card" aria-labelledby="s-memory">
+      <h2 id="s-memory">媒体结果（仅占用内存）</h2>
+      <p class="muted">
+        图片 / 音频 / 视频工坊的处理结果只保存在当前页面的内存里，不写入磁盘，关闭页面即释放。当前占用
+        <strong data-testid="media-usage">{{ fmtBytes(mediaUsage.bytes) }}</strong>（{{ mediaUsage.results }} 个结果）。
+      </p>
+      <div class="ops">
+        <Button variant="secondary" :disabled="mediaUsage.results === 0" @click="doClearMediaResults">清空媒体结果</Button>
+      </div>
     </section>
 
     <section class="card" aria-labelledby="s-about">

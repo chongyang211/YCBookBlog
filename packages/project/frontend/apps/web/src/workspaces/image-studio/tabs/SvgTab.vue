@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // 图片工坊 P1 · SVG 转 PNG tab（DEV-17）：blob URL → <img> 位图通道（不执行脚本）
-import { onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount, ref, shallowRef } from 'vue'
 import { Button, ErrorPanel, Input, useToast } from 'box-ui'
 import { checkSvg, svgToPng } from '../engine/svg'
+import { useMediaContext } from '../../../media/components/context-key'
 
 const toast = useToast()
 const err = ref('')
@@ -15,6 +16,8 @@ const heightStr = ref('128')
 const jpeg = ref(false)
 
 const resultUrl = ref('')
+const resultBlob = shallowRef<Blob | null>(null)
+const media = useMediaContext()
 const urls: string[] = []
 onBeforeUnmount(() => {
   urls.forEach((u) => URL.revokeObjectURL(u))
@@ -39,7 +42,10 @@ async function convert(): Promise<void> {
     const url = URL.createObjectURL(blob)
     urls.push(url)
     resultUrl.value = url
-    toast.push(`已转换 ${w}×${h}`, 'success')
+    resultBlob.value = blob
+    const name = `svg-${Date.now()}.${jpeg.value ? 'jpg' : 'png'}`
+    media.emitResults([{ name, blob, note: `${w}×${h}`, toolId: 'media.image.svg' }], true)
+    toast.push(`已转换为 ${name}（${w}×${h}）`, 'success')
   } catch (e: unknown) {
     err.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -47,13 +53,6 @@ async function convert(): Promise<void> {
   }
 }
 
-function download(): void {
-  if (!resultUrl.value) return
-  const a = document.createElement('a')
-  a.href = resultUrl.value
-  a.download = `svg-${Date.now()}.${jpeg.value ? 'jpg' : 'png'}`
-  a.click()
-}
 </script>
 
 <template>
@@ -76,7 +75,6 @@ function download(): void {
         <Button variant="primary" :loading="busy" @click="convert">转换为 {{ jpeg ? 'JPEG' : 'PNG' }}</Button>
         <div v-if="resultUrl" class="result">
           <img :src="resultUrl" alt="SVG 转换结果" />
-          <Button variant="secondary" @click="download">下载</Button>
         </div>
         <p class="muted">字体缺失时文字会回退系统字体；建议 SVG 内嵌字体或转曲。</p>
       </aside>

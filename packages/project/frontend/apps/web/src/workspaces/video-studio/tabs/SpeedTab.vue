@@ -1,17 +1,19 @@
 <script setup lang="ts">
 // video-studio/tabs/SpeedTab —— 视频变速（DEV-18 G4）
 // 0.25×–4× 变速变调（UI 明示口径）；输出时长 = 原时长 / 倍率；音画同步（时间戳同比例缩放）
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
-import { Button, ErrorPanel, Select, Slider, useToast } from 'box-ui'
-import { downloadBlob } from '../../qr-studio/export'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { Button, EmptyState, ErrorPanel, Select, Slider, useToast } from 'box-ui'
+import { useMediaContext } from '../../../media/components/context-key'
 import { probeVideoFile } from '../engine/probe'
 import { runSpeedOp, speedOutDuration, SPEED_MIN_RATE, SPEED_MAX_RATE } from '../engine/speed-video'
 import { fmtDuration, type VideoFileMeta } from '../engine/types'
-import { firstVideoFile, fmtBytes, reEncodeAvailable } from './common'
+import { fmtBytes } from '../../../media/core/format'
+import { reEncodeAvailable } from './common'
 
 const toast = useToast()
 
-const file = shallowRef<File | null>(null)
+const media = useMediaContext()
+const file = media.current
 const meta = shallowRef<VideoFileMeta | null>(null)
 const url = ref('')
 const busy = ref(false)
@@ -25,23 +27,10 @@ onBeforeUnmount(() => {
   if (urlToRevoke) URL.revokeObjectURL(urlToRevoke)
 })
 
-function onPick(e: Event): void {
-  const input = e.target as HTMLInputElement
-  const f = input.files?.length ? firstVideoFile(input.files) : null
-  input.value = ''
-  void load(f)
-}
-
-function onDrop(e: DragEvent): void {
-  e.preventDefault()
-  void load(e.dataTransfer?.files.length ? firstVideoFile(e.dataTransfer.files) : null)
-}
-
 async function load(f: File | null): Promise<void> {
   if (!f) return
   err.value = ''
   if (urlToRevoke) URL.revokeObjectURL(urlToRevoke)
-  file.value = f
   meta.value = null
   try {
     meta.value = await probeVideoFile(f, f.name)
@@ -75,7 +64,7 @@ async function run(): Promise<void> {
     }, {
       onProgress: (frac, text) => (progress.value = `${text} ${Math.round(frac * 100)}%`),
     })
-    downloadBlob(result.blob, result.outName)
+    media.emitResults([{ name: result.outName, blob: result.blob, note: `${rate.value}×${result.durationSec ? ` · ${fmtDuration(result.durationSec)}` : ''}`, toolId: 'media.video.speed' }], true)
     toast.push(`变速完成：${result.outName}（${rate.value}× · ${fmtBytes(result.outputBytes)}）`, 'success')
   } catch (e: unknown) {
     if (e instanceof DOMException && e.name === 'AbortError') return
@@ -85,18 +74,24 @@ async function run(): Promise<void> {
     progress.value = ''
   }
 }
+
+/* ---- 统一文件槽：当前文件变化时重新探测 ---- */
+watch(
+  file,
+  (f) => {
+    meta.value = null
+    url.value = ''
+    if (f) void load(f)
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
-  <div class="tab" @dragover.prevent @drop="onDrop">
+  <div class="tab">
     <p class="hint">视频变速 {{ SPEED_MIN_RATE }}×–{{ SPEED_MAX_RATE }}×（变速变调：加速音调升高、减速音调降低；不变调为 P2）。视频与音频重编码，耗时与分辨率成正比。</p>
     <ErrorPanel v-if="!encodeOk" tone="warning" title="能力降级" detail="当前环境不支持视频重编码，变速不可用。建议换用 Chrome / Edge。" />
     <ErrorPanel v-if="err" tone="danger" title="处理失败" :detail="err" />
-
-    <label class="drop">
-      <input type="file" accept="video/*" hidden @change="onPick" />
-      {{ file ? file.name : '拖入视频，或点击选择（单文件）' }}
-    </label>
 
     <div v-if="file && meta" class="grid">
       <section class="left">
@@ -135,6 +130,7 @@ async function run(): Promise<void> {
         <Button variant="primary" :loading="busy" :disabled="!file || busy || !encodeOk" @click="run">开始变速</Button>
       </section>
     </div>
+    <EmptyState v-else-if="!file" title="尚未选择视频" hint="在上方文件槽拖入或选择视频文件。" />
   </div>
 </template>
 

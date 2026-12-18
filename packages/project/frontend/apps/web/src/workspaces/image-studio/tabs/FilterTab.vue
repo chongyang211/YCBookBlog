@@ -4,11 +4,14 @@ import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, ErrorPanel, Slider, Switch, useToast } from 'box-ui'
 import { applyFilterPixels, blurFilterCss, defaultFilters, isFilterNeutral, type FilterParams } from '../engine/filters'
 import { canvasToBlob, loadToCanvas } from './common'
+import { useMediaContext } from '../../../media/components/context-key'
+import { derivedName } from '../../../media/core/download'
 
 const toast = useToast()
 const err = ref('')
 const busy = ref(false)
-const file = shallowRef<File | null>(null)
+const media = useMediaContext()
+const file = media.current
 const p = ref<FilterParams>(defaultFilters())
 const compare = ref(false)
 
@@ -19,20 +22,6 @@ const baseImageData = shallowRef<ImageData | null>(null)
 const blurSupported = ref(true)
 const urls: string[] = []
 onBeforeUnmount(() => urls.forEach((u) => URL.revokeObjectURL(u)))
-
-function onPick(e: Event): void {
-  const input = e.target as HTMLInputElement
-  const f = input.files?.[0]
-  input.value = ''
-  if (!f) return
-  if (!f.type.startsWith('image/')) {
-    err.value = '请选择图片文件'
-    return
-  }
-  err.value = ''
-  file.value = f
-  void loadPreview()
-}
 
 async function loadPreview(): Promise<void> {
   if (!file.value) return
@@ -111,20 +100,26 @@ async function exportPng(): Promise<void> {
     applyFilterPixels(data.data, p.value)
     ctx.putImageData(data, 0, 0)
     const blob = await canvasToBlob(canvas, 'image/png')
-    const url = URL.createObjectURL(blob)
-    urls.push(url)
-    const a = document.createElement('a')
-    a.href = url
-    const dot = file.value.name.lastIndexOf('.')
-    a.download = `${dot > 0 ? file.value.name.slice(0, dot) : file.value.name}-filter.png`
-    a.click()
-    toast.push('已导出（原分辨率）', 'success')
+    media.emitResults([{ name: derivedName(file.value.name, 'filter', 'png'), blob, note: `原分辨率 ${canvas.width}×${canvas.height}`, toolId: 'media.image.filter' }], true)
+    toast.push('已导出，结果在下方结果区', 'success')
   } catch (e: unknown) {
     err.value = e instanceof Error ? e.message : String(e)
   } finally {
     busy.value = false
   }
 }
+
+/* ---- 统一文件槽：当前文件变化时重建预览 ---- */
+watch(
+  file,
+  (f) => {
+    err.value = ''
+    hasImage.value = false
+    baseImageData.value = null
+    if (f) void loadPreview()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -132,15 +127,11 @@ async function exportPng(): Promise<void> {
     <ErrorPanel v-if="err" tone="danger" title="处理失败" :detail="err" />
     <div class="grid">
       <section class="left">
-        <label class="drop">
-          <input type="file" accept="image/*" hidden @change="onPick" />
-          {{ file ? file.name : '选择一张图片（滤镜为单图交互）' }}
-        </label>
         <div v-if="hasImage" class="canvas-wrap">
           <canvas ref="domCanvas" class="preview" />
           <label class="inline"><Switch v-model="compare" /> 对比原图</label>
         </div>
-        <p v-else class="muted">选择图片后在此实时预览（低清代理 ≤1024px，导出按原分辨率重算）。</p>
+        <p v-else class="muted">在上方文件槽选择图片后在此实时预览（低清代理 ≤1024px，导出按原分辨率重算）。</p>
       </section>
       <aside class="params">
         <p class="title">参数</p>
@@ -156,7 +147,7 @@ async function exportPng(): Promise<void> {
         <div class="ops">
           <Button variant="secondary" @click="reset">重置</Button>
           <Button variant="primary" :loading="busy" :disabled="!canExport()" @click="exportPng">
-            导出 PNG（原分辨率）
+            导出 PNG
           </Button>
         </div>
         <p class="muted">滤镜组合按固定顺序单次像素遍历；模糊走 GPU（ctx.filter）。预览与导出同一管线。</p>

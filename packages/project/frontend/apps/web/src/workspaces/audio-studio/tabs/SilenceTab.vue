@@ -1,9 +1,8 @@
 <script setup lang="ts">
 // 音频工坊 P1 · 静音切分 tab（DEV-17）：检测 / 删除静音 / 按静音分段批量导出
-import { onBeforeUnmount, ref, shallowRef } from 'vue'
+import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, EmptyState, ErrorPanel, Input, Select, Slider, useToast } from 'box-ui'
-import { downloadBlob } from '../../qr-studio/export'
-import { downloadZip, zipFiles } from '../../image-studio/export-zip'
+import { useMediaContext } from '../../../media/components/context-key'
 import { decodeAudioBlob, hasWebAudio } from '../engine/decode'
 import { detectSilence, removeSilence, splitSegments, type SilenceInterval } from '../engine/silence'
 import { encodeAudio } from '../engine/operations'
@@ -13,7 +12,8 @@ import { fmtDuration, type AudioFormat, type DecodedAudio, type Mp3Bitrate } fro
 const toast = useToast()
 const err = ref('')
 const busy = ref(false)
-const file = shallowRef<File | null>(null)
+const media = useMediaContext()
+const file = media.current
 const decoded = shallowRef<DecodedAudio | null>(null)
 const webAudioOk = hasWebAudio()
 
@@ -34,22 +34,6 @@ onBeforeUnmount(() => {
   resultUrl.value = ''
 })
 
-function onPick(e: Event): void {
-  const input = e.target as HTMLInputElement
-  const f = input.files?.[0]
-  input.value = ''
-  if (!f) return
-  err.value = ''
-  file.value = f
-  intervals.value = []
-  segments.value = []
-  resultUrl.value = ''
-  void decodeAudioBlob(f)
-    .then((d) => (decoded.value = d))
-    .catch((e2: unknown) => {
-      err.value = e2 instanceof Error ? e2.message : String(e2)
-    })
-}
 
 async function analyze(): Promise<void> {
   if (!decoded.value) return
@@ -82,8 +66,8 @@ async function exportRemoved(): Promise<void> {
     urls.push(resultUrl.value)
     resultName.value = `no-silence.${format.value}`
     resultInfo.value = `${fmtDuration(decoded.value.duration)} → ${fmtDuration(audio.duration)}`
-    downloadBlob(blob, resultName.value)
-    toast.push('已删除静音并下载', 'success')
+    media.emitResults([{ name: resultName.value, blob, note: resultInfo.value, toolId: 'media.audio.silence' }], true)
+    toast.push('已删除静音，结果在下方结果区', 'success')
   } catch (e: unknown) {
     err.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -103,29 +87,39 @@ async function exportSplit(): Promise<void> {
       const blob = await encodeAudio(format.value, chans, decoded.value.sampleRate, bitrate)
       items.push({ outName: `part_${String(i + 1).padStart(2, '0')}.${format.value}`, blob })
     }
-    if (items.length === 1) {
-      downloadBlob(items[0].blob, items[0].outName)
-    } else {
-      const data = await zipFiles(items)
-      downloadZip(data, 'split-by-silence.zip')
-    }
-    toast.push(`已导出 ${items.length} 段`, 'success')
+    media.emitResults(items.map((it) => ({ name: it.outName, blob: it.blob, note: `按静音切分 ${items.length} 段`, toolId: 'media.audio.silence' })), true)
+    toast.push(`已切出 ${items.length} 段，结果在下方结果区`, 'success')
   } catch (e: unknown) {
     err.value = e instanceof Error ? e.message : String(e)
   } finally {
     busy.value = false
   }
 }
+
+/* ---- 统一文件槽：当前文件变化时解码 ---- */
+watch(
+  file,
+  (f) => {
+    err.value = ''
+    decoded.value = null
+    intervals.value = []
+    segments.value = []
+    resultUrl.value = ''
+    if (!f) return
+    void decodeAudioBlob(f)
+      .then((d) => (decoded.value = d))
+      .catch((e2: unknown) => {
+        err.value = e2 instanceof Error ? e2.message : String(e2)
+      })
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
   <div class="si">
     <ErrorPanel v-if="err" tone="danger" title="处理失败" :detail="err" />
     <p v-if="!webAudioOk" class="muted">当前环境不支持 Web Audio 解码。</p>
-    <label class="drop">
-      <input type="file" accept="audio/*" hidden :disabled="!webAudioOk" @change="onPick" />
-      {{ file ? `${file.name}（${decoded ? fmtDuration(decoded.duration) : '解码中…'}）` : '选择音频文件' }}
-    </label>
     <div class="opts">
       <Slider v-model="thresholdDb" :min="-60" :max="-10" :step="1" label="静音阈值 dBFS" />
       <Input v-model="minSilenceStr" type="number" label="最小静音时长（秒）" />
@@ -151,7 +145,7 @@ async function exportSplit(): Promise<void> {
       />
       <div class="ops">
         <Button variant="secondary" :loading="busy" :disabled="!decoded" @click="analyze">分析静音</Button>
-        <Button variant="primary" :loading="busy" :disabled="!decoded" @click="exportRemoved">删除静音并下载</Button>
+        <Button variant="primary" :loading="busy" :disabled="!decoded" @click="exportRemoved">删除静音</Button>
         <Button variant="primary" :loading="busy" :disabled="!segments.length" @click="exportSplit">按静音切分导出</Button>
       </div>
     </div>

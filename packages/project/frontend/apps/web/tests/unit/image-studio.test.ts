@@ -65,42 +65,51 @@ describe('image-studio engine', () => {
     expect(caps.encode).toEqual([])
   })
 
-  it('媒体宿主模块注册进 manifest：impl=host、路由正确、分类与能力齐（DEV-13 图片 6 + DEV-14 音频 5 + DEV-17 图片 7 + 音频 5）', () => {
+  it('媒体宿主模块注册进 manifest：入口卡可见、工具隐藏，路由与能力齐（DEV-13/14/17/19：图片入口+13 工具、音频入口+10 工具）', () => {
     const manifest = { categories: [], modules: [] } as unknown as BoxManifest
     const merged = registerHostModules(manifest, [...mediaModules, ...audioModules])
     const media = merged.modules.filter((m) => m.category === 'media')
-    expect(media.length).toBe(23)
-    for (const m of media.filter((x) => x.id.startsWith('media.image.'))) {
+    expect(media.length).toBe(25)
+    // 工具条目全部 ui.hidden（分类页不铺卡片，命令面板可搜、/t/<id> 直达）
+    for (const m of media.filter((x) => x.id.startsWith('media.image.') && x.id !== 'media.image.studio')) {
       expect(m.impl).toBe('host')
       expect(m.ui?.workspace).toBe('image-studio')
+      expect(m.ui?.hidden).toBe(true)
       expect(m.capabilities).toContain('media.canvas')
     }
+    const studio = media.find((x) => x.id === 'media.image.studio')
+    expect(studio?.ui).toEqual({ workspace: 'image-studio', group: '工坊' })
+    expect(studio?.title).toBe('图片工坊')
+    // 顺序 = 图片工具注册表顺序（tools.ts 为单一事实来源）
     expect(media.filter((x) => x.id.startsWith('media.image.')).map((m) => m.id)).toEqual([
+      'media.image.studio',
       'media.image.compress',
       'media.image.convert',
       'media.image.resize',
       'media.image.exif',
-      'media.image.info',
-      'media.image.base64',
       'media.image.filter',
       'media.image.watermark',
+      'media.image.info',
+      'media.image.palette',
+      'media.image.base64',
       'media.image.favicon',
       'media.image.collage',
       'media.image.split',
-      'media.image.palette',
       'media.image.svg',
     ])
-    for (const m of media.filter((x) => x.id.startsWith('media.audio.'))) {
+    for (const m of media.filter((x) => x.id.startsWith('media.audio.') && x.id !== 'media.audio.studio')) {
       expect(m.impl).toBe('host')
       expect(m.ui?.workspace).toBe('audio-studio')
+      expect(m.ui?.hidden).toBe(true)
       expect(m.capabilities).toContain('media.audio')
     }
     expect(media.filter((x) => x.id.startsWith('media.audio.')).map((m) => m.id)).toEqual([
+      'media.audio.studio',
       'media.audio.convert',
+      'media.audio.extract',
       'media.audio.trim',
       'media.audio.merge',
       'media.audio.volume',
-      'media.audio.extract',
       'media.audio.speed',
       'media.audio.mix',
       'media.audio.silence',

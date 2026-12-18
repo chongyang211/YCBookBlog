@@ -1,14 +1,16 @@
 <script setup lang="ts">
 // 图片工坊 P1 · 主色提取 tab（DEV-17）：直方图量化 top-K + 点图取色（放大镜）
-import { nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, ErrorPanel, Slider, useToast } from 'box-ui'
 import { extractPalette, PALETTE_MAX_K, PALETTE_MIN_K, pickColorAt, type PaletteColor } from '../engine/palette'
 import { loadToCanvas } from './common'
+import { useMediaContext } from '../../../media/components/context-key'
 
 const toast = useToast()
 const err = ref('')
 const busy = ref(false)
-const file = shallowRef<File | null>(null)
+const media = useMediaContext()
+const file = media.current
 const k = ref(6)
 
 const hasImage = ref(false)
@@ -22,18 +24,6 @@ const urls: string[] = []
 onBeforeUnmount(() => {
   urls.forEach((u) => URL.revokeObjectURL(u))
 })
-
-function onPick(e: Event): void {
-  const input = e.target as HTMLInputElement
-  const f = input.files?.[0]
-  input.value = ''
-  if (!f) return
-  err.value = ''
-  file.value = f
-  colors.value = []
-  picked.value = ''
-  void load()
-}
 
 async function load(): Promise<void> {
   if (!file.value) return
@@ -118,6 +108,20 @@ function onMove(ev: MouseEvent): void {
     }
   }
 }
+
+/* ---- 统一文件槽：当前文件变化时重载底图 ---- */
+watch(
+  file,
+  (f) => {
+    err.value = ''
+    colors.value = []
+    picked.value = ''
+    hasImage.value = false
+    baseData.value = null
+    if (f) void load()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -125,10 +129,6 @@ function onMove(ev: MouseEvent): void {
     <ErrorPanel v-if="err" tone="danger" title="提取失败" :detail="err" />
     <div class="grid">
       <section class="left">
-        <label class="drop">
-          <input type="file" accept="image/*" hidden @change="onPick" />
-          {{ file ? file.name : '选择一张图片' }}
-        </label>
         <canvas v-if="hasImage" ref="domCanvas" class="preview" @mousemove="onMove" />
         <p v-else class="muted">选择图片后：提取主色，或把光标移到图上用放大镜取色。</p>
       </section>

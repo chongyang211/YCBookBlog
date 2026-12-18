@@ -30,13 +30,24 @@ const manifest: BoxManifest = {
       result: { type: 'string' },
       ui: { hidden: true },
     },
+    {
+      // DEV-19：隐藏的工作台工具是可直达目的地，命令面板保留
+      id: 'media.image.filter',
+      category: 'media',
+      title: '图片滤镜',
+      params: [],
+      result: { type: 'string' },
+      ui: { hidden: true, workspace: 'image-studio' },
+    },
   ],
 }
 
 describe('buildModuleCommands', () => {
   it('过滤 hidden（status 与 ui.hidden）；keywords 含 id/category/tags', () => {
     const items = buildModuleCommands(manifest, { devtools: '开发工具' })
-    expect(items).toHaveLength(1)
+    // 仅 ui.hidden 的被排除；ui.hidden + ui.workspace（工作台工具，DEV-19）保留
+    expect(items.map((i) => i.id)).toEqual(['tool:devtools.json', 'tool:media.image.filter'])
+    expect(items[1].to).toBe('/t/media.image.filter')
     expect(items[0].id).toBe('tool:devtools.json')
     expect(items[0].keywords).toContain('devtools.json')
     expect(items[0].keywords).toContain('格式化')

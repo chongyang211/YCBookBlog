@@ -2,7 +2,7 @@
 // 音频工坊 P1 · 混音 tab（DEV-17）：2–4 轨叠加（音量/平衡/起始偏移），软限幅输出
 import { onBeforeUnmount, reactive, ref } from 'vue'
 import { Button, ErrorPanel, Input, Select, Slider, useToast } from 'box-ui'
-import { downloadBlob } from '../../qr-studio/export'
+import { useMediaContext } from '../../../media/components/context-key'
 import { decodeAudioBlob, hasWebAudio } from '../engine/decode'
 import { checkMixTracks, mixDown, MIX_MAX_TRACKS, type MixTrack } from '../engine/mix'
 import { encodeAudio } from '../engine/operations'
@@ -10,6 +10,7 @@ import { fmtDuration, type AudioFormat, type Mp3Bitrate, type DecodedAudio } fro
 import { peakOf } from '../engine/pcm'
 
 const toast = useToast()
+const media = useMediaContext()
 const err = ref('')
 const busy = ref(false)
 const webAudioOk = hasWebAudio()
@@ -89,8 +90,8 @@ async function run(): Promise<void> {
     const peak = peakOf(mixed.data)
     const peakDb = peak > 0 ? (20 * Math.log10(peak)).toFixed(1) : '-∞'
     resultInfo.value = `${fmtDuration(mixed.duration)} ｜ ${mixed.sampleRate}Hz × ${mixed.channels}ch ｜ 峰值 ${peakDb} dBFS（软限幅后 ≤0）`
-    downloadBlob(blob, resultName.value)
-    toast.push('混音完成并下载', 'success')
+    media.emitResults([{ name: resultName.value, blob, note: resultInfo.value, toolId: 'media.audio.mix' }], true)
+    toast.push('混音完成，结果在下方结果区', 'success')
   } catch (e: unknown) {
     err.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -139,7 +140,7 @@ async function run(): Promise<void> {
           { value: '320', label: '320 kbps' },
         ]"
       />
-      <Button variant="primary" :loading="busy" :disabled="!webAudioOk || tracks.some((t) => !t.decoded)" @click="run">混音并下载</Button>
+      <Button variant="primary" :loading="busy" :disabled="!webAudioOk || tracks.some((t) => !t.decoded)" @click="run">开始混音</Button>
     </div>
     <p v-if="resultInfo" class="muted">结果：{{ resultName }} ｜ {{ resultInfo }}</p>
     <audio v-if="resultUrl" controls :src="resultUrl" />

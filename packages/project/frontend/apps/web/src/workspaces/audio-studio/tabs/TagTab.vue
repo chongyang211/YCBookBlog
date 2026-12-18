@@ -1,12 +1,14 @@
 <script setup lang="ts">
 // 音频工坊 P1 · 标签查看 tab（DEV-17）：MP3 ID3v2 标题/艺术家/专辑/年份/封面（仅查看，编辑 P2）
-import { onBeforeUnmount, ref, shallowRef } from 'vue'
+import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { ErrorPanel, StatusBadge } from 'box-ui'
+import { useMediaContext } from '../../../media/components/context-key'
 import { parseId3, type Id3Info } from '../engine/id3'
 
 const err = ref('')
 const busy = ref(false)
-const file = shallowRef<File | null>(null)
+const media = useMediaContext()
+const file = media.current
 const info = shallowRef<Id3Info | null>(null)
 const noTag = ref(false)
 const coverUrl = ref('')
@@ -16,19 +18,6 @@ onBeforeUnmount(() => {
   urls.forEach((u) => URL.revokeObjectURL(u))
   coverUrl.value = ''
 })
-
-function onPick(e: Event): void {
-  const input = e.target as HTMLInputElement
-  const f = input.files?.[0]
-  input.value = ''
-  if (!f) return
-  err.value = ''
-  file.value = f
-  info.value = null
-  noTag.value = false
-  coverUrl.value = ''
-  void read(f)
-}
 
 async function read(f: File): Promise<void> {
   busy.value = true
@@ -53,15 +42,24 @@ async function read(f: File): Promise<void> {
     busy.value = false
   }
 }
+
+/* ---- 统一文件槽：当前文件变化时读取标签 ---- */
+watch(
+  file,
+  (f) => {
+    err.value = ''
+    info.value = null
+    noTag.value = false
+    coverUrl.value = ''
+    if (f) void read(f)
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
   <div class="tg">
     <ErrorPanel v-if="err" tone="danger" title="读取失败" :detail="err" />
-    <label class="drop">
-      <input type="file" accept="audio/mpeg,audio/mp3,.mp3" hidden @change="onPick" />
-      {{ file ? file.name : '选择 MP3 文件（ID3v2.3 / v2.4）' }}
-    </label>
     <p v-if="busy" class="muted">读取中…</p>
     <template v-if="info">
       <div class="card">

@@ -158,6 +158,18 @@
   懒加载）；manifest 媒体条目 23→30。vitest 299/299（+24）、ctest 227/227、
   build 门禁全绿（入口 290.5KB ≤300KB）。GIF 播放/变速音画同步等真机
   冒烟留用户；回退引擎按拍板不集成（单独立项评审）。
+- **DEV-19 媒体工坊信息架构与架构重构已实施（2026-12-18，spec
+  `specs/DEV-19.媒体工坊信息架构与架构重构.md`，未 commit；原「媒体 P2 与
+  商业化打磨」顺延为 DEV-20）**：media 分类页收敛为「图片工坊 / 音频工坊 /
+  视频工坊」三张入口卡，工具条目隐藏但命令面板可搜并经 `/t/<id>` 直达落地
+  （`media.video.mute` 补隐藏条目）；新增 `apps/web/src/media/` 三族共享层
+  （工具注册表 / 统一文件上下文 / 下载·打包·格式化·历史内核 +
+  StudioShell·FileSlot·ResultList）；三族 `tools.ts` 成为导航分组与 manifest
+  的单一事实来源；三个工作台重写为「左侧分组导航 + 文件槽 + 工具区 +
+  结果区」，18 个工具组件共用文件槽（选一次文件切换工具不丢），结果可
+  下载 / 打包 / 「继续处理」；视频「画面」拆为裁剪旋转与分辨率两工具，三处
+  「更多」拆平。零新依赖。vitest 310/310（+11）、ctest 227/227、build
+  门禁全绿（入口 294.4KB ≤300KB）。重编码全链路真机冒烟留用户。
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -193,7 +205,8 @@ project/
 │  ├─ DEV-15.工具收敛与新增.md              # implemented（模块收敛 hidden + P0 四项 text.case/text.diff/calc.color/timestamp 反解析 + P1 四项 text.clean/network.status/calc.datecalc/devtools.lorem；media.image2base64 取消）
 │  └─ DEV-16.视频工坊P0.md                  # implemented（V3-C：六 op 转换/裁剪/合并/压缩/截帧/去音轨，mediabunny 懒加载 + Worker 分派 + extract 升级 M4A 直通/OGG·AAC）
 │  └─ DEV-17.图片与音频工坊P1.md            # implemented（V3-D：图片 P1 七项滤镜/水印/图标/拼图/切图/取色/SVG + 音频 P1 五项变速/混音/静音/标签/铃声，manifest 23 条）
-│  └─ DEV-18.视频工坊P1.md                  # implemented（V3-E：画面/GIF/变速/水印/雪碧图/分段切割，帧变换管线 + gifenc，manifest 30 条）
+│  ├─ DEV-18.视频工坊P1.md                  # implemented（V3-E：画面/GIF/变速/水印/雪碧图/分段切割，帧变换管线 + gifenc，manifest 30 条）
+│  └─ DEV-19.媒体工坊信息架构与架构重构.md  # implemented（V3-F：分类页三张工坊入口卡 + 工具可搜直达、media/ 共享层、注册表驱动、统一文件槽与结果区）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/

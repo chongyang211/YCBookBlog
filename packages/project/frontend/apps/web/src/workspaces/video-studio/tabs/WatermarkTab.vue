@@ -3,17 +3,20 @@
 // 文字/Logo 水印：九宫格/平铺/偏移/透明度/旋转，逐帧一致（复用 DEV-17 watermark 内核 + 批一 drawWatermarkLayer）
 // 预览即所得：预览画布与帧绘制共用同一份 drawWatermarkLayer
 import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { Button, ErrorPanel, Input, Select, Slider, Switch, useToast } from 'box-ui'
-import { downloadBlob } from '../../qr-studio/export'
+import { Button, EmptyState, ErrorPanel, Input, Select, Slider, Switch, useToast } from 'box-ui'
+import { useMediaContext } from '../../../media/components/context-key'
+import { derivedName } from '../../../media/core/download'
 import { probeVideoFile } from '../engine/probe'
 import { runVideoTransform, drawWatermarkLayer } from '../engine/transform'
 import { measureTextSize, type NineGrid, type WatermarkTextParams, type WatermarkCommonParams } from '../../image-studio/engine/watermark'
 import { fmtDuration, type VideoFileMeta } from '../engine/types'
-import { firstVideoFile, fmtBytes, reEncodeAvailable } from './common'
+import { fmtBytes } from '../../../media/core/format'
+import { reEncodeAvailable } from './common'
 
 const toast = useToast()
 
-const file = shallowRef<File | null>(null)
+const media = useMediaContext()
+const file = media.current
 const meta = shallowRef<VideoFileMeta | null>(null)
 const url = ref('')
 const busy = ref(false)
@@ -27,23 +30,10 @@ onBeforeUnmount(() => {
   if (urlToRevoke) URL.revokeObjectURL(urlToRevoke)
 })
 
-function onPick(e: Event): void {
-  const input = e.target as HTMLInputElement
-  const f = input.files?.length ? firstVideoFile(input.files) : null
-  input.value = ''
-  void load(f)
-}
-
-function onDrop(e: DragEvent): void {
-  e.preventDefault()
-  void load(e.dataTransfer?.files.length ? firstVideoFile(e.dataTransfer.files) : null)
-}
-
 async function load(f: File | null): Promise<void> {
   if (!f) return
   err.value = ''
   if (urlToRevoke) URL.revokeObjectURL(urlToRevoke)
-  file.value = f
   meta.value = null
   try {
     meta.value = await probeVideoFile(f, f.name)
@@ -165,10 +155,8 @@ async function run(): Promise<void> {
       watermark: commonParams(),
       hooks: { onProgress: (frac, t) => (progress.value = `${t} ${Math.round(frac * 100)}%`) },
     })
-    const dot = file.value.name.lastIndexOf('.')
-    const base = dot > 0 ? file.value.name.slice(0, dot) : file.value.name
-    const outName = `${base}-watermark.mp4`
-    downloadBlob(blob, outName)
+    const outName = derivedName(file.value.name, 'watermark', 'mp4')
+    media.emitResults([{ name: outName, blob, note: fmtBytes(blob.size), toolId: 'media.video.watermark' }], true)
     toast.push(`水印完成：${outName}（${fmtBytes(blob.size)}）`, 'success')
   } catch (e: unknown) {
     if (e instanceof DOMException && e.name === 'AbortError') return
@@ -178,18 +166,24 @@ async function run(): Promise<void> {
     progress.value = ''
   }
 }
+
+/* ---- 统一文件槽：当前文件变化时重新探测 ---- */
+watch(
+  file,
+  (f) => {
+    meta.value = null
+    url.value = ''
+    if (f) void load(f)
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
-  <div class="tab" @dragover.prevent @drop="onDrop">
+  <div class="tab">
     <p class="hint">文字 / Logo 水印（位置 · 大小 · 透明度 · 旋转 · 平铺），逐帧一致绘制后重编码；显示时间段为 P2。</p>
     <ErrorPanel v-if="!encodeOk" tone="warning" title="能力降级" detail="当前环境不支持视频重编码，水印不可用。建议换用 Chrome / Edge。" />
     <ErrorPanel v-if="err" tone="danger" title="处理失败" :detail="err" />
-
-    <label class="drop">
-      <input type="file" accept="video/*" hidden @change="onPick" />
-      {{ file ? file.name : '拖入视频，或点击选择（单文件）' }}
-    </label>
 
     <div v-if="file && meta" class="grid">
       <section class="left">
@@ -248,6 +242,7 @@ async function run(): Promise<void> {
         <Button variant="primary" :loading="busy" :disabled="!file || busy || !encodeOk" @click="run">开始处理（重编码 MP4）</Button>
       </section>
     </div>
+    <EmptyState v-else-if="!file" title="尚未选择视频" hint="在上方文件槽拖入或选择视频文件。" />
   </div>
 </template>
 

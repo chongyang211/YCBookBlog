@@ -75,16 +75,22 @@ describe('audio examples 示例音频', () => {
 })
 
 describe('audio 宿主模块与探针', () => {
-  it('十个音频宿主模块 manifest 注册（audio-studio 路由，DEV-14 五条 + DEV-17 五条）', () => {
+  it('音频宿主模块 manifest 注册：工坊入口卡 + 十个隐藏工具（audio-studio 路由，DEV-19 注册表驱动）', () => {
     const manifest = { categories: [], modules: [] } as unknown as BoxManifest
     const merged = registerHostModules(manifest, audioModules)
-    expect(merged.modules.length).toBe(10)
+    expect(merged.modules.length).toBe(11)
     for (const m of merged.modules) {
       expect(m.impl).toBe('host')
       expect(m.ui?.workspace).toBe('audio-studio')
-      expect(m.capabilities).toContain('media.audio')
       expect(m.category).toBe('media')
     }
+    const tools = merged.modules.filter((m) => m.id !== 'media.audio.studio')
+    expect(tools).toHaveLength(10)
+    for (const m of tools) {
+      expect(m.ui?.hidden).toBe(true)
+      expect(m.capabilities).toContain('media.audio')
+    }
+    expect(merged.modules[0].ui?.hidden).toBeUndefined()
   })
 
   it('media.audio 探针：jsdom 无 AudioContext → unavailable；注入 AudioContext → available', async () => {

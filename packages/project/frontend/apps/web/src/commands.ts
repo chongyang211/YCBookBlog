@@ -13,7 +13,8 @@ export function buildModuleCommands(
 ): PaletteItem[] {
   if (!manifest) return []
   return manifest.modules
-    .filter((m) => moduleStatus(m) !== 'hidden' && !m.ui?.hidden)
+    // ui.hidden 且无工作台 = 真隐藏；隐藏的工作台工具（DEV-19 媒体工具）是可直达目的地，保留可搜
+    .filter((m) => moduleStatus(m) !== 'hidden' && (!m.ui?.hidden || Boolean(m.ui?.workspace)))
     .map((m: BoxModule) => ({
       id: `tool:${m.id}`,
       group: '工具',

@@ -1,15 +1,17 @@
 <script setup lang="ts">
 // 图片工坊 P1 · 图标生成 tab（DEV-17）：多尺寸 PNG + favicon.ico（PNG-in-ICO 自写封装）
-import { onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, ErrorPanel, Slider, StatusBadge, Switch, useToast } from 'box-ui'
 import { buildIco, FAVICON_ICO_SIZES, FAVICON_PNG_SIZES, icoName, pngName, type FaviconStyle } from '../engine/favicon'
 import { canvasToBlob, loadToCanvas } from './common'
-import { downloadZip, zipFiles } from '../export-zip'
+import { useMediaContext } from '../../../media/components/context-key'
 
 const toast = useToast()
 const err = ref('')
 const busy = ref(false)
-const file = shallowRef<File | null>(null)
+const media = useMediaContext()
+const file = media.current
+const fileName = computed(() => file.value?.name ?? 'favicon')
 const style = ref<FaviconStyle>({ roundRatio: 0, opaque: false })
 
 interface OutItem {
@@ -26,16 +28,6 @@ onBeforeUnmount(() => {
   urls.forEach((u) => URL.revokeObjectURL(u))
   preview16.value = ''
 })
-
-function onPick(e: Event): void {
-  const input = e.target as HTMLInputElement
-  const f = input.files?.[0]
-  input.value = ''
-  if (!f) return
-  err.value = ''
-  file.value = f
-  outputs.value = []
-}
 
 /** 单尺寸绘制：缩放 + 可选圆角/白底 */
 function drawSize(src: HTMLCanvasElement, size: number): HTMLCanvasElement {
@@ -76,12 +68,16 @@ async function generate(): Promise<void> {
       const blob = await canvasToBlob(drawSize(src, size), 'image/png')
       const bytes = new Uint8Array(await blob.arrayBuffer())
       pngs.set(size, bytes)
-      items.push({ name: pngName(file.value.name, size), bytes, mime: 'image/png', size })
+      items.push({ name: pngName(fileName.value, size), bytes, mime: 'image/png', size })
     }
     // ICO：四档 PNG-in-ICO
     const icoBytes = buildIco(FAVICON_ICO_SIZES.map((s) => ({ size: s, png: pngs.get(s)! })))
-    items.push({ name: icoName(file.value.name), bytes: icoBytes, mime: 'image/x-icon', size: 0 })
+    items.push({ name: icoName(fileName.value), bytes: icoBytes, mime: 'image/x-icon', size: 0 })
     outputs.value = items
+    media.emitResults(
+      items.map((o) => ({ name: o.name, blob: new Blob([o.bytes as BlobPart], { type: o.mime }), note: o.size ? `${o.size}px` : 'ICO 含 16/32/48/64 四档', toolId: 'media.image.favicon' })),
+      true,
+    )
     // 16px 预览
     const prevBlob = new Blob([pngs.get(16) as BlobPart], { type: 'image/png' })
     const url = URL.createObjectURL(prevBlob)
@@ -95,36 +91,14 @@ async function generate(): Promise<void> {
   }
 }
 
-function downloadOne(item: OutItem): void {
-  const blob = new Blob([item.bytes as BlobPart], { type: item.mime })
-  const url = URL.createObjectURL(blob)
-  urls.push(url)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = item.name
-  a.click()
-}
-
-async function zipAll(): Promise<void> {
-  if (!outputs.value.length) return
-  try {
-    const data = await zipFiles(outputs.value.map((o) => ({ outName: o.name, blob: new Blob([o.bytes as BlobPart], { type: o.mime }) })))
-    downloadZip(data, 'favicon.zip')
-    toast.push('已打包 zip', 'success')
-  } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
-  }
-}
+/* ---- 统一文件槽：当前文件变化时清空产物 ---- */
+watch(file, () => (outputs.value = []), { immediate: true })
 </script>
 
 <template>
   <div class="fv">
     <ErrorPanel v-if="err" tone="danger" title="生成失败" :detail="err" />
     <div class="row-wrap">
-      <label class="drop">
-        <input type="file" accept="image/*" hidden @change="onPick" />
-        {{ file ? file.name : '选择一张图片（建议 ≥512×512 方图）' }}
-      </label>
       <div class="opts">
         <Slider v-model="style.roundRatio" :min="0" :max="0.5" :step="0.05" label="圆角比例（0=直角）" />
         <label class="inline"><Switch v-model="style.opaque" /> 白底衬底（关闭=保留透明）</label>
@@ -136,13 +110,11 @@ async function zipAll(): Promise<void> {
       <div class="head-row">
         <img v-if="preview16" :src="preview16" alt="16px 预览" class="p16" />
         <StatusBadge tone="success">ICO 含 16/32/48/64 四档（PNG-in-ICO）</StatusBadge>
-        <Button variant="secondary" @click="zipAll">打包 zip（全部 PNG + ICO）</Button>
       </div>
       <ul class="list">
         <li v-for="o in outputs" :key="o.name" class="item">
           <span class="name">{{ o.name }}</span>
           <span class="muted">{{ o.size ? `${o.size}px` : 'ICO' }} ｜ {{ o.bytes.length }} B</span>
-          <Button variant="ghost" @click="downloadOne(o)">下载</Button>
         </li>
       </ul>
       <p class="muted">ICO 可直接作为站点 favicon；手测方式：下载后放到站点根目录并在页面加 &lt;link rel="icon" href="favicon.ico"&gt;。</p>

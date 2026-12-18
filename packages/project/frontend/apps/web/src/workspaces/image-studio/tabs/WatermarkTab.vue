@@ -4,11 +4,14 @@ import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, ErrorPanel, Input, Select, Slider, useToast } from 'box-ui'
 import { drawWatermark, measureTextSize, type WatermarkCommonParams, type WatermarkTextParams } from '../engine/watermark'
 import { canvasToBlob, loadToCanvas } from './common'
+import { useMediaContext } from '../../../media/components/context-key'
+import { derivedName } from '../../../media/core/download'
 
 const toast = useToast()
 const err = ref('')
 const busy = ref(false)
-const file = shallowRef<File | null>(null)
+const media = useMediaContext()
+const file = media.current
 const logoFile = shallowRef<File | null>(null)
 const logoImg = shallowRef<HTMLImageElement | null>(null)
 const mode = ref<'text' | 'logo'>('text')
@@ -40,16 +43,6 @@ const baseCanvas = shallowRef<HTMLCanvasElement | null>(null)
 const wmSizeHint = ref('')
 const urls: string[] = []
 onBeforeUnmount(() => urls.forEach((u) => URL.revokeObjectURL(u)))
-
-function onPick(e: Event): void {
-  const input = e.target as HTMLInputElement
-  const f = input.files?.[0]
-  input.value = ''
-  if (!f) return
-  err.value = ''
-  file.value = f
-  void loadPreview()
-}
 
 function onLogoPick(e: Event): void {
   const input = e.target as HTMLInputElement
@@ -127,20 +120,26 @@ async function exportPng(): Promise<void> {
     const { canvas } = await loadToCanvas(file.value)
     drawWatermark(canvas, mode.value === 'text' ? text.value : null, mode.value === 'logo' ? logoImg.value : null, common.value)
     const blob = await canvasToBlob(canvas, 'image/png')
-    const url = URL.createObjectURL(blob)
-    urls.push(url)
-    const a = document.createElement('a')
-    a.href = url
-    const dot = file.value.name.lastIndexOf('.')
-    a.download = `${dot > 0 ? file.value.name.slice(0, dot) : file.value.name}-watermark.png`
-    a.click()
-    toast.push('已导出（原分辨率）', 'success')
+    media.emitResults([{ name: derivedName(file.value.name, 'watermark', 'png'), blob, note: `原分辨率 ${canvas.width}×${canvas.height}`, toolId: 'media.image.watermark' }], true)
+    toast.push('已导出，结果在下方结果区', 'success')
   } catch (e: unknown) {
     err.value = e instanceof Error ? e.message : String(e)
   } finally {
     busy.value = false
   }
 }
+
+/* ---- 统一文件槽：当前文件变化时重建预览 ---- */
+watch(
+  file,
+  (f) => {
+    err.value = ''
+    hasImage.value = false
+    baseCanvas.value = null
+    if (f) void loadPreview()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -148,12 +147,8 @@ async function exportPng(): Promise<void> {
     <ErrorPanel v-if="err" tone="danger" title="处理失败" :detail="err" />
     <div class="grid">
       <section class="left">
-        <label class="drop">
-          <input type="file" accept="image/*" hidden @change="onPick" />
-          {{ file ? file.name : '选择一张图片（水印为单图交互）' }}
-        </label>
         <canvas v-if="hasImage" ref="domCanvas" class="preview" />
-        <p v-else class="muted">选择图片后实时预览水印位置与效果。</p>
+        <p v-else class="muted">在上方文件槽选择图片后实时预览水印位置与效果。</p>
       </section>
       <aside class="params">
         <Select

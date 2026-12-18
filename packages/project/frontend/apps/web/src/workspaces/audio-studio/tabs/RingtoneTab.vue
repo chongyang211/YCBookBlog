@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // 音频工坊 P1 · 铃声制作 tab（DEV-17）：片段 + 淡入淡出 + 30s/40s 上限 + MP3/M4A 一站式
-import { onBeforeUnmount, ref, shallowRef } from 'vue'
+import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, ErrorPanel, Input, Select, useToast } from 'box-ui'
-import { downloadBlob } from '../../qr-studio/export'
+import { useMediaContext } from '../../../media/components/context-key'
 import { decodeAudioBlob, hasWebAudio } from '../engine/decode'
 import { applyFades, sliceChannels } from '../engine/pcm'
 import { encodeAudio } from '../engine/operations'
@@ -12,7 +12,8 @@ import { fmtDuration, type DecodedAudio, type Mp3Bitrate } from '../engine/types
 const toast = useToast()
 const err = ref('')
 const busy = ref(false)
-const file = shallowRef<File | null>(null)
+const media = useMediaContext()
+const file = media.current
 const decoded = shallowRef<DecodedAudio | null>(null)
 const webAudioOk = hasWebAudio()
 
@@ -33,24 +34,6 @@ onBeforeUnmount(() => {
   resultUrl.value = ''
 })
 
-function onPick(e: Event): void {
-  const input = e.target as HTMLInputElement
-  const f = input.files?.[0]
-  input.value = ''
-  if (!f) return
-  err.value = ''
-  file.value = f
-  resultUrl.value = ''
-  void decodeAudioBlob(f)
-    .then((d) => {
-      decoded.value = d
-      // 预填：起点 0，终点 = min(30, 总时长)
-      endStr.value = String(Math.min(30, Math.round(d.duration * 100) / 100))
-    })
-    .catch((e2: unknown) => {
-      err.value = e2 instanceof Error ? e2.message : String(e2)
-    })
-}
 
 async function run(): Promise<void> {
   if (!decoded.value) return
@@ -86,24 +69,41 @@ async function run(): Promise<void> {
     resultName.value = `ringtone-${Date.now()}.${ext}`
     const dur = chans[0].length / d.sampleRate
     resultInfo.value = `${fmtDuration(dur)}${truncated ? `（已按 ${limit}s 上限截断）` : ''}`
-    downloadBlob(blob, resultName.value)
-    toast.push('铃声已生成并下载', 'success')
+    media.emitResults([{ name: resultName.value, blob, note: resultInfo.value, toolId: 'media.audio.ringtone' }], true)
+    toast.push('铃声已生成，结果在下方结果区', 'success')
   } catch (e: unknown) {
     err.value = e instanceof Error ? e.message : String(e)
   } finally {
     busy.value = false
   }
 }
+
+/* ---- 统一文件槽：当前文件变化时解码并预填终点 ---- */
+watch(
+  file,
+  (f) => {
+    err.value = ''
+    decoded.value = null
+    resultUrl.value = ''
+    if (!f) return
+    void decodeAudioBlob(f)
+      .then((d) => {
+        decoded.value = d
+        // 预填：起点 0，终点 = min(30, 总时长)
+        endStr.value = String(Math.min(30, Math.round(d.duration * 100) / 100))
+      })
+      .catch((e2: unknown) => {
+        err.value = e2 instanceof Error ? e2.message : String(e2)
+      })
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
   <div class="rt">
     <ErrorPanel v-if="err" tone="danger" title="生成失败" :detail="err" />
     <p v-if="!webAudioOk" class="muted">当前环境不支持 Web Audio 解码。</p>
-    <label class="drop">
-      <input type="file" accept="audio/*" hidden :disabled="!webAudioOk" @change="onPick" />
-      {{ file ? `${file.name}（${decoded ? fmtDuration(decoded.duration) : '解码中…'}）` : '选择音频文件' }}
-    </label>
     <div class="opts">
       <div class="row">
         <Input v-model="startStr" type="number" label="片段起点（秒）" />
@@ -140,7 +140,7 @@ async function run(): Promise<void> {
           { value: '320', label: '320 kbps' },
         ]"
       />
-      <Button variant="primary" :loading="busy" :disabled="!decoded" @click="run">生成铃声并下载</Button>
+      <Button variant="primary" :loading="busy" :disabled="!decoded" @click="run">生成铃声</Button>
     </div>
     <p v-if="resultInfo" class="muted">结果：{{ resultName }} ｜ {{ resultInfo }}</p>
     <audio v-if="resultUrl" controls :src="resultUrl" />

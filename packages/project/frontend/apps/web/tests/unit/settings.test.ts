@@ -14,8 +14,8 @@ beforeEach(() => {
 })
 
 describe('data-keys 登记', () => {
-  it('登记 9 个 tb.* key（DEV-16 增视频工坊历史）', () => {
-    expect(DATA_KEYS).toHaveLength(9)
+  it('登记 10 个 tb.* key（DEV-16 增视频工坊历史，DEV-20 增媒体预设）', () => {
+    expect(DATA_KEYS).toHaveLength(10)
     expect(DATA_KEYS.every((k) => k.key.startsWith('tb.'))).toBe(true)
     const keys = DATA_KEYS.map((k) => k.key)
     expect(keys).toContain('tb.theme')
@@ -23,6 +23,7 @@ describe('data-keys 登记', () => {
     expect(keys).toContain('tb.api.history')
     expect(keys).toContain('tb.audiostudio.history')
     expect(keys).toContain('tb.videostudio.history')
+    expect(keys).toContain('tb.media.presets')
   })
 })
 

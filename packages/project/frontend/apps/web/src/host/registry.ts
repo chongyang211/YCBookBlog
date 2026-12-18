@@ -12,6 +12,10 @@ import {
 import { pushHistory } from './history'
 import { buildHttpPayload, type ApiRequestForm } from '../workspaces/api-client/request-build'
 import { pushHistory as pushApiHistory } from '../workspaces/api-client/store'
+import type { MediaTool } from '../media/core/registry'
+import { IMAGE_STUDIO_ID, imageTools } from '../workspaces/image-studio/tools'
+import { AUDIO_STUDIO_ID, audioTools } from '../workspaces/audio-studio/tools'
+import { VIDEO_STUDIO_ID, videoTools } from '../workspaces/video-studio/tools'
 
 // ---- 宿主能力桥（单例） ----
 
@@ -113,9 +117,25 @@ export const hostModules: BoxModule[] = [
   },
 ]
 
-// ---- 媒体宿主模块（DEV-13）：全部路由到图片工坊，卡片仅作 manifest/命令面板入口 ----
+// ---- 媒体宿主模块（DEV-13 起；DEV-19 改为注册表驱动） ----
+// 工具条目由三族 tools.ts 生成并 ui.hidden（分类页不铺卡片，命令面板可搜、/t/<id> 直达）
+// 分类页只保留三张工坊入口卡；核心模块 media.image.inspect 仍作为独立卡片
 
-function mediaModule(id: string, title: string, subtitle: string, icon: string): BoxModule {
+function toolModules(tools: MediaTool[], workspace: string, label: string, capability: string): BoxModule[] {
+  return tools.map((t) => ({
+    id: t.id,
+    category: 'media',
+    title: t.title,
+    subtitle: `${t.subtitle}（${label}）`,
+    icon: t.icon,
+    params: [],
+    result: { type: 'json-tree' },
+    capabilities: [capability],
+    ui: { workspace, hidden: true },
+  }))
+}
+
+function studioModule(id: string, title: string, subtitle: string, icon: string, workspace: string, group: string): BoxModule {
   return {
     id,
     category: 'media',
@@ -124,87 +144,41 @@ function mediaModule(id: string, title: string, subtitle: string, icon: string):
     icon,
     params: [],
     result: { type: 'json-tree' },
-    capabilities: ['media.canvas'],
-    ui: { workspace: 'image-studio' },
+    capabilities: [],
+    ui: { workspace, group },
   }
 }
 
+/** 图片工坊入口 + 工具（14 条工具，均隐藏） */
 export const mediaModules: BoxModule[] = [
-  mediaModule('media.image.compress', '图片压缩', '本地压缩 PNG/JPEG/WebP，前后体积对比与批量（图片工坊）', '🖼️'),
-  mediaModule('media.image.convert', '图片转换', 'PNG/JPEG/WebP 互转，透明通道处理（图片工坊）', '🔄'),
-  mediaModule('media.image.resize', '图片调整', '缩放 / 比例裁切 / 旋转 / 翻转（图片工坊）', '📐'),
-  mediaModule('media.image.exif', 'EXIF 查看与清除', '头部解析 + GPS 标红 + 重编码去元数据（图片工坊）', '🛡️'),
-  mediaModule('media.image.info', '图片信息', '格式 / 尺寸 / 位深 / 透明 / 动画帧（图片工坊）', 'ℹ️'),
-  mediaModule('media.image.base64', '图片 Base64', 'Data URL 互转（底层复用 devtools.codec 口径，图片工坊）', '🏷️'),
-  mediaModule('media.image.filter', '图片滤镜调色', '亮度/对比度/饱和度/色相/色温/灰度/反相/褐色/模糊（图片工坊）', '🎨'),
-  mediaModule('media.image.watermark', '图片水印', '文字/Logo 水印，九宫格/平铺/透明度/旋转（图片工坊）', '🔖'),
-  mediaModule('media.image.favicon', '图标生成', '多尺寸 PNG + favicon.ico 打包（图片工坊）', '🧩'),
-  mediaModule('media.image.collage', '拼图长图', '横向/纵向拼接，对齐/间距/圆角/背景色（图片工坊）', '🧱'),
-  mediaModule('media.image.split', '九宫格切图', 'N×M 等分或自定义边距，批量导出或 zip（图片工坊）', '🔀'),
-  mediaModule('media.image.palette', '主色提取', '直方图量化 top-K + 点图取色放大镜（图片工坊）', '🌈'),
-  mediaModule('media.image.svg', 'SVG 转 PNG', '指定尺寸栅格化，安全渲染不执行脚本（图片工坊）', '🧾'),
+  studioModule(IMAGE_STUDIO_ID, '图片工坊', '压缩 / 转换 / 调整 / EXIF / 滤镜 / 水印 / 图标 / 拼图 / 切图 / 取色 / SVG，本地处理不上传', '🖼️', 'image-studio', '工坊'),
+  ...toolModules(imageTools, 'image-studio', '图片工坊', 'media.canvas'),
 ]
 
-// 音频宿主模块（DEV-14）：全部路由到音频工坊；capabilities 走 media.audio 探针
-function audioModule(id: string, title: string, subtitle: string, icon: string): BoxModule {
-  return {
-    id,
-    category: 'media',
-    title,
-    subtitle,
-    icon,
-    params: [],
-    result: { type: 'json-tree' },
-    capabilities: ['media.audio'],
-    ui: { workspace: 'audio-studio' },
-  }
-}
-
+/** 音频工坊入口 + 工具（10 条工具，均隐藏） */
 export const audioModules: BoxModule[] = [
-  audioModule('media.audio.convert', '音频格式转换', 'MP3/WAV/M4A/OGG 输出，采样率/声道可选（音频工坊）', '🎵'),
-  audioModule('media.audio.trim', '音频裁剪', '波形选区 + 淡入淡出（音频工坊）', '✂️'),
-  audioModule('media.audio.merge', '音频拼接', '多段顺序拼接，采样率/声道统一，段间静音（音频工坊）', '🔗'),
-  audioModule('media.audio.volume', '音量调整', '增益 / 峰值标准化（两遍法）（音频工坊）', '🔊'),
-  audioModule('media.audio.extract', '提取音频', '从视频提取音轨：M4A 无损直通 / MP3 / WAV / OGG（音频工坊）', '🎬'),
-  audioModule('media.audio.speed', '音频变速', '0.25×–4× 变速变调（重采样），时长与试听（音频工坊）', '⏩'),
-  audioModule('media.audio.mix', '音频混音', '多轨叠加，音量/平衡/偏移，软限幅（音频工坊）', '🎚️'),
-  audioModule('media.audio.silence', '静音切分', '检测/删除静音，按静音自动分段（音频工坊）', '🤫'),
-  audioModule('media.audio.tag', '音频标签', 'MP3 ID3v2 标题/艺术家/专辑/封面查看（音频工坊）', '🏷'),
-  audioModule('media.audio.ringtone', '铃声制作', '片段 + 淡入淡出 + 30s/40s 上限一站式（音频工坊）', '🔔'),
+  studioModule(AUDIO_STUDIO_ID, '音频工坊', '转换 / 裁剪 / 拼接 / 音量 / 提取 / 变速 / 混音 / 静音切分 / 标签 / 铃声', '🎵', 'audio-studio', '工坊'),
+  ...toolModules(audioTools, 'audio-studio', '音频工坊', 'media.audio'),
 ]
 
-// 视频宿主模块（DEV-16）：全部路由到视频工坊；mute 内嵌为 convert 参数不单列（spec §8.1 Q1）
-function videoModule(id: string, title: string, subtitle: string, icon: string): BoxModule {
-  return {
-    id,
-    category: 'media',
-    title,
-    subtitle,
-    icon,
-    params: [],
-    result: { type: 'json-tree' },
-    capabilities: ['media.video'],
-    ui: { workspace: 'video-studio' },
-  }
-}
-
+/** 视频工坊入口 + 工具（13 条工具，均隐藏） */
 export const videoModules: BoxModule[] = [
-  videoModule('media.video.convert', '视频格式转换', 'MP4/MOV/WebM/MKV 互转，转封装优先秒级（视频工坊）', '🎞️'),
-  videoModule('media.video.trim', '视频裁剪', '极速（关键帧重封装）/ 精确（重编码）双模式（视频工坊）', '✂️'),
-  videoModule('media.video.merge', '视频合并', '一致性检查 → 无损拼接或统一重编码（视频工坊）', '🔗'),
-  videoModule('media.video.compress', '视频压缩', '分辨率/帧率/编码/质量或目标大小（视频工坊）', '🗜️'),
-  videoModule('media.video.frame', '视频截帧', '定位抓帧导出 PNG/JPEG/WebP（视频工坊）', '📸'),
-  // DEV-18 P1 七条单列（spec §3.3）
-  videoModule('media.video.crop', '画面裁剪旋转', '裁剪框/旋转/翻转 + 竖屏三模式，逐帧重编码（视频工坊）', '🖼️'),
-  videoModule('media.video.resize', '分辨率与竖屏适配', '缩放分辨率 + 模糊背景/纯色/裁切填满（视频工坊）', '📐'),
-  videoModule('media.video.gif', '视频转 GIF', '片段 + 帧率 5–25 + 宽 ≤800，gifenc 量化（视频工坊）', '🌀'),
-  videoModule('media.video.speed', '视频变速', '0.25×–4× 变速变调，音画同步（视频工坊）', '⏩'),
-  videoModule('media.video.watermark', '视频水印', '文字/Logo 九宫格定位，逐帧一致（视频工坊）', '💧'),
-  videoModule('media.video.thumbnails', '缩略图雪碧图', '按数量抽帧网格拼图，可叠时间戳/导出 zip（视频工坊）', '🧩'),
-  videoModule('media.video.split', '视频分段切割', '按段数/段长切分，关键帧重封装优先（视频工坊）', '🪓'),
+  studioModule(VIDEO_STUDIO_ID, '视频工坊', '转换 / 裁剪 / 合并 / 压缩 / 截帧 / 去音轨 / 画面 / GIF / 变速 / 水印 / 雪碧图 / 分段切割', '🎞️', 'video-studio', '工坊'),
+  ...toolModules(videoTools, 'video-studio', '视频工坊', 'media.video'),
 ]
 
 // ---- 调用入口（按模块 id 分派到能力） ----
+
+const MEDIA_STUDIOS = [
+  { ids: imageTools.map((t) => t.id), title: '图片工坊' },
+  { ids: audioTools.map((t) => t.id), title: '音频工坊' },
+  { ids: videoTools.map((t) => t.id), title: '视频工坊' },
+]
+
+function mediaStudioOf(moduleId: string): { title: string } | null {
+  return MEDIA_STUDIOS.find((s) => s.ids.includes(moduleId)) ?? null
+}
+
 
 export async function hostInvoke(
   moduleId: string,
@@ -212,48 +186,12 @@ export async function hostInvoke(
   opts?: HostCallOptions,
 ): Promise<unknown> {
   const p = request ?? {}
+  // 媒体工具需要文件输入，通用卡片表单无法承载：按注册表引导进入对应工坊
+  const studio = mediaStudioOf(moduleId)
+  if (studio) {
+    throw new Error(`该工具需要选择文件，请在${studio.title}中使用（media 分类 → ${studio.title}）`)
+  }
   switch (moduleId) {
-    case 'media.image.compress':
-    case 'media.image.convert':
-    case 'media.image.resize':
-    case 'media.image.exif':
-    case 'media.image.info':
-    case 'media.image.base64':
-    case 'media.image.filter':
-    case 'media.image.watermark':
-    case 'media.image.favicon':
-    case 'media.image.collage':
-    case 'media.image.split':
-    case 'media.image.palette':
-    case 'media.image.svg':
-      // 媒体模块需要文件输入，通用卡片表单无法承载文件：引导进入图片工坊
-      throw new Error('该工具需要选择文件，请在图片工坊中使用（media 分类 → 图片压缩等任一入口）')
-    case 'media.audio.convert':
-    case 'media.audio.trim':
-    case 'media.audio.merge':
-    case 'media.audio.volume':
-    case 'media.audio.extract':
-    case 'media.audio.speed':
-    case 'media.audio.mix':
-    case 'media.audio.silence':
-    case 'media.audio.tag':
-    case 'media.audio.ringtone':
-      // 音频模块同口径：引导进入音频工坊
-      throw new Error('该工具需要选择文件，请在音频工坊中使用（media 分类 → 音频格式转换等任一入口）')
-    case 'media.video.convert':
-    case 'media.video.trim':
-    case 'media.video.merge':
-    case 'media.video.compress':
-    case 'media.video.frame':
-    case 'media.video.crop':
-    case 'media.video.resize':
-    case 'media.video.gif':
-    case 'media.video.speed':
-    case 'media.video.watermark':
-    case 'media.video.thumbnails':
-    case 'media.video.split':
-      // 视频模块同口径：引导进入视频工坊
-      throw new Error('该工具需要选择文件，请在视频工坊中使用（media 分类 → 视频格式转换等任一入口）')
     case 'network.dns':
       return getHostBridge().call(
         'net.dns.resolve',

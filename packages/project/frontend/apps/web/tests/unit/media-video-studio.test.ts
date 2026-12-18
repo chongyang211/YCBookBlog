@@ -6,19 +6,20 @@ import { videoModules, audioModules, hostInvoke } from '../../src/host/registry'
 import { clearHistory, pushHistory, readHistory } from '../../src/workspaces/video-studio/store'
 import { canRecordSampleVideo } from '../../src/workspaces/video-studio/examples'
 
+// 顺序 = 视频工具注册表顺序（DEV-19）；mute 自本 spec 起补隐藏条目，可被命令面板搜到
 const VIDEO_IDS = [
   'media.video.convert',
-  'media.video.trim',
-  'media.video.merge',
+  'media.video.mute',
   'media.video.compress',
-  'media.video.frame',
-  // DEV-18 P1 七条单列
+  'media.video.merge',
   'media.video.crop',
   'media.video.resize',
-  'media.video.gif',
-  'media.video.speed',
   'media.video.watermark',
+  'media.video.frame',
+  'media.video.gif',
   'media.video.thumbnails',
+  'media.video.trim',
+  'media.video.speed',
   'media.video.split',
 ]
 
@@ -28,16 +29,19 @@ beforeEach(() => {
 })
 
 describe('video 宿主模块与探针', () => {
-  it('12 个视频宿主模块 manifest 注册（video-studio 路由；mute 内嵌不单列；DEV-18 增七条）', () => {
+  it('视频宿主模块 manifest 注册：工坊入口卡 + 13 个隐藏工具（video-studio 路由；DEV-19 注册表驱动）', () => {
     const manifest = { categories: [], modules: [] } as unknown as BoxManifest
     const merged = registerHostModules(manifest, videoModules)
-    expect(merged.modules.length).toBe(12)
-    expect(merged.modules.map((m) => m.id)).toEqual(VIDEO_IDS)
+    expect(merged.modules.length).toBe(14)
+    expect(merged.modules.map((m) => m.id)).toEqual(['media.video.studio', ...VIDEO_IDS])
     for (const m of merged.modules) {
       expect(m.impl).toBe('host')
       expect(m.ui?.workspace).toBe('video-studio')
-      expect(m.capabilities).toContain('media.video')
       expect(m.category).toBe('media')
+    }
+    for (const m of merged.modules.filter((x) => x.id !== 'media.video.studio')) {
+      expect(m.ui?.hidden).toBe(true)
+      expect(m.capabilities).toContain('media.video')
     }
   })
 
@@ -47,8 +51,8 @@ describe('video 宿主模块与探针', () => {
     }
   })
 
-  it('音频模块清单 DEV-17 升级后为十条（DEV-14 五条 + DEV-17 五条）', () => {
-    expect(audioModules.length).toBe(10)
+  it('音频模块清单：工坊入口卡 + 十条工具（DEV-14 五条 + DEV-17 五条 + DEV-19 入口卡）', () => {
+    expect(audioModules.length).toBe(11)
     const extract = audioModules.find((m) => m.id === 'media.audio.extract')
     expect(extract?.subtitle).toContain('M4A')
   })

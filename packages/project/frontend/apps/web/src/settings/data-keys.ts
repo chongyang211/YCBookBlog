@@ -1,5 +1,5 @@
 // 本机数据统一登记与导出/导入/清除（DEV-12 T1，spec §4.1）
-// 口径：导出 = 7 个 tb.* key 的整包快照（version 1）；导入 = 按 key 整体覆盖（§8-2）；
+// 口径：导出 = 9 个 tb.* key 的整包快照（version 1）；导入 = 按 key 整体覆盖（§8-2）；
 // 各工作台内部读写不变，本模块只做集中登记与批量操作。
 import { setPreference } from '../theme'
 
@@ -20,6 +20,7 @@ export const DATA_KEYS: DataKeyInfo[] = [
   { key: 'tb.api.history', label: '接口请求历史', kind: 'list' },
   { key: 'tb.audiostudio.history', label: '音频工坊历史', kind: 'list' },
   { key: 'tb.videostudio.history', label: '视频工坊历史', kind: 'list' },
+  { key: 'tb.media.presets', label: '媒体工具预设', kind: 'list' },
 ]
 
 /** 含敏感信息的 key（导出前需警告） */

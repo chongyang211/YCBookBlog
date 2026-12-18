@@ -1,16 +1,16 @@
 <script setup lang="ts">
 // 图片工坊 P1 · 九宫格切图 tab（DEV-17）：N×M 等分 + 自定义边距，批量下载或 zip
-import { onBeforeUnmount, ref, shallowRef } from 'vue'
+import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, ErrorPanel, Input, useToast } from 'box-ui'
 import { checkSplitCap, splitGrid, type SplitCell } from '../engine/split'
 import { canvasToBlob, loadToCanvas } from './common'
-import { downloadBlob } from '../../qr-studio/export'
-import { downloadZip, zipFiles } from '../export-zip'
+import { useMediaContext } from '../../../media/components/context-key'
 
 const toast = useToast()
 const err = ref('')
 const busy = ref(false)
-const file = shallowRef<File | null>(null)
+const media = useMediaContext()
+const file = media.current
 const colsStr = ref('3')
 const rowsStr = ref('3')
 const insetStr = ref('0')
@@ -23,17 +23,6 @@ onBeforeUnmount(() => {
   urls.forEach((u) => URL.revokeObjectURL(u))
   cells.value = null
 })
-
-function onPick(e: Event): void {
-  const input = e.target as HTMLInputElement
-  const f = input.files?.[0]
-  input.value = ''
-  if (!f) return
-  err.value = ''
-  file.value = f
-  cells.value = null
-  void loadBase()
-}
 
 async function loadBase(): Promise<void> {
   if (!file.value) return
@@ -108,7 +97,8 @@ async function generate(): Promise<void> {
       out.push({ ...cell, blob, url })
     }
     cells.value = out
-    toast.push(`已切出 ${out.length} 块`, 'success')
+    media.emitResults(out.map((c) => ({ name: c.name, blob: c.blob, note: `${c.width}×${c.height}`, toolId: 'media.image.split' })), true)
+    toast.push(`已切出 ${out.length} 块，结果在下方结果区`, 'success')
   } catch (e: unknown) {
     err.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -116,19 +106,17 @@ async function generate(): Promise<void> {
   }
 }
 
-function downloadAll(): void {
-  cells.value?.forEach((c, i) => setTimeout(() => downloadBlob(c.blob, c.name), i * 150))
-}
-
-async function zipAll(): Promise<void> {
-  if (!cells.value?.length) return
-  try {
-    const data = await zipFiles(cells.value.map((c) => ({ outName: c.name, blob: c.blob })))
-    downloadZip(data, 'split.zip')
-  } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
-  }
-}
+/* ---- 统一文件槽：当前文件变化时重载底图 ---- */
+watch(
+  file,
+  (f) => {
+    err.value = ''
+    cells.value = null
+    baseCanvas.value = null
+    if (f) void loadBase()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -136,10 +124,6 @@ async function zipAll(): Promise<void> {
     <ErrorPanel v-if="err" tone="danger" title="切图失败" :detail="err" />
     <div class="grid">
       <section class="left">
-        <label class="drop">
-          <input type="file" accept="image/*" hidden @change="onPick" />
-          {{ file ? file.name : '选择一张图片' }}
-        </label>
         <canvas v-if="baseCanvas" ref="gridCanvas" class="preview" />
       </section>
       <aside class="params">
@@ -150,8 +134,6 @@ async function zipAll(): Promise<void> {
         <Input v-model="insetStr" type="number" label="每块边距内缩 px" />
         <div class="ops">
           <Button variant="primary" :loading="busy" :disabled="!file" @click="generate">切图</Button>
-          <Button variant="secondary" :disabled="!cells?.length" @click="downloadAll">逐个下载</Button>
-          <Button variant="secondary" :disabled="!cells?.length" @click="zipAll">打包 zip</Button>
         </div>
         <p class="muted">命名 {原名}_{行}_{列}.png；上限：单边 10000px、100 块；末行末列吸收取整余数。</p>
       </aside>
