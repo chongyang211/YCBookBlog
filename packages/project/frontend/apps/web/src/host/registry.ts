@@ -194,6 +194,14 @@ export const videoModules: BoxModule[] = [
   videoModule('media.video.merge', '视频合并', '一致性检查 → 无损拼接或统一重编码（视频工坊）', '🔗'),
   videoModule('media.video.compress', '视频压缩', '分辨率/帧率/编码/质量或目标大小（视频工坊）', '🗜️'),
   videoModule('media.video.frame', '视频截帧', '定位抓帧导出 PNG/JPEG/WebP（视频工坊）', '📸'),
+  // DEV-18 P1 七条单列（spec §3.3）
+  videoModule('media.video.crop', '画面裁剪旋转', '裁剪框/旋转/翻转 + 竖屏三模式，逐帧重编码（视频工坊）', '🖼️'),
+  videoModule('media.video.resize', '分辨率与竖屏适配', '缩放分辨率 + 模糊背景/纯色/裁切填满（视频工坊）', '📐'),
+  videoModule('media.video.gif', '视频转 GIF', '片段 + 帧率 5–25 + 宽 ≤800，gifenc 量化（视频工坊）', '🌀'),
+  videoModule('media.video.speed', '视频变速', '0.25×–4× 变速变调，音画同步（视频工坊）', '⏩'),
+  videoModule('media.video.watermark', '视频水印', '文字/Logo 九宫格定位，逐帧一致（视频工坊）', '💧'),
+  videoModule('media.video.thumbnails', '缩略图雪碧图', '按数量抽帧网格拼图，可叠时间戳/导出 zip（视频工坊）', '🧩'),
+  videoModule('media.video.split', '视频分段切割', '按段数/段长切分，关键帧重封装优先（视频工坊）', '🪓'),
 ]
 
 // ---- 调用入口（按模块 id 分派到能力） ----
@@ -237,6 +245,13 @@ export async function hostInvoke(
     case 'media.video.merge':
     case 'media.video.compress':
     case 'media.video.frame':
+    case 'media.video.crop':
+    case 'media.video.resize':
+    case 'media.video.gif':
+    case 'media.video.speed':
+    case 'media.video.watermark':
+    case 'media.video.thumbnails':
+    case 'media.video.split':
       // 视频模块同口径：引导进入视频工坊
       throw new Error('该工具需要选择文件，请在视频工坊中使用（media 分类 → 视频格式转换等任一入口）')
     case 'network.dns':

@@ -146,6 +146,18 @@
   （P1 tab 均独立子组件懒加载，「更多」内收纳，Q1 口径）。零新 npm 依赖。
   vitest 275/275（+44）、ctest 227/227、build 门禁全绿（入口 289.5KB
   ≤300KB）。真机冒烟（ICO favicon/SVG 恶意样本/铃声 M4A）留用户。
+- **DEV-18 视频工坊 P1 已实施（2026-12-18，spec
+  `specs/DEV-18.视频工坊P1.md`，未 commit；plan/04 §10 原 DEV-17 重编）**：
+  帧变换管线（裁剪/旋转/翻转/缩放/横转竖三模式，逐帧重编码 + 音频逐包拷贝）
+  + GIF（gifenc 1.0.3 MIT 懒加载分包，全局调色板，宽 ≤800/fps 5–25/
+  体积预估与 >20MB 警告）+ 变速（0.25–4× 变速变调，视频时间戳缩放 +
+  StreamingResampler 流式音频重采样）+ 水印（复用 DEV-17 水印内核逐帧
+  drawImage，预览同内核）+ 雪碧图（≤100 帧/单边 ≤8192/mm:ss 叠加/逐帧
+  zip）+ 分段切割（等分/段长，默认关键帧重封装 actualStart 提示，≤20 段
+  失败隔离）。VideoStudio 增 画面/GIF/变速/水印/更多 五 tab（P1 子组件
+  懒加载）；manifest 媒体条目 23→30。vitest 299/299（+24）、ctest 227/227、
+  build 门禁全绿（入口 290.5KB ≤300KB）。GIF 播放/变速音画同步等真机
+  冒烟留用户；回退引擎按拍板不集成（单独立项评审）。
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -181,6 +193,7 @@ project/
 │  ├─ DEV-15.工具收敛与新增.md              # implemented（模块收敛 hidden + P0 四项 text.case/text.diff/calc.color/timestamp 反解析 + P1 四项 text.clean/network.status/calc.datecalc/devtools.lorem；media.image2base64 取消）
 │  └─ DEV-16.视频工坊P0.md                  # implemented（V3-C：六 op 转换/裁剪/合并/压缩/截帧/去音轨，mediabunny 懒加载 + Worker 分派 + extract 升级 M4A 直通/OGG·AAC）
 │  └─ DEV-17.图片与音频工坊P1.md            # implemented（V3-D：图片 P1 七项滤镜/水印/图标/拼图/切图/取色/SVG + 音频 P1 五项变速/混音/静音/标签/铃声，manifest 23 条）
+│  └─ DEV-18.视频工坊P1.md                  # implemented（V3-E：画面/GIF/变速/水印/雪碧图/分段切割，帧变换管线 + gifenc，manifest 30 条）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // 视频工坊（DEV-16 P0 批二）：转换 / 裁剪 / 合并 / 压缩 / 截帧 / 去音轨
+// DEV-18 P1：画面 / GIF / 变速 / 水印 / 更多（雪碧图·分段切割）——独立子组件懒加载
 // 本地处理不上传；转封装优先（秒级），重编码走 Worker（media-client 分派）
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, EmptyState, ErrorPanel, Input, Select, Slider, StatusBadge, Switch, useToast } from 'box-ui'
 import { downloadBlob } from './qr-studio/export'
 import { downloadZip, zipFiles } from './image-studio/export-zip'
@@ -16,6 +17,12 @@ import type { PeakBucket } from './audio-studio/engine/waveform'
 import Filmstrip from './video-studio/Filmstrip.vue'
 import WaveformCanvas from './audio-studio/WaveformCanvas.vue'
 
+const PictureTab = defineAsyncComponent(() => import('./video-studio/tabs/PictureTab.vue'))
+const GifTab = defineAsyncComponent(() => import('./video-studio/tabs/GifTab.vue'))
+const SpeedTab = defineAsyncComponent(() => import('./video-studio/tabs/SpeedTab.vue'))
+const WatermarkTab = defineAsyncComponent(() => import('./video-studio/tabs/WatermarkTab.vue'))
+const MoreTab = defineAsyncComponent(() => import('./video-studio/tabs/MoreTab.vue'))
+
 const toast = useToast()
 
 function toastOk(text: string): void {
@@ -25,15 +32,23 @@ function toastErr(text: string): void {
   toast.push(text, 'danger')
 }
 
-type Tab = 'convert' | 'trim' | 'merge' | 'compress' | 'frame' | 'mute'
+type Tab = 'convert' | 'trim' | 'merge' | 'compress' | 'frame' | 'mute' | 'picture' | 'gif' | 'speed' | 'watermark' | 'more'
 const TABS: Array<{ value: Tab; label: string }> = [
   { value: 'convert', label: '转换' },
   { value: 'trim', label: '裁剪' },
+  { value: 'picture', label: '画面' },
+  { value: 'gif', label: 'GIF' },
+  { value: 'speed', label: '变速' },
+  { value: 'watermark', label: '水印' },
+  { value: 'more', label: '更多' },
   { value: 'merge', label: '合并' },
   { value: 'compress', label: '压缩' },
   { value: 'frame', label: '截帧' },
   { value: 'mute', label: '去音轨' },
 ]
+
+/** DEV-18 P1 tab：整块交给独立子组件（单文件交互模型，与批量队列不同） */
+const isP1Tab = computed(() => tab.value === 'picture' || tab.value === 'gif' || tab.value === 'speed' || tab.value === 'watermark' || tab.value === 'more')
 
 interface QueueItem {
   file: File
@@ -247,12 +262,16 @@ function buildParams(): Record<string, unknown> {
       }
     case 'mute':
       return { format: muteFormat.value }
+    default:
+      // P1 tab（画面/GIF/变速/水印/更多）由独立子组件自持参数，不经过本函数
+      return {}
   }
 }
 
 function currentParamsValid(): string | null {
+  if (isP1Tab.value) return null // P1 tab 参数由子组件自校验
   try {
-    return validateVideoParams(tab.value, buildParams() as never, files.value.length)
+    return validateVideoParams(tab.value as VideoOp, buildParams() as never, files.value.length)
   } catch {
     return '参数无效'
   }
@@ -395,7 +414,16 @@ watch(tab, () => {
 
     <ErrorPanel v-if="degradeHint" tone="warning" title="能力降级" :detail="degradeHint" />
 
-    <div class="body">
+    <!-- DEV-18 P1 tab：独立子组件整块渲染 -->
+    <template v-if="isP1Tab">
+      <PictureTab v-if="tab === 'picture'" />
+      <GifTab v-else-if="tab === 'gif'" />
+      <SpeedTab v-else-if="tab === 'speed'" />
+      <WatermarkTab v-else-if="tab === 'watermark'" />
+      <MoreTab v-else />
+    </template>
+
+    <div v-else class="body">
       <!-- 左：文件队列 -->
       <aside class="queue">
         <label class="drop">

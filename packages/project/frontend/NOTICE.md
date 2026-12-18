@@ -12,6 +12,7 @@
 | fflate ^0.8.4 | MIT | 批量结果 zip 打包（DEV-13 批二 export-zip，DEV-14 音频工坊复用） | apps/web |
 | @breezystack/lamejs 1.2.7 | LGPL-3.0 | MP3 编码（DEV-14 音频工坊；**懒加载独立 chunk**，不进入口；源码 https://github.com/breezystack/lamejs ；npm `lamejs@1.2.1` 有 MPEGMode 缺陷故用此 patched fork） | apps/web |
 | mediabunny 1.66.8 | MPL-2.0 | 视频容器读写/转封装/重编码编排（DEV-16 视频工坊）+ 音频提取升级 M4A 直通/OGG·AAC（DEV-16 批一）；**懒加载独立 chunk**，不进入口；MPL 文件级隔离；源码 https://github.com/Vanilagy/mediabunny | apps/web |
+| gifenc 1.0.3 | MIT | GIF 编码（DEV-18 视频转 GIF，quantize/applyPalette 全局调色板）；**静态 import 但仅被 GIF tab 懒加载组件引用**，不进入口；源码 https://github.com/mattdesl/gifenc | apps/web |
 
 ## 图标
 
@@ -20,5 +21,5 @@
 ## 懒加载约定
 
 - CodeMirror 语言包只经 `box-ui/CodeEditor` 子路径动态 `import()`，不进入口 chunk；
-- jsQR / lamejs / mediabunny 均为运行时动态 `import()`（识别、MP3 编码与视频管线首用时才加载），不进入口 chunk；
+- jsQR / lamejs / mediabunny 均为运行时动态 `import()`（识别、MP3 编码与视频管线首用时才加载），不进入口 chunk；gifenc 经懒加载 tab 组件（GifTab）间接独立分包，同不进入口；
   体积门禁见 `apps/web/scripts/check-bundle.mjs`。

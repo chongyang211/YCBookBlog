@@ -6,7 +6,21 @@ import { videoModules, audioModules, hostInvoke } from '../../src/host/registry'
 import { clearHistory, pushHistory, readHistory } from '../../src/workspaces/video-studio/store'
 import { canRecordSampleVideo } from '../../src/workspaces/video-studio/examples'
 
-const VIDEO_IDS = ['media.video.convert', 'media.video.trim', 'media.video.merge', 'media.video.compress', 'media.video.frame']
+const VIDEO_IDS = [
+  'media.video.convert',
+  'media.video.trim',
+  'media.video.merge',
+  'media.video.compress',
+  'media.video.frame',
+  // DEV-18 P1 七条单列
+  'media.video.crop',
+  'media.video.resize',
+  'media.video.gif',
+  'media.video.speed',
+  'media.video.watermark',
+  'media.video.thumbnails',
+  'media.video.split',
+]
 
 beforeEach(() => {
   localStorage.clear()
@@ -14,10 +28,10 @@ beforeEach(() => {
 })
 
 describe('video 宿主模块与探针', () => {
-  it('五个视频宿主模块 manifest 注册（video-studio 路由；mute 内嵌不单列）', () => {
+  it('12 个视频宿主模块 manifest 注册（video-studio 路由；mute 内嵌不单列；DEV-18 增七条）', () => {
     const manifest = { categories: [], modules: [] } as unknown as BoxManifest
     const merged = registerHostModules(manifest, videoModules)
-    expect(merged.modules.length).toBe(5)
+    expect(merged.modules.length).toBe(12)
     expect(merged.modules.map((m) => m.id)).toEqual(VIDEO_IDS)
     for (const m of merged.modules) {
       expect(m.impl).toBe('host')
