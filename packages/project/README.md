@@ -170,6 +170,15 @@
   下载 / 打包 / 「继续处理」；视频「画面」拆为裁剪旋转与分辨率两工具，三处
   「更多」拆平。零新依赖。vitest 310/310（+11）、ctest 227/227、build
   门禁全绿（入口 294.4KB ≤300KB）。重编码全链路真机冒烟留用户。
+- **DEV-20 媒体 P2 与商业化打磨已实施（2026-12-18，spec
+  `specs/DEV-20.媒体P2与商业化打磨.md`，未 commit）**：工具参数预设（内置
+  6 个 + 自定义保存/导入导出，随设置页整包导出）、图片工坊粘贴截图导入、
+  设置页「媒体结果占用」与一键清空；新增图片工坊四个工具——动图拆帧
+  （浏览器原生 `ImageDecoder`）/ 序列帧合成 GIF / 相似图检测 / 图片对比，
+  滤镜增锐化，MP3 标签支持编辑写回。零新依赖。审计修复了 DEV-19 窄屏样式
+  未生效的问题，并把窄屏导航改为紧凑换行。vitest 346/346（+36）、ctest
+  227/227、build 门禁全绿（入口 297.3KB ≤300KB，距上限 2.7KB）。真实文件
+  全流程手测留用户。
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -207,6 +216,7 @@ project/
 │  └─ DEV-17.图片与音频工坊P1.md            # implemented（V3-D：图片 P1 七项滤镜/水印/图标/拼图/切图/取色/SVG + 音频 P1 五项变速/混音/静音/标签/铃声，manifest 23 条）
 │  ├─ DEV-18.视频工坊P1.md                  # implemented（V3-E：画面/GIF/变速/水印/雪碧图/分段切割，帧变换管线 + gifenc，manifest 30 条）
 │  └─ DEV-19.媒体工坊信息架构与架构重构.md  # implemented（V3-F：分类页三张工坊入口卡 + 工具可搜直达、media/ 共享层、注册表驱动、统一文件槽与结果区）
+│  └─ DEV-20.媒体P2与商业化打磨.md          # implemented（V3-G：预设系统 + 粘贴导入 + 媒体结果占用治理；动图拆帧/合成 GIF/相似图检测/图片对比/锐化/ID3 写回；manifest 媒体宿主 43 条）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/
