@@ -5,7 +5,7 @@
 import { computed, defineAsyncComponent, provide, shallowRef, watch, type Component } from 'vue'
 import { ErrorPanel } from 'box-ui'
 import type { MediaContext } from '../core/context'
-import { groupTools, resolveTool, type MediaTool } from '../core/registry'
+import { groupTools, resolveTool, type MediaSlot, type MediaTool } from '../core/registry'
 import { MEDIA_CONTEXT_KEY } from './context-key'
 import FileSlot from './FileSlot.vue'
 import PresetBar from './PresetBar.vue'
@@ -27,12 +27,14 @@ const props = defineProps<{
   caption?: string
   /** 允许粘贴剪贴板图片进文件槽（DEV-20；图片工坊启用） */
   paste?: boolean
+  /** 槽位展示名覆盖（DEV-21；如 beautify → 画质与美化 / 音质与效果 / 画面与美化） */
+  slotLabels?: Partial<Record<MediaSlot, string>>
 }>()
 
 const emit = defineEmits<{ navigate: [id: string] }>()
 
 const tool = computed(() => resolveTool(props.tools, props.moduleId, props.defaultToolId))
-const groups = computed(() => groupTools(props.tools))
+const groups = computed(() => groupTools(props.tools, props.slotLabels))
 
 provide(MEDIA_CONTEXT_KEY, props.context)
 
@@ -61,8 +63,8 @@ watch(
   <div class="shell">
     <nav class="nav" aria-label="工具">
       <p v-if="props.caption" class="caption">{{ props.caption }}</p>
-      <section v-for="g in groups" :key="g.group" class="group">
-        <h3 class="group-title">{{ g.group }}</h3>
+      <section v-for="g in groups" :key="g.slot" class="group">
+        <h3 class="group-title">{{ g.label }}</h3>
         <button
           v-for="t in g.tools"
           :key="t.id"
