@@ -190,6 +190,17 @@
   subtitle 同步；工具 id 全部不变，深链/历史/预设零迁移。零新依赖、核心零
   改动。vitest 349/349（+3）、ctest 227/227、build 门禁全绿（入口
   297.2KB ≤300KB 持平）。
+- **DEV-22 媒体质量基线与黄金夹具已实施（2026-12-20，spec
+  `specs/DEV-22.媒体质量基线与黄金夹具.md`，未 commit；plan/05 V4-B）**：
+  共享黄金夹具库 `fixtures/media/`（14 个头部级确定性样本：PNG/JPEG/GIF 静态
+  与动画/BMP 正反顶盖/WebP VP8L·VP8X/AVIF/TIFF + 截断与垃圾负向，
+  `manifest.json` 记录 sha256 与期望字段，`npm run gen:fixtures` 一键重建重跑
+  一致）；ctest 新增 manifest 驱动夹具回归（229/229）；vitest 新增夹具/
+  WAV 黄金字节/错误码回归（355/355）；`media/core/errors.ts` 统一错误码 12 码
+  三件套初稿（全路径接入留 DEV-27）；Node 纯函数基准 `npm run bench:media`
+  → `quality/baseline-node.json` 入库；DEV-only 浏览器基准页 `#/dev/bench`
+  （生产构建零增量）；`quality/README.md` 报告模板与阈值草案（待 DEV-25/26
+  实测回填）。零新依赖。
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -229,6 +240,7 @@ project/
 │  └─ DEV-19.媒体工坊信息架构与架构重构.md  # implemented（V3-F：分类页三张工坊入口卡 + 工具可搜直达、media/ 共享层、注册表驱动、统一文件槽与结果区）
 │  └─ DEV-20.媒体P2与商业化打磨.md          # implemented（V3-G：预设系统 + 粘贴导入 + 媒体结果占用治理；动图拆帧/合成 GIF/相似图检测/图片对比/锐化/ID3 写回；manifest 媒体宿主 43 条）
 │  └─ DEV-21.媒体分类体系与命名整理.md      # implemented（V4-A：四槽位 MediaSlot + 固定组序 + 槽位展示名覆盖；trim/crop/merge/resize 去歧义标题，plan/05 第一期）
+│  └─ DEV-22.媒体质量基线与黄金夹具.md      # implemented（V4-B：fixtures/media 黄金夹具 + ctest/vitest 夹具回归 + errors.ts 12 码初稿 + Node/浏览器基准 + quality/ 报告模板）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/
