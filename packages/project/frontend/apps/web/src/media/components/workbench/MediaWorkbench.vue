@@ -32,7 +32,7 @@ const props = defineProps<{
   queueRetryable?: boolean
 }>()
 
-const emit = defineEmits<{ navigate: [id: string]; cancel: [] }>()
+const emit = defineEmits<{ navigate: [id: string]; cancel: []; queueRetry: [index: number] }>()
 
 const tool = computed(() => resolveTool(props.tools, props.moduleId, props.defaultToolId))
 const groups = computed(() => groupTools(props.tools, props.slotLabels))
@@ -101,7 +101,12 @@ const queueItems = computed<QueueItem[]>(() =>
       <slot v-else />
 
       <ResultStrip :context="props.context" />
-      <QueuePanel :items="queueItems" :progress="props.progress" :retryable="props.queueRetryable" />
+      <QueuePanel
+        :items="queueItems"
+        :progress="props.progress"
+        :retryable="props.queueRetryable"
+        @retry="emit('queueRetry', $event)"
+      />
       <ResultList :context="props.context" :zip-name="props.zipName" />
     </div>
 

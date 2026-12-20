@@ -1,6 +1,7 @@
 // media-workbench —— DEV-23 布局原语与新壳单测
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { createMediaContext, type MediaFileStatus } from '../../src/media/core/context'
 import { groupTools, type MediaTool } from '../../src/media/core/registry'
 import { setWorkbench, useWorkbenchFlag } from '../../src/media/core/workbench-flag'
@@ -36,7 +37,7 @@ describe('WorkbenchNav', () => {
     expect(w.emitted('navigate')![0]).toEqual(['media.x.a'])
   })
 
-  it('分组可折叠；最近使用记录导航并置顶（上限 5）', async () => {
+  it('分组可折叠；最近使用记录导航并置顶（上限 5）；当前项带 aria-current', async () => {
     const w = mount(WorkbenchNav, { props: { groups: groupTools(tools), activeId: 'media.x.a' } })
     expect(w.findAll('.recent .item')).toHaveLength(1) // a 已入最近
     // 换一个 activeId：b 进入最近
@@ -46,6 +47,10 @@ describe('WorkbenchNav', () => {
     const titles = w.findAll('.group-title')
     await titles[0].trigger('click')
     expect(titles[0].attributes('aria-expanded')).toBe('false')
+    // 当前工具项带 aria-current
+    const current = w.find('.item[aria-current="true"]')
+    expect(current.exists()).toBe(true)
+    expect(current.text()).toContain('乙')
   })
 })
 
@@ -148,16 +153,22 @@ describe('MediaWorkbench 新壳', () => {
     expect(localStorage.getItem('tb.workbench')).toBe('0')
   })
 
-  it('懒加载工具嵌 .tool-card，不渲染舞台/参数', () => {
+  it('懒加载工具嵌 .tool-card，不渲染舞台/参数；queueRetryable 开启时转发队列重试事件', async () => {
     setWorkbench(false)
     const lazy: MediaTool[] = [{ id: 'media.x.l', title: '懒', subtitle: '', icon: 'L', group: 'info', load: async () => ({}) as never }]
     const c = ctx()
     const w = mount(MediaWorkbench, {
-      props: { tools: lazy, context: c, moduleId: 'media.x.l', defaultToolId: 'media.x.l', accept: '*/*' },
+      props: { tools: lazy, context: c, moduleId: 'media.x.l', defaultToolId: 'media.x.l', accept: '*/*', queueRetryable: true },
       slots: { stage: '<p>s</p>', params: '<p>p</p>' },
     })
     expect(w.find('.tool-card').exists()).toBe(true)
     expect(w.find('.param-panel').exists()).toBe(false)
+    // 单个失败项 → 队列可见且可重试；点击转发 queueRetry
+    c.addFiles([new File(['x'], 'bad.png', { type: 'image/png' })])
+    c.files.value = c.files.value.map((f) => ({ ...f, status: 'failed' as const, message: 'boom' }))
+    await nextTick()
+    await w.find('.retry').trigger('click')
+    expect(w.emitted('queueRetry')![0]).toEqual([0])
   })
 })
 

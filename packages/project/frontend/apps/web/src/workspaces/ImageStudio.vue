@@ -107,7 +107,8 @@ const b64ReverseUrl = ref('')
 const previewUrl = ref('')
 const urlsToRevoke: string[] = []
 
-// 压缩试点对比（DEV-23）：最新结果属于当前压缩工具时，提供「后」图 URL
+// 对比（DEV-23 起压缩试点，DEV-24 泛化到全部产出图片的内联工具）：
+// 最新结果属于当前工具时，提供「后」图 URL
 const compareAfterUrl = ref('')
 watch(
   [() => ctx.results.value[0], tool],
@@ -116,6 +117,7 @@ watch(
   },
   { immediate: true },
 )
+const comparable = computed(() => ['compress', 'convert', 'resize', 'exif'].includes(k.value))
 
 function makeUrl(blob: Blob): string {
   return trackObjectUrl(URL.createObjectURL(blob))
@@ -182,6 +184,18 @@ const runLabel = computed(() =>
 /* ---- 运行当前内联工具的处理 ---- */
 let aborter: AbortController | null = null
 
+/** 当前内联工具的 op 与参数（run 与 retry 共用，DEV-24） */
+function opAndParams(): { op: 'compress' | 'convert' | 'adjust' | 'clearExif'; params: Record<string, unknown> } {
+  const op = k.value === 'exif' ? 'clearExif' : k.value === 'resize' ? 'adjust' : k.value
+  const params =
+    k.value === 'compress'
+      ? { compress: { quality: quality.value, format: compressFormat.value } }
+      : k.value === 'convert'
+        ? { convert: { format: convertFormat.value } }
+        : { adjust: adjustParams() }
+  return { op: op as 'compress' | 'convert' | 'adjust' | 'clearExif', params }
+}
+
 async function run(): Promise<void> {
   if (busy.value || !files.value.length || !isInline.value) return
   if (k.value === 'info' || k.value === 'base64') {
@@ -193,15 +207,9 @@ async function run(): Promise<void> {
   aborter = new AbortController()
   const list: MediaFileItem[] = files.value.map((f) => ({ ...f, status: 'pending' as const, result: undefined }))
   files.value = list
-  const op = k.value === 'exif' ? 'clearExif' : k.value === 'resize' ? 'adjust' : k.value
-  const params =
-    k.value === 'compress'
-      ? { compress: { quality: quality.value, format: compressFormat.value } }
-      : k.value === 'convert'
-        ? { convert: { format: convertFormat.value } }
-        : { adjust: adjustParams() }
+  const { op, params } = opAndParams()
   try {
-    await runImageBatch(op as 'compress' | 'convert' | 'adjust' | 'clearExif', list.map((f) => f.file), params, {
+    await runImageBatch(op, list.map((f) => f.file), params, {
       signal: aborter.signal,
       onItemStart: (i, total, name) => {
         progress.value = `处理中 ${i + 1}/${total}：${name}`
@@ -235,6 +243,37 @@ async function run(): Promise<void> {
 function cancel(): void {
   aborter?.abort()
   files.value = files.value.map((f) => (f.status === 'pending' || f.status === 'running' ? { ...f, status: 'cancelled' } : f))
+}
+
+/* ---- 队列重试（DEV-24）：仅重跑单个失败/取消项，成功项不动 ---- */
+async function retryItem(index: number): Promise<void> {
+  if (busy.value || !isInline.value) return
+  const item = files.value[index]
+  if (!item || (item.status !== 'failed' && item.status !== 'cancelled')) return
+  err.value = ''
+  busy.value = true
+  aborter = new AbortController()
+  const { op, params } = opAndParams()
+  const patch = (status: MediaFileItem['status'], extra?: Partial<MediaFileItem>): void => {
+    files.value = files.value.map((f, i) => (i === index ? { ...f, status, ...extra } : f))
+  }
+  try {
+    await runImageBatch(op, [item.file], params, {
+      signal: aborter.signal,
+      onItemStart: () => patch('running'),
+      onItemDone: (_i, r) => {
+        patch('done', { result: r, message: undefined })
+        ctx.emitResults([
+          { name: r.outName, blob: r.blob, note: `${fmtBytes(r.inputBytes)} → ${fmtBytes(r.outputBytes)}`, toolId: tool.value.id },
+        ])
+      },
+      onItemError: (_i, _name, message) => patch('failed', { message }),
+    })
+    progress.value = `重试完成：${item.file.name}`
+  } finally {
+    busy.value = false
+    aborter = null
+  }
 }
 
 /* ---- info / exif：读当前文件 ---- */
@@ -337,16 +376,18 @@ const hasGps = computed(() => Boolean(meta.value?.exif?.gps?.present))
     :caption="caps ? `本地处理 · 不上传 ｜ 可编码：${caps.encode.map((m) => m.replace('image/', '')).join(' / ')}` : '本地处理 · 不上传'"
     @navigate="navigate"
     @cancel="cancel"
+    :queue-retryable="true"
+    @queue-retry="retryItem"
   >
     <template #stage>
         <!-- 预览 -->
         <section class="preview">
           <BeforeAfterStage
-            v-if="k === 'compress' && previewUrl && compareAfterUrl"
+            v-if="comparable && previewUrl && compareAfterUrl"
             :before-src="previewUrl"
             :after-src="compareAfterUrl"
             before-label="原图"
-            after-label="压缩后"
+            after-label="处理后"
           />
           <template v-else>
             <img v-if="previewUrl" :src="previewUrl" alt="原图预览" class="origin" />

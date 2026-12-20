@@ -72,6 +72,7 @@ watch(
           :class="{ active: t.id === tool.id }"
           type="button"
           :title="t.subtitle"
+          :aria-current="t.id === tool.id ? 'true' : undefined"
           @click="emit('navigate', t.id)"
         >
           <span class="icon" aria-hidden="true">{{ t.icon }}</span>

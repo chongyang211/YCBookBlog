@@ -44,7 +44,7 @@ const summary = computed(() => {
   <section v-if="visible" class="queue" aria-label="处理队列">
     <header class="head">
       <h3 class="title">队列（{{ props.items.length }}）</h3>
-      <span v-if="summary" class="summary">{{ summary }}</span>
+      <span v-if="summary" class="summary" aria-live="polite">{{ summary }}</span>
       <span v-else-if="props.progress" class="summary">{{ props.progress }}</span>
     </header>
     <ul class="list">

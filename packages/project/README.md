@@ -214,6 +214,15 @@
   指标带。零新依赖、核心零改动。vitest 369/369（+14）、ctest 229/229、
   build 门禁全绿（入口 297.3KB，新壳在工作台懒加载 chunk）。真机双壳
   冒烟留用户。
+- **DEV-24 媒体工作台 UI 重设计·三族迁移与收尾已实施（2026-12-20，spec
+  `specs/DEV-24.媒体工作台UI重设计·三族迁移与收尾.md`，未 commit；范围
+  收敛口径）**：结果带对比从压缩试点泛化到 compress/convert/resize/exif
+  （标签「原图/处理后」）；图片工坊队列逐项重试接线（QueuePanel retry →
+  MediaWorkbench 转发 → 单失败项重跑，成功项不动）；可访问性增量（两壳
+  导航 `aria-current`、队列汇总 `aria-live`）。两项挂起待用户真机冒烟拍板：
+  ①18 个懒加载 Tab 维持新壳主栏卡片形态（拆分属二阶段优化）；②
+  `StudioShell` 退场（新壳未经真机验证前保留回退路径）。vitest 369/369、
+  ctest 229/229、build 门禁全绿（入口 297.3KB）。
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -255,6 +264,7 @@ project/
 │  └─ DEV-21.媒体分类体系与命名整理.md      # implemented（V4-A：四槽位 MediaSlot + 固定组序 + 槽位展示名覆盖；trim/crop/merge/resize 去歧义标题，plan/05 第一期）
 │  └─ DEV-22.媒体质量基线与黄金夹具.md      # implemented（V4-B：fixtures/media 黄金夹具 + ctest/vitest 夹具回归 + errors.ts 12 码初稿 + Node/浏览器基准 + quality/ 报告模板）
 │  └─ DEV-23.媒体工作台UI重设计·布局原语与新壳.md  # implemented（V4-C：七原语 + MediaWorkbench 新壳 + StudioShell 槽位契约双轨 + 图片压缩试点，plan/05 Phase 1）
+│  └─ DEV-24.媒体工作台UI重设计·三族迁移与收尾.md  # implemented（V4-D：对比泛化 + 队列逐项重试 + aria 增量；Tab 拆分与壳退场挂起待冒烟拍板）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/

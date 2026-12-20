@@ -93,6 +93,7 @@ function toggleGroup(slot: string): void {
           :class="{ active: t.id === props.activeId }"
           type="button"
           :title="t.subtitle"
+          :aria-current="t.id === props.activeId ? 'true' : undefined"
           @click="emit('navigate', t.id)"
         >
           <span class="icon" aria-hidden="true">{{ t.icon }}</span>
