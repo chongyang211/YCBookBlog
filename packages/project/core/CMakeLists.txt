@@ -99,8 +99,12 @@ if(BOX_BUILD_TESTS)
         tests/json_convert_test.cpp
         tests/p0_tools_test.cpp
         tests/p1_tools_test.cpp
-        tests/media_inspect_test.cpp)
+        tests/media_inspect_test.cpp
+    tests/media_fixtures_test.cpp)
     target_link_libraries(box_tests PRIVATE box_core GTest::gtest_main)
+    # 共享黄金夹具目录（packages/project/fixtures/media，与 vitest 共用）
+    target_compile_definitions(box_tests PRIVATE
+        BOX_MEDIA_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../fixtures/media")
     include(GoogleTest)
     gtest_discover_tests(box_tests)
 

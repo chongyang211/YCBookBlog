@@ -8,6 +8,8 @@
     "build": "vue-tsc --noEmit && vite build && npm run check:bundle",
     "test": "vitest run",
     "check:bundle": "node scripts/check-bundle.mjs",
+    "gen:fixtures": "node scripts/gen-media-fixtures.mjs",
+    "bench:media": "vite-node scripts/bench-media.ts",
     "preview": "vite preview",
     "tauri": "tauri",
     "desktop:dev": "tauri dev",

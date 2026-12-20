@@ -1,0 +1,60 @@
+{
+  "schema": "quality/baseline-node/v1",
+  "date": "2026-12-20T03:40:39.798Z",
+  "env": {
+    "node": "v22.23.5",
+    "platform": "darwin-arm64",
+    "cpuModel": "未记录（可经 BENCH_CPU 注入）"
+  },
+  "disclaimer": "基线不设硬门禁（plan/05 决策 5）；数值仅供跨版本对比，机器差异以本行 env 为准",
+  "results": [
+    {
+      "name": "resampleLinear 48k→8k 60s 立体声",
+      "unit": "ms",
+      "rounds": 5,
+      "meanMs": 2.1929,
+      "opsPerSec": 456,
+      "note": "音频变速/提取路径的线性插值重采样"
+    },
+    {
+      "name": "computePeaks 60s 立体声 → 2000 桶",
+      "unit": "ms",
+      "rounds": 20,
+      "meanMs": 5.7512,
+      "opsPerSec": 173.9,
+      "note": "波形渲染分桶"
+    },
+    {
+      "name": "encodeWavBytes 60s 单声道 16-bit",
+      "unit": "ms",
+      "rounds": 10,
+      "meanMs": 47.6229,
+      "opsPerSec": 21,
+      "note": "WAV 导出封装（含量化）"
+    },
+    {
+      "name": "grayscale 单遍像素循环 1920×1080",
+      "unit": "ms",
+      "rounds": 20,
+      "meanMs": 3.7483,
+      "opsPerSec": 266.8,
+      "note": "像素级单遍遍历参考实现（滤镜类上界估计）"
+    },
+    {
+      "name": "normCropRect 100 万次",
+      "unit": "ms",
+      "rounds": 3,
+      "meanMs": 9.3712,
+      "opsPerSec": 106.7,
+      "note": "裁剪矩形归一化（纯数值）"
+    },
+    {
+      "name": "gifEstimateBytes/bitrateForTargetSize 各 100 万次",
+      "unit": "ms",
+      "rounds": 3,
+      "meanMs": 38.5445,
+      "opsPerSec": 25.9,
+      "note": "预估与码率换算（纯数值）"
+    }
+  ]
+}

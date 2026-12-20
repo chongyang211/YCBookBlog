@@ -1,0 +1,155 @@
+{
+  "generatedBy": "frontend/apps/web/scripts/gen-media-fixtures.mjs",
+  "fixtures": [
+    {
+      "file": "png-8x8-rgba.png",
+      "bytes": 324,
+      "sha256": "4dd933dbb2aacbb9cdb3ce5de1546ad472070ad81c53622f07dfd4354e747968",
+      "expect": {
+        "format": "png",
+        "mime": "image/png",
+        "width": 8,
+        "height": 8,
+        "bit_depth": 8,
+        "has_alpha": true
+      }
+    },
+    {
+      "file": "png-4x2-gray.png",
+      "bytes": 75,
+      "sha256": "5b14e5692ce1c5ab68d625b8c062aed574dba12f47812ce8e833010537d5bc5a",
+      "expect": {
+        "format": "png",
+        "mime": "image/png",
+        "width": 4,
+        "height": 2,
+        "bit_depth": 8
+      }
+    },
+    {
+      "file": "png-truncated.png",
+      "bytes": 22,
+      "sha256": "ab4bb254fb3749cd79b2d7edbdef30a4a3ed709b891844975820b7470dc01bf5",
+      "negative": true
+    },
+    {
+      "file": "jpeg-16x16.jpg",
+      "bytes": 189,
+      "sha256": "1da044ca2ce2f60ccbbfd5e0d772e5f3829713f24ee551433575dbfd16d72537",
+      "expect": {
+        "format": "jpeg",
+        "mime": "image/jpeg",
+        "width": 16,
+        "height": 16,
+        "bit_depth": 8
+      }
+    },
+    {
+      "file": "jpeg-truncated.jpg",
+      "bytes": 55,
+      "sha256": "303d13bff016f02c68bce6709874cf1722706aa28bcb80579cc3636f0155208e",
+      "negative": true
+    },
+    {
+      "file": "gif-2x2.gif",
+      "bytes": 35,
+      "sha256": "0eafecd911954dda63e032d28cebe4a5492a8a939ee80d16a17541454cef2b07",
+      "expect": {
+        "format": "gif",
+        "mime": "image/gif",
+        "width": 2,
+        "height": 2,
+        "frames": 1
+      }
+    },
+    {
+      "file": "gif-anim-3f.gif",
+      "bytes": 108,
+      "sha256": "250aa5cde5edf6872def37a3eebb32e1cddbf31f06e64ebe3143d4c1696bb83f",
+      "expect": {
+        "format": "gif",
+        "mime": "image/gif",
+        "width": 2,
+        "height": 2,
+        "frames": 3,
+        "animated": true
+      }
+    },
+    {
+      "file": "bmp-3x2-24.bmp",
+      "bytes": 78,
+      "sha256": "8bcb8a30858ecb380654dba0e4c20b236bb40ebbd38b5b26584c970f8e73ec6c",
+      "expect": {
+        "format": "bmp",
+        "mime": "image/bmp",
+        "width": 3,
+        "height": 2,
+        "bit_depth": 24
+      }
+    },
+    {
+      "file": "bmp-topdown.bmp",
+      "bytes": 78,
+      "sha256": "949f2ddf1edc7efb4706d9bc3627b57437d7e6fb611705f55f6fa64bb7734ac7",
+      "expect": {
+        "format": "bmp",
+        "mime": "image/bmp",
+        "width": 3,
+        "height": -2,
+        "bit_depth": 24
+      }
+    },
+    {
+      "file": "webp-vp8l.webp",
+      "bytes": 26,
+      "sha256": "a07f560a5dc6ce3eebd8350ced7a269747cce5e66ebc2482126703222bb1f5a3",
+      "expect": {
+        "format": "webp",
+        "mime": "image/webp",
+        "width": 8,
+        "height": 8,
+        "has_alpha": true
+      }
+    },
+    {
+      "file": "webp-vp8x.webp",
+      "bytes": 30,
+      "sha256": "804b1cdc742ecd75c3a9af2bbc5c0b77a384093cb89385ea9f6a7978ab7bc561",
+      "expect": {
+        "format": "webp",
+        "mime": "image/webp",
+        "width": 10,
+        "height": 6,
+        "has_alpha": true,
+        "icc_present": true,
+        "exif_present": true
+      }
+    },
+    {
+      "file": "avif-8x4.avif",
+      "bytes": 56,
+      "sha256": "e61978526da2db1beef5f8e6245569edef65e61c8a6ab65bce150122dc567b35",
+      "expect": {
+        "format": "avif",
+        "mime": "image/avif",
+        "width": 8,
+        "height": 4
+      }
+    },
+    {
+      "file": "tiff-minimal.tiff",
+      "bytes": 14,
+      "sha256": "5b8de6f08055194ef790df081c2b76fa7920469750fd5ff47e6a209a7b3c716a",
+      "expect": {
+        "format": "tiff",
+        "mime": "image/tiff"
+      }
+    },
+    {
+      "file": "garbage.bin",
+      "bytes": 71,
+      "sha256": "7eacb30d82834e2e626e2e08d2adf93449e7950af86614e98d87df79e3948658",
+      "negative": true
+    }
+  ]
+}
