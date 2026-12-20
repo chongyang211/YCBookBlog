@@ -179,6 +179,17 @@
   未生效的问题，并把窄屏导航改为紧凑换行。vitest 346/346（+36）、ctest
   227/227、build 门禁全绿（入口 297.3KB ≤300KB，距上限 2.7KB）。真实文件
   全流程手测留用户。
+- **DEV-21 媒体分类体系与命名整理已实施（2026-12-20，spec
+  `specs/DEV-21.媒体分类体系与命名整理.md`，未 commit；plan/05 V4-A 第一期）**：
+  四槽位分类落地——`media/core/registry.ts` 引入 `MediaSlot`（basic/beautify/
+  info/generate）联合类型与 `MEDIA_SLOT_ORDER` 固定组序，三族 `tools.ts` 的
+  group 改槽位值并由 `*_SLOT_LABELS` 覆盖展示名（图片「画质与美化」/ 音频
+  「音质与效果」/ 视频「画面与美化」），`groupTools` 按槽位序聚合（空槽位不
+  出现、组内保持注册顺序）；命名去歧义——视频 trim「时长裁剪」/ crop「画面
+  裁剪」、音频 merge「合并」、图片 resize「缩放裁剪」，三张工坊入口卡
+  subtitle 同步；工具 id 全部不变，深链/历史/预设零迁移。零新依赖、核心零
+  改动。vitest 349/349（+3）、ctest 227/227、build 门禁全绿（入口
+  297.2KB ≤300KB 持平）。
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -217,6 +228,7 @@ project/
 │  ├─ DEV-18.视频工坊P1.md                  # implemented（V3-E：画面/GIF/变速/水印/雪碧图/分段切割，帧变换管线 + gifenc，manifest 30 条）
 │  └─ DEV-19.媒体工坊信息架构与架构重构.md  # implemented（V3-F：分类页三张工坊入口卡 + 工具可搜直达、media/ 共享层、注册表驱动、统一文件槽与结果区）
 │  └─ DEV-20.媒体P2与商业化打磨.md          # implemented（V3-G：预设系统 + 粘贴导入 + 媒体结果占用治理；动图拆帧/合成 GIF/相似图检测/图片对比/锐化/ID3 写回；manifest 媒体宿主 43 条）
+│  └─ DEV-21.媒体分类体系与命名整理.md      # implemented（V4-A：四槽位 MediaSlot + 固定组序 + 槽位展示名覆盖；trim/crop/merge/resize 去歧义标题，plan/05 第一期）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/

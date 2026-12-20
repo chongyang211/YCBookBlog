@@ -151,19 +151,19 @@ function studioModule(id: string, title: string, subtitle: string, icon: string,
 
 /** 图片工坊入口 + 工具（14 条工具，均隐藏） */
 export const mediaModules: BoxModule[] = [
-  studioModule(IMAGE_STUDIO_ID, '图片工坊', '压缩 / 转换 / 调整 / EXIF / 滤镜 / 水印 / 图标 / 拼图 / 切图 / 取色 / SVG，本地处理不上传', '🖼️', 'image-studio', '工坊'),
+  studioModule(IMAGE_STUDIO_ID, '图片工坊', '压缩 / 转换 / 缩放裁剪 / EXIF / 滤镜 / 水印 / 图标 / 拼图 / 切图 / 取色 / SVG，本地处理不上传', '🖼️', 'image-studio', '工坊'),
   ...toolModules(imageTools, 'image-studio', '图片工坊', 'media.canvas'),
 ]
 
 /** 音频工坊入口 + 工具（10 条工具，均隐藏） */
 export const audioModules: BoxModule[] = [
-  studioModule(AUDIO_STUDIO_ID, '音频工坊', '转换 / 裁剪 / 拼接 / 音量 / 提取 / 变速 / 混音 / 静音切分 / 标签 / 铃声', '🎵', 'audio-studio', '工坊'),
+  studioModule(AUDIO_STUDIO_ID, '音频工坊', '转换 / 裁剪 / 合并 / 音量 / 提取 / 变速 / 混音 / 静音切分 / 标签 / 铃声', '🎵', 'audio-studio', '工坊'),
   ...toolModules(audioTools, 'audio-studio', '音频工坊', 'media.audio'),
 ]
 
 /** 视频工坊入口 + 工具（13 条工具，均隐藏） */
 export const videoModules: BoxModule[] = [
-  studioModule(VIDEO_STUDIO_ID, '视频工坊', '转换 / 裁剪 / 合并 / 压缩 / 截帧 / 去音轨 / 画面 / GIF / 变速 / 水印 / 雪碧图 / 分段切割', '🎞️', 'video-studio', '工坊'),
+  studioModule(VIDEO_STUDIO_ID, '视频工坊', '转换 / 时长裁剪 / 合并 / 压缩 / 截帧 / 去音轨 / 画面裁剪 / GIF / 变速 / 水印 / 雪碧图 / 分段切割', '🎞️', 'video-studio', '工坊'),
   ...toolModules(videoTools, 'video-studio', '视频工坊', 'media.video'),
 ]
 

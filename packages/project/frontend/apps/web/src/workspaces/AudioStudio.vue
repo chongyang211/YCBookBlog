@@ -18,7 +18,7 @@ import { runAudioOp, validateAudioParams } from './audio-studio/engine/operation
 import { fmtDuration, MAX_GAP_MS, SAMPLE_RATES, type AudioOp } from './audio-studio/engine/types'
 import { pushHistory } from './audio-studio/store'
 import { makeExampleAudio } from './audio-studio/examples'
-import { AUDIO_DEFAULT_TOOL, AUDIO_STUDIO_ID, audioTools } from './audio-studio/tools'
+import { AUDIO_DEFAULT_TOOL, AUDIO_SLOT_LABELS, AUDIO_STUDIO_ID, audioTools } from './audio-studio/tools'
 import WaveformCanvas from './audio-studio/WaveformCanvas.vue'
 import TransportBar from './audio-studio/TransportBar.vue'
 
@@ -309,6 +309,7 @@ const runLabel = computed(() => (k.value === 'merge' ? `拼接 ${files.value.len
 <template>
   <StudioShell
     :tools="audioTools"
+    :slot-labels="AUDIO_SLOT_LABELS"
     :context="ctx"
     :module-id="module.id"
     :default-tool-id="AUDIO_DEFAULT_TOOL"

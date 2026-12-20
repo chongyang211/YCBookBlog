@@ -19,7 +19,7 @@ import { validateVideoParams, shouldRunInWorker } from './video-studio/engine/op
 import { fmtDuration, type VideoOp, type VideoFileMeta } from './video-studio/engine/types'
 import { pushHistory } from './video-studio/store'
 import { canRecordSampleVideo, makeSampleVideo } from './video-studio/examples'
-import { VIDEO_DEFAULT_TOOL, VIDEO_STUDIO_ID, videoTools } from './video-studio/tools'
+import { VIDEO_DEFAULT_TOOL, VIDEO_SLOT_LABELS, VIDEO_STUDIO_ID, videoTools } from './video-studio/tools'
 import type { PeakBucket } from './audio-studio/engine/waveform'
 import Filmstrip from './video-studio/Filmstrip.vue'
 import WaveformCanvas from './audio-studio/WaveformCanvas.vue'
@@ -366,6 +366,7 @@ const runLabel = computed(() => (k.value === 'merge' ? `合并 ${files.value.len
 <template>
   <StudioShell
     :tools="videoTools"
+    :slot-labels="VIDEO_SLOT_LABELS"
     :context="ctx"
     :module-id="module.id"
     :default-tool-id="VIDEO_DEFAULT_TOOL"

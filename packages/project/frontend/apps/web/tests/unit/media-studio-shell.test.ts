@@ -1,13 +1,13 @@
 // DEV-19 媒体共享层：工具注册表 / 统一文件上下文 / 历史工厂 / manifest 收敛
 import { beforeEach, describe, expect, it } from 'vitest'
-import { duplicateToolIds, groupTools, resolveTool } from '../../src/media/core/registry'
+import { duplicateToolIds, groupTools, MEDIA_SLOT_LABELS, MEDIA_SLOT_ORDER, resolveTool } from '../../src/media/core/registry'
 import { baseName, derivedName } from '../../src/media/core/download'
 import { fmtBytes } from '../../src/media/core/format'
 import { createHistoryStore, type HistoryItem } from '../../src/media/core/history'
 import { createMediaContext } from '../../src/media/core/context'
-import { audioTools, AUDIO_DEFAULT_TOOL, AUDIO_STUDIO_ID } from '../../src/workspaces/audio-studio/tools'
-import { imageTools, IMAGE_DEFAULT_TOOL, IMAGE_STUDIO_ID } from '../../src/workspaces/image-studio/tools'
-import { videoTools, VIDEO_DEFAULT_TOOL, VIDEO_STUDIO_ID } from '../../src/workspaces/video-studio/tools'
+import { audioTools, AUDIO_DEFAULT_TOOL, AUDIO_SLOT_LABELS, AUDIO_STUDIO_ID } from '../../src/workspaces/audio-studio/tools'
+import { imageTools, IMAGE_DEFAULT_TOOL, IMAGE_SLOT_LABELS, IMAGE_STUDIO_ID } from '../../src/workspaces/image-studio/tools'
+import { videoTools, VIDEO_DEFAULT_TOOL, VIDEO_SLOT_LABELS, VIDEO_STUDIO_ID } from '../../src/workspaces/video-studio/tools'
 import { readHistory as readAudio, pushHistory as pushAudio, clearHistory as clearAudio } from '../../src/workspaces/audio-studio/store'
 import { readHistory as readVideo, pushHistory as pushVideo, clearHistory as clearVideo } from '../../src/workspaces/video-studio/store'
 
@@ -30,16 +30,90 @@ describe('media/core/registry', () => {
     }
   })
 
-  it('groupTools 按注册顺序聚合分组', () => {
+  it('groupTools 按槽位固定顺序聚合，空槽位不出现，同槽内保持输入顺序', () => {
     const groups = groupTools([
-      { id: 'a', title: 'A', subtitle: '', icon: '', group: 'G1' },
-      { id: 'b', title: 'B', subtitle: '', icon: '', group: 'G2' },
-      { id: 'c', title: 'C', subtitle: '', icon: '', group: 'G1' },
+      { id: 'a', title: 'A', subtitle: '', icon: '', group: 'generate' },
+      { id: 'b', title: 'B', subtitle: '', icon: '', group: 'basic' },
+      { id: 'c', title: 'C', subtitle: '', icon: '', group: 'generate' },
+      { id: 'd', title: 'D', subtitle: '', icon: '', group: 'basic' },
+      { id: 'e', title: 'E', subtitle: '', icon: '', group: 'beautify' },
     ])
-    expect(groups.map((g) => [g.group, g.tools.map((t) => t.id)])).toEqual([
-      ['G1', ['a', 'c']],
-      ['G2', ['b']],
+    expect(groups.map((g) => [g.slot, g.label, g.tools.map((t) => t.id)])).toEqual([
+      ['basic', MEDIA_SLOT_LABELS.basic, ['b', 'd']],
+      ['beautify', MEDIA_SLOT_LABELS.beautify, ['e']],
+      ['generate', MEDIA_SLOT_LABELS.generate, ['a', 'c']],
     ])
+    expect(groups.some((g) => g.slot === 'info')).toBe(false)
+  })
+
+  it('groupTools 槽位展示名可被族内覆盖（未覆盖回落默认名）', () => {
+    const groups = groupTools(
+      [
+        { id: 'x', title: 'X', subtitle: '', icon: '', group: 'info' },
+        { id: 'y', title: 'Y', subtitle: '', icon: '', group: 'beautify' },
+      ],
+      { beautify: '画面与美化' },
+    )
+    expect(groups.map((g) => g.label)).toEqual(['画面与美化', '信息与数据'])
+  })
+
+  it('DEV-21：三族每个工具的 group 都属于四槽位，槽位顺序与展示名固定', () => {
+    for (const tools of [imageTools, audioTools, videoTools]) {
+      for (const t of tools) expect(MEDIA_SLOT_ORDER).toContain(t.group)
+    }
+    expect(groupTools(imageTools, IMAGE_SLOT_LABELS).map((g) => g.label)).toEqual([
+      '基础处理', '画质与美化', '信息与数据', '生成与拆分',
+    ])
+    expect(groupTools(audioTools, AUDIO_SLOT_LABELS).map((g) => g.label)).toEqual([
+      '基础处理', '音质与效果', '信息与数据', '生成与拆分',
+    ])
+    // 视频信息与数据槽位当前空缺，不出现
+    expect(groupTools(videoTools, VIDEO_SLOT_LABELS).map((g) => [g.slot, g.label])).toEqual([
+      ['basic', '基础处理'],
+      ['beautify', '画面与美化'],
+      ['generate', '生成与拆分'],
+    ])
+  })
+
+  it('DEV-21：槽位归属与去歧义标题', () => {
+    const slotOf = (tools: typeof imageTools, id: string) => tools.find((t) => t.id === id)?.group
+    expect(slotOf(imageTools, 'media.image.compress')).toBe('basic')
+    expect(slotOf(imageTools, 'media.image.resize')).toBe('basic')
+    expect(slotOf(imageTools, 'media.image.filter')).toBe('beautify')
+    expect(slotOf(imageTools, 'media.image.watermark')).toBe('beautify')
+    expect(slotOf(imageTools, 'media.image.exif')).toBe('info')
+    expect(slotOf(imageTools, 'media.image.info')).toBe('info')
+    expect(slotOf(imageTools, 'media.image.palette')).toBe('info')
+    expect(slotOf(imageTools, 'media.image.similar')).toBe('info')
+    expect(slotOf(imageTools, 'media.image.diff')).toBe('info')
+    expect(slotOf(imageTools, 'media.image.favicon')).toBe('generate')
+    expect(slotOf(imageTools, 'media.image.collage')).toBe('generate')
+    expect(slotOf(imageTools, 'media.image.split')).toBe('generate')
+    expect(slotOf(imageTools, 'media.image.animate')).toBe('generate')
+
+    expect(slotOf(audioTools, 'media.audio.convert')).toBe('basic')
+    expect(slotOf(audioTools, 'media.audio.trim')).toBe('basic')
+    expect(slotOf(audioTools, 'media.audio.merge')).toBe('basic')
+    expect(slotOf(audioTools, 'media.audio.volume')).toBe('beautify')
+    expect(slotOf(audioTools, 'media.audio.mix')).toBe('beautify')
+    expect(slotOf(audioTools, 'media.audio.tag')).toBe('info')
+    expect(slotOf(audioTools, 'media.audio.silence')).toBe('generate')
+    expect(slotOf(audioTools, 'media.audio.ringtone')).toBe('generate')
+
+    expect(slotOf(videoTools, 'media.video.convert')).toBe('basic')
+    expect(slotOf(videoTools, 'media.video.trim')).toBe('basic')
+    expect(slotOf(videoTools, 'media.video.speed')).toBe('basic')
+    expect(slotOf(videoTools, 'media.video.crop')).toBe('beautify')
+    expect(slotOf(videoTools, 'media.video.resize')).toBe('beautify')
+    expect(slotOf(videoTools, 'media.video.watermark')).toBe('beautify')
+    expect(slotOf(videoTools, 'media.video.gif')).toBe('generate')
+    expect(slotOf(videoTools, 'media.video.frame')).toBe('generate')
+
+    const titleOf = (tools: typeof imageTools, id: string) => tools.find((t) => t.id === id)?.title
+    expect(titleOf(imageTools, 'media.image.resize')).toBe('缩放裁剪')
+    expect(titleOf(audioTools, 'media.audio.merge')).toBe('合并')
+    expect(titleOf(videoTools, 'media.video.trim')).toBe('时长裁剪')
+    expect(titleOf(videoTools, 'media.video.crop')).toBe('画面裁剪')
   })
 
   it('resolveTool：入口卡 id / 未知 id 回落默认工具', () => {

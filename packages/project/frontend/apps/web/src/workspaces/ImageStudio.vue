@@ -16,7 +16,7 @@ import { usePresetBridge } from '../media/core/preset-bridge'
 import { defaultAdjust, fileToDataUrl, inspectImage, runImageBatch } from './image-studio/engine/image'
 import { probeImageCaps } from './image-studio/engine/capabilities'
 import type { ImageCaps, ImageMeta, ImageResultItem } from './image-studio/engine/types'
-import { IMAGE_DEFAULT_TOOL, IMAGE_STUDIO_ID, imageTools } from './image-studio/tools'
+import { IMAGE_DEFAULT_TOOL, IMAGE_SLOT_LABELS, IMAGE_STUDIO_ID, imageTools } from './image-studio/tools'
 import CropOverlay from './image-studio/CropOverlay.vue'
 
 const props = defineProps<{ module: BoxModule }>()
@@ -306,6 +306,7 @@ const hasGps = computed(() => Boolean(meta.value?.exif?.gps?.present))
 <template>
   <StudioShell
     :tools="imageTools"
+    :slot-labels="IMAGE_SLOT_LABELS"
     :context="ctx"
     :module-id="module.id"
     :default-tool-id="IMAGE_DEFAULT_TOOL"
