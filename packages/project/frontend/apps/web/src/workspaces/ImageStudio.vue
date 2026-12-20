@@ -3,11 +3,14 @@
 // 内联工具（压缩/转换/调整/EXIF 清除/信息/Base64）沿用 DEV-13 批量口径：顺序批量、单项失败隔离、可取消
 // 独立工具（滤镜/水印/图标/拼图/切图/取色/SVG）在 tools.ts 注册并懒加载（DEV-19）
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import type { BoxModule } from 'box-bridge'
 import { Button, EmptyState, ErrorPanel, Input, Select, Slider, Switch, useToast } from 'box-ui'
 import { getBox } from '../box/loader'
 import StudioShell from '../media/components/StudioShell.vue'
+import MediaWorkbench from '../media/components/workbench/MediaWorkbench.vue'
+import BeforeAfterStage from '../media/components/workbench/BeforeAfterStage.vue'
+import { applyWorkbenchQuery, useWorkbenchFlag } from '../media/core/workbench-flag'
 import { createMediaContext, type MediaFileItem } from '../media/core/context'
 import { fmtBytes } from '../media/core/format'
 import { resolveTool } from '../media/core/registry'
@@ -21,7 +24,13 @@ import CropOverlay from './image-studio/CropOverlay.vue'
 
 const props = defineProps<{ module: BoxModule }>()
 const router = useRouter()
+const route = useRoute()
 const toast = useToast()
+
+/* ---- 新旧壳切换（DEV-23）：?wb=1 一次性写入，之后由开关/localStorage 决定 ---- */
+applyWorkbenchQuery(route.query as Record<string, unknown>)
+const wb = useWorkbenchFlag()
+const shell = computed(() => (wb.value ? MediaWorkbench : StudioShell))
 
 function toastOk(text: string): void {
   toast.push(text, 'success')
@@ -97,6 +106,16 @@ const b64ReverseUrl = ref('')
 // 预览
 const previewUrl = ref('')
 const urlsToRevoke: string[] = []
+
+// 压缩试点对比（DEV-23）：最新结果属于当前压缩工具时，提供「后」图 URL
+const compareAfterUrl = ref('')
+watch(
+  [() => ctx.results.value[0], tool],
+  ([r, t]) => {
+    compareAfterUrl.value = r && t && r.toolId === t.id ? makeUrl(r.blob) : ''
+  },
+  { immediate: true },
+)
 
 function makeUrl(blob: Blob): string {
   return trackObjectUrl(URL.createObjectURL(blob))
@@ -304,7 +323,7 @@ const hasGps = computed(() => Boolean(meta.value?.exif?.gps?.present))
 </script>
 
 <template>
-  <StudioShell
+  <component :is="shell"
     :tools="imageTools"
     :slot-labels="IMAGE_SLOT_LABELS"
     :context="ctx"
@@ -317,16 +336,27 @@ const hasGps = computed(() => Boolean(meta.value?.exif?.gps?.present))
     paste
     :caption="caps ? `本地处理 · 不上传 ｜ 可编码：${caps.encode.map((m) => m.replace('image/', '')).join(' / ')}` : '本地处理 · 不上传'"
     @navigate="navigate"
+    @cancel="cancel"
   >
-    <template v-if="isInline">
-      <div class="body">
+    <template #stage>
         <!-- 预览 -->
         <section class="preview">
-          <img v-if="previewUrl" :src="previewUrl" alt="原图预览" class="origin" />
-          <EmptyState v-else title="尚未选择图片" hint="拖入图片或点击上方选择文件，支持批量。" />
+          <BeforeAfterStage
+            v-if="k === 'compress' && previewUrl && compareAfterUrl"
+            :before-src="previewUrl"
+            :after-src="compareAfterUrl"
+            before-label="原图"
+            after-label="压缩后"
+          />
+          <template v-else>
+            <img v-if="previewUrl" :src="previewUrl" alt="原图预览" class="origin" />
+            <EmptyState v-else title="尚未选择图片" hint="拖入图片或点击上方选择文件，支持批量。" />
+          </template>
           <p v-if="totalSaving > 0" class="saving">体积变化：共节省 {{ fmtBytes(totalSaving) }}</p>
         </section>
+    </template>
 
+    <template #params>
         <!-- 参数 -->
         <aside class="params">
           <ErrorPanel v-if="err" tone="danger" title="处理失败" :detail="err" />
@@ -474,23 +504,11 @@ const hasGps = computed(() => Boolean(meta.value?.exif?.gps?.present))
             </div>
           </div>
         </aside>
-      </div>
     </template>
-  </StudioShell>
+  </component>
 </template>
 
 <style scoped>
-.body {
-  display: grid;
-  grid-template-columns: 1fr 320px;
-  gap: var(--space-3);
-  align-items: start;
-}
-@media (max-width: 960px) {
-  .body {
-    grid-template-columns: 1fr;
-  }
-}
 .preview {
   display: flex;
   flex-direction: column;

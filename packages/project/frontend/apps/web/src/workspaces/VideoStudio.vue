@@ -3,10 +3,12 @@
 // 内联工具（转换/去音轨/压缩/合并/裁剪/截帧）沿用 DEV-16 批量口径；独立工具（裁剪旋转/分辨率/水印/GIF/雪碧图/变速/分段切割）在 tools.ts 注册并懒加载（DEV-19）
 // 本地处理不上传；转封装优先（秒级），重编码走 Worker（media-client 分派）
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import type { BoxModule } from 'box-bridge'
 import { Button, EmptyState, ErrorPanel, Input, Select, Slider, Switch, useToast } from 'box-ui'
 import StudioShell from '../media/components/StudioShell.vue'
+import MediaWorkbench from '../media/components/workbench/MediaWorkbench.vue'
+import { applyWorkbenchQuery, useWorkbenchFlag } from '../media/core/workbench-flag'
 import { createMediaContext, type MediaFileItem } from '../media/core/context'
 import { fmtBytes } from '../media/core/format'
 import { resolveTool } from '../media/core/registry'
@@ -26,7 +28,13 @@ import WaveformCanvas from './audio-studio/WaveformCanvas.vue'
 
 const props = defineProps<{ module: BoxModule }>()
 const router = useRouter()
+const route = useRoute()
 const toast = useToast()
+
+/* ---- 新旧壳切换（DEV-23） ---- */
+applyWorkbenchQuery(route.query as Record<string, unknown>)
+const wb = useWorkbenchFlag()
+const shell = computed(() => (wb.value ? MediaWorkbench : StudioShell))
 
 function toastOk(text: string): void {
   toast.push(text, 'success')
@@ -364,7 +372,7 @@ const runLabel = computed(() => (k.value === 'merge' ? `合并 ${files.value.len
 </script>
 
 <template>
-  <StudioShell
+  <component :is="shell"
     :tools="videoTools"
     :slot-labels="VIDEO_SLOT_LABELS"
     :context="ctx"
@@ -377,13 +385,13 @@ const runLabel = computed(() => (k.value === 'merge' ? `合并 ${files.value.len
     :notice="degradeHint ?? undefined"
     caption="本地处理 · 不上传 ｜ 转封装秒级 · 重编码走 Worker"
     @navigate="navigate"
+    @cancel="cancel"
   >
     <template #examples>
       <Button v-if="exampleOk" variant="ghost" @click="addExample">示例视频 4s</Button>
     </template>
 
-    <template v-if="isInline">
-      <div class="body">
+    <template #stage>
         <!-- 预览：video + 胶片条 + 波形 -->
         <section class="preview">
           <template v-if="previewUrl">
@@ -409,7 +417,9 @@ const runLabel = computed(() => (k.value === 'merge' ? `合并 ${files.value.len
           <div v-else-if="previewBusy" class="placeholder"><p class="muted">读取视频信息…</p></div>
           <EmptyState v-else title="尚未选择视频" hint="拖入视频文件或点击上方选择；转封装与去音轨为秒级。" />
         </section>
+    </template>
 
+    <template #params>
     <!-- 右：参数 -->
     <aside class="params">
       <ErrorPanel v-if="err" tone="danger" title="处理失败" :detail="err" />
@@ -611,9 +621,8 @@ const runLabel = computed(() => (k.value === 'merge' ? `合并 ${files.value.len
       </div>
 
     </aside>
-      </div>
     </template>
-  </StudioShell>
+  </component>
 </template>
 
 <style scoped>

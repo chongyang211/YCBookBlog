@@ -201,6 +201,19 @@
   → `quality/baseline-node.json` 入库；DEV-only 浏览器基准页 `#/dev/bench`
   （生产构建零增量）；`quality/README.md` 报告模板与阈值草案（待 DEV-25/26
   实测回填）。零新依赖。
+- **DEV-23 媒体工作台 UI 重设计·布局原语与新壳已实施（2026-12-20，spec
+  `specs/DEV-23.媒体工作台UI重设计·布局原语与新壳.md`，未 commit；plan/05
+  Phase 1 第一步）**：七原语落地 `media/components/workbench/`（MediaWorkbench
+  新壳三栏+响应式降级 / WorkbenchNav 槽位分组折叠+最近使用 / PreviewStage
+  进度取消叠加 / BeforeAfterStage 滑块·并排·按住三模式对比 / ParamPanel /
+  ResultStrip 原→后指标带 / QueuePanel 批量队列五态）；**双轨兼容**——
+  StudioShell 增补 `#stage/#params` 槽位与新壳共享同一契约，三个工坊模板
+  手术后 `<component :is>` 动态切壳（槽位内容单源零复制），40 个工具双壳
+  可用（懒加载 Tab 以旧单栏卡片嵌新壳主栏，DEV-24 迁移）；开关 localStorage
+  `tb.workbench` + `?wb=1/0` + 新壳顶栏切回钮；图片压缩试点接齐对比/队列/
+  指标带。零新依赖、核心零改动。vitest 369/369（+14）、ctest 229/229、
+  build 门禁全绿（入口 297.3KB，新壳在工作台懒加载 chunk）。真机双壳
+  冒烟留用户。
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -241,6 +254,7 @@ project/
 │  └─ DEV-20.媒体P2与商业化打磨.md          # implemented（V3-G：预设系统 + 粘贴导入 + 媒体结果占用治理；动图拆帧/合成 GIF/相似图检测/图片对比/锐化/ID3 写回；manifest 媒体宿主 43 条）
 │  └─ DEV-21.媒体分类体系与命名整理.md      # implemented（V4-A：四槽位 MediaSlot + 固定组序 + 槽位展示名覆盖；trim/crop/merge/resize 去歧义标题，plan/05 第一期）
 │  └─ DEV-22.媒体质量基线与黄金夹具.md      # implemented（V4-B：fixtures/media 黄金夹具 + ctest/vitest 夹具回归 + errors.ts 12 码初稿 + Node/浏览器基准 + quality/ 报告模板）
+│  └─ DEV-23.媒体工作台UI重设计·布局原语与新壳.md  # implemented（V4-C：七原语 + MediaWorkbench 新壳 + StudioShell 槽位契约双轨 + 图片压缩试点，plan/05 Phase 1）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/

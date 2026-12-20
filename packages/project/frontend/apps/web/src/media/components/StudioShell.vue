@@ -94,6 +94,11 @@ watch(
         </header>
         <PresetBar :tool-id="tool.id" :context="props.context" />
         <component :is="lazyComponent" v-if="lazyComponent" />
+        <!-- DEV-23：内联工具的舞台/参数分栏（与 MediaWorkbench 共享槽位契约；.preview/.params 样式留在各 Studio） -->
+        <div v-else-if="$slots.stage || $slots.params" class="tool-body">
+          <section class="stage-area"><slot name="stage" /></section>
+          <aside class="params-area"><slot name="params" /></aside>
+        </div>
         <slot v-else />
       </section>
 
@@ -128,6 +133,12 @@ watch(
 .tool { display: flex; flex-direction: column; gap: var(--space-3); }
 .tool-head h2 { margin: 0; font-size: 15px; }
 .muted { color: var(--text-muted); font-size: 12px; margin: 0; }
+/* 舞台/参数两栏（DEV-23；内联工具槽位内容自带 .preview/.params 样式） */
+.tool-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-3); align-items: start; }
+.stage-area, .params-area { min-width: 0; }
+@media (max-width: 960px) {
+  .tool-body { grid-template-columns: 1fr; }
+}
 
 /* 窄屏规则必须放在基础规则之后：同选择器按书写顺序取胜，写在前面会被后面的基础规则覆盖 */
 @media (max-width: 960px) {

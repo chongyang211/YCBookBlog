@@ -3,7 +3,7 @@
 // 内联工具（转换/提取/裁剪/拼接/音量）沿用 DEV-14 批量口径；独立工具（变速/混音/静音切分/标签/铃声）在 tools.ts 注册并懒加载（DEV-19）
 // 本地处理不上传；P0 口径：主线程 WebAudio 解码 + WAV/MP3 输出（spec §8.1）
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import type { BoxModule } from 'box-bridge'
 import { Button, EmptyState, ErrorPanel, Input, Select, Slider, Switch, useToast } from 'box-ui'
 import StudioShell from '../media/components/StudioShell.vue'
@@ -12,6 +12,8 @@ import { fmtBytes } from '../media/core/format'
 import { resolveTool } from '../media/core/registry'
 import { registerMediaContext, trackObjectUrl } from '../media/core/resources'
 import { usePresetBridge } from '../media/core/preset-bridge'
+import MediaWorkbench from '../media/components/workbench/MediaWorkbench.vue'
+import { applyWorkbenchQuery, useWorkbenchFlag } from '../media/core/workbench-flag'
 import { decodeAudioBlob, hasWebAudio } from './audio-studio/engine/decode'
 import { computePeaks, type PeakBucket } from './audio-studio/engine/waveform'
 import { runAudioOp, validateAudioParams } from './audio-studio/engine/operations'
@@ -24,7 +26,13 @@ import TransportBar from './audio-studio/TransportBar.vue'
 
 const props = defineProps<{ module: BoxModule }>()
 const router = useRouter()
+const route = useRoute()
 const toast = useToast()
+
+/* ---- 新旧壳切换（DEV-23） ---- */
+applyWorkbenchQuery(route.query as Record<string, unknown>)
+const wb = useWorkbenchFlag()
+const shell = computed(() => (wb.value ? MediaWorkbench : StudioShell))
 
 function toastOk(text: string): void {
   toast.push(text, 'success')
@@ -307,7 +315,7 @@ const runLabel = computed(() => (k.value === 'merge' ? `拼接 ${files.value.len
 </script>
 
 <template>
-  <StudioShell
+  <component :is="shell"
     :tools="audioTools"
     :slot-labels="AUDIO_SLOT_LABELS"
     :context="ctx"
@@ -320,14 +328,14 @@ const runLabel = computed(() => (k.value === 'merge' ? `拼接 ${files.value.len
     :notice="webAudioOk ? undefined : '当前环境不支持 Web Audio 解码，处理类工具不可用。'"
     caption="本地处理 · 不上传 ｜ 解码：浏览器内核（MP3/WAV/M4A/OGG 视内核）"
     @navigate="navigate"
+    @cancel="cancel"
   >
     <template #examples>
       <Button variant="ghost" :disabled="!webAudioOk" @click="addExample('short')">示例短音 3s</Button>
       <Button variant="ghost" :disabled="!webAudioOk" @click="addExample('long')">示例长音 10s</Button>
     </template>
 
-    <template v-if="isInline">
-      <div class="body">
+    <template #stage>
         <!-- 波形与播放 -->
         <section class="preview">
           <template v-if="peaks">
@@ -346,7 +354,9 @@ const runLabel = computed(() => (k.value === 'merge' ? `拼接 ${files.value.len
           <div v-else-if="waveBusy" class="placeholder"><p class="muted">解码中，正在计算波形…</p></div>
           <EmptyState v-else title="尚未选择音频" hint="拖入音频文件或点击上方选择；也可一键加载示例音频。" />
         </section>
+    </template>
 
+    <template #params>
     <!-- 右：参数 -->
     <aside class="params">
       <ErrorPanel v-if="err" tone="danger" title="处理失败" :detail="err" />
@@ -504,23 +514,11 @@ const runLabel = computed(() => (k.value === 'merge' ? `拼接 ${files.value.len
       </div>
 
     </aside>
-      </div>
     </template>
-  </StudioShell>
+  </component>
 </template>
 
 <style scoped>
-.body {
-  display: grid;
-  grid-template-columns: 1fr 320px;
-  gap: var(--space-3);
-  align-items: start;
-}
-@media (max-width: 960px) {
-  .body {
-    grid-template-columns: 1fr;
-  }
-}
 .preview {
   display: flex;
   flex-direction: column;

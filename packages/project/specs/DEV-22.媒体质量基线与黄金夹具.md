@@ -106,10 +106,10 @@ core/tests/media_fixtures_test.cpp  # ★ ctest 夹具回归（+CMakeLists 注�
 
 ## 6. 验收标准（AC）
 
-- [ ] AC-1 ctest 全绿且新增夹具用例（记录总数）
-- [ ] AC-2 vitest 全绿（记录总数与增量）
-- [ ] AC-3 vue-tsc + build 门禁全绿；入口体积与 DEV-21 后（297.2KB）持平
-- [ ] AC-4 `npm run gen:fixtures` 重跑 diff 为空；`npm run bench:media` exit 0 且 JSON 入库
+- [x] AC-1 ctest 全绿 **229/229**（227 + 新增 media_fixtures 2 例：manifest 回归 + dump 基线）
+- [x] AC-2 vitest 全绿 **355/355**（349 + 新增 media-fixtures 6 例）
+- [x] AC-3 vue-tsc + build 门禁全绿；入口 **297.2KB** 与 DEV-21 后持平（MediaBench 经 `import.meta.env.DEV` 守卫完全剔除出生产构建，dist 无该 chunk）
+- [x] AC-4 `npm run gen:fixtures` 重跑 sha256 diff 为空（实测）；`npm run bench:media` exit 0 且 `quality/baseline-node.json` 入库
 
 ## 7. 风险与对策
 
@@ -126,9 +126,20 @@ core/tests/media_fixtures_test.cpp  # ★ ctest 夹具回归（+CMakeLists 注�
 
 见 plan/05 §10。本 spec 落地其中的度量基建部分；阈值全部标注「待基准回填」。
 
-### 8.2 实施记录
+### 8.2 实施记录（2026-12-20）
 
-（实施后回填：文件清单、ctest/vitest 实测数、基准样例、入口体积。）
+| 项 | 结果 |
+|---|---|
+| 夹具 | `fixtures/media/` 14 文件 + manifest（每文件 bytes/sha256，正向含 expect 期望字段、负向 negative:true）；生成脚本 `gen-media-fixtures.mjs` 零依赖、重跑 sha256 一致 |
+| expect 回填方式 | 按本 spec §7 对策：先以 dump 用例跑出 `media.image.inspect` 实际输出再回填，未做臆造 |
+| 夹具修正记录 | ①GIF GCT 大小位须与实际字节数一致（N=0→6 字节）；②GIF 占位 LZW 子块「声明长度=实际长度」，否则块走查失步丢帧；③AVIF 的 ispe 扫描要求 ispe 起点后仍有 20 字节（尾部补 free 盒）；④截断 PNG 须截进 IHDR 内（仅截 IDAT 仍可解析） |
+| ctest | 新增 `core/tests/media_fixtures_test.cpp`（manifest 驱动逐项断言 + dump 基线用例）；CMakeLists 注册测试源与 `BOX_MEDIA_FIXTURE_DIR` 编译宏；**229/229** |
+| vitest | 新增 `tests/unit/media-fixtures.test.ts` 6 例：manifest sha256 复验 / magic×format / `encodeWavBytes` 16·24-bit 黄金字节 / 错误码映射与回落；**355/355** |
+| errors.ts | `media/core/errors.ts`：12 码三件套 + `createMediaError`（未知码回落 INTERNAL）；本轮仅建模块，全路径接入留 DEV-27 |
+| 基准 | `scripts/bench-media.ts`（`npm run bench:media`，vite-node）→ `quality/baseline-node.json`；样例：resampleLinear 60s 立体声 2.19ms、computePeaks 5.75ms、WAV 封装 47.6ms、1080p 灰度单遍 3.75ms |
+| 浏览器探针 | `src/dev/MediaBench.vue` + `#/dev/bench`（DEV-only 懒加载路由，`import.meta.env.DEV` 守卫）；含 createImageBitmap 解码与 PNG/JPEG/WebP 编码探针；真机留冒烟 |
+| 质量报告 | `quality/README.md`：报告模板 + 阈值草案表（全部标注待 DEV-25/26 回填） |
+| package.json | 增 `gen:fixtures` / `bench:media` 两个脚本；零新依赖 |
 
 ### 8.3 偏离记录
 
