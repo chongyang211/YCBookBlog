@@ -15,7 +15,7 @@
 
 - [ ] `npx vitest run`（frontend/apps/web）全绿，含 media-fixtures 夹具回归与 media-l1 对齐单测
 - [ ] `ctest`（core/build）全绿，含 media_fixtures 夹具回归
-- [ ] `npm run e2e`（frontend/apps/web，需先 build）4 条冒烟通过
+- [ ] `npm run e2e`（frontend/apps/web，需先 build）冒烟+axe 扫描 8 条通过（DEV-27/28/29 口径）
 - [ ] 基线既有失败清单核对（如有已知 flaky，逐条确认非新增）
 
 ## 3 质量基线与报告

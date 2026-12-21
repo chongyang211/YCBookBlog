@@ -278,11 +278,23 @@
   vitest 421/421、ctest 229/229、e2e 5/5（+音频信息 WAV 冒烟）、入口
   298.1KB、主 wasm 零增量。**plan/05 全部环节闭环**（含 2026-12-21 的
   §附 跨文档回写：plan/04 §3.1/§8.3/§11.4 与 plan/00 §4.4 已同步 v2 口径）。
-- P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
-  pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
-  DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
+- **DEV-29 可访问性自动化与文档实况对齐已实施（2026-12-21，spec
+  `specs/DEV-29.可访问性自动化与文档实况对齐.md`，未 commit）**：
+  axe-core 自动扫描接入 e2e（`e2e/a11y.spec.ts` 首页/设置页/媒体工作台
+  三页 critical=0 断言；`@axe-core/playwright` devDependency + NOTICE
+  登记）；FileSlot `aria-live="polite"` 播报落地（添加/拒绝结果）；
+  axe 扫描发现并修复 `label-content-name-mismatch`（serious，`.drop`
+  改内容自然命名）；README「P1 剩余」过时项实况对齐（格式互转随 DEV-7
+  五格式互转落地、二维码识别随 DEV-9 BarcodeDetector+jsQR 落地、Tauri
+  壳工程与 `box_host_call` v2.1 起就位）。vitest 421/421、ctest 229/229、
+  e2e 8/8（smoke 5 + a11y 3）、入口 298.1KB、主 wasm 零增量。
+- 格式互转与识别均已随 DEV-7/DEV-9 落地：`devtools.json.convert`（JSON ↔
+  YAML/TOML/XML/CSV/QueryString，vendor yaml-cpp/toml++/pugixml 见
+  `core/third_party/` 与 NOTICE）；二维码识别走宿主 BarcodeDetector +
+  jsQR 兜底（`workspaces/qr-decode.ts`，不占 wasm）
 - 游戏接口（`box_game_*`）与长任务接口（`box_task_*`）契约已定，实现分别等 M3/M4
-- 桌面壳（Tauri）/移动壳（Capacitor）属 M1+ 后续里程碑
+- 桌面壳（Tauri）工程与 `box_host_call` 桥已就位（`src-tauri/`，v2.1 起；
+  `npm run desktop:dev/build`）；移动壳（Capacitor）属后续里程碑
 
 ## 目录结构
 
@@ -324,6 +336,7 @@ project/
 │  └─ DEV-26.C++媒体热路径扩面.md  # implemented（V4-E：L1 扩面 image 滤镜/锐化 + audio peaks，ToUint8Clamp 半位到偶与 alpha 保留口径，对齐单测，plan/05 Phase 2）
 │  └─ DEV-27.商业化发布门禁.md  # implemented（V4-F：错误码全路径归一 + Playwright 系统 Chrome e2e + 内核矩阵/审计/发布清单留档 + 许可呈现，plan/05 Phase 3）
 │  └─ DEV-28.媒体信息与嗅探补全.md  # implemented（V4-G：统一格式嗅探 + 音频/视频信息工具 + DEV-26 顺延项核实回流，plan/05 Phase 2 收尾）
+│  └─ DEV-29.可访问性自动化与文档实况对齐.md  # implemented（V4-F 回访：axe e2e 三页扫描 + FileSlot aria-live + README 实况对齐）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // media/components/FileSlot —— 统一文件槽（DEV-19）
 // 拖入/选择 + 文件 chips（批量状态徽标）+ 清空 + 示例素材插槽；工具组件不再自带选择器
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { Button, StatusBadge, useToast } from 'box-ui'
 import type { MediaContext } from '../core/context'
 import { extractClipboardImages } from '../core/clipboard'
@@ -18,6 +18,8 @@ const props = defineProps<{
 }>()
 
 const ctx = props.context
+/** 屏幕阅读器播报（DEV-29 a11y 建议项落地）：添加/拒结果经 aria-live 播报 */
+const announce = ref('')
 const toast = useToast()
 
 function onPick(e: Event): void {
@@ -41,9 +43,11 @@ function add(list: FileList | File[]): void {
   const n = ctx.addFiles(list)
   if (!n) {
     toast.push(ctx.rejectMessage, 'danger')
+    announce.value = ctx.rejectMessage
     return
   }
   if (n < Array.from(list).length) toast.push(`已忽略 ${Array.from(list).length - n} 个不支持的文件`, 'neutral')
+  announce.value = `已添加 ${n} 个文件`
 }
 
 /* ---- 粘贴导入：工作台挂载期间监听，卸载即移除 ---- */
@@ -70,11 +74,11 @@ function toneOf(status: string): 'success' | 'danger' | 'info' | 'neutral' {
 
 <template>
   <div class="slot" @dragover.prevent @drop="onDrop">
+    <span class="sr-only" aria-live="polite" role="status">{{ announce }}</span>
     <label
       class="drop"
       tabindex="0"
       role="button"
-      aria-label="选择文件"
       @keydown.enter.prevent="pick"
       @keydown.space.prevent="pick"
     >
@@ -141,4 +145,5 @@ function toneOf(status: string): 'success' | 'danger' | 'info' | 'neutral' {
 .msg { color: var(--danger-text); font-size: 11px; }
 .ops { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .muted { color: var(--text-muted); font-size: 12px; margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 </style>

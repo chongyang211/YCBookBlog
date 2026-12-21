@@ -28,7 +28,7 @@
 
 ## e2e 佐证口径
 
-`npm run e2e`（Playwright + 系统 Chrome，`channel:'chrome'`）覆盖：首页可达、新壳工作台进入、图片压缩处理夹具出结果、设置页许可可见。扩展矩阵断言随内核实测补充，不在本轮。
+`npm run e2e`（Playwright + 系统 Chrome，`channel:'chrome'`）覆盖：首页可达、新壳工作台进入、图片压缩处理夹具出结果、音频信息读取 WAV 出元数据表（DEV-28）、设置页许可可见；另有 `e2e/a11y.spec.ts` axe 三页扫描（DEV-29）。扩展矩阵断言随内核实测补充，不在本轮。
 
 ## 待实测清单（需用户/设备配合）
 
