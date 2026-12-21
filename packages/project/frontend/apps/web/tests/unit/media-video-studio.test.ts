@@ -21,6 +21,7 @@ const VIDEO_IDS = [
   'media.video.trim',
   'media.video.speed',
   'media.video.split',
+  'media.video.info',
 ]
 
 beforeEach(() => {
@@ -29,10 +30,10 @@ beforeEach(() => {
 })
 
 describe('video 宿主模块与探针', () => {
-  it('视频宿主模块 manifest 注册：工坊入口卡 + 13 个隐藏工具（video-studio 路由；DEV-19 注册表驱动）', () => {
+  it('视频宿主模块 manifest 注册：工坊入口卡 + 14 个隐藏工具（video-studio 路由；DEV-19/28 注册表驱动）', () => {
     const manifest = { categories: [], modules: [] } as unknown as BoxManifest
     const merged = registerHostModules(manifest, videoModules)
-    expect(merged.modules.length).toBe(14)
+    expect(merged.modules.length).toBe(15)
     expect(merged.modules.map((m) => m.id)).toEqual(['media.video.studio', ...VIDEO_IDS])
     for (const m of merged.modules) {
       expect(m.impl).toBe('host')
@@ -51,8 +52,8 @@ describe('video 宿主模块与探针', () => {
     }
   })
 
-  it('音频模块清单：工坊入口卡 + 十条工具（DEV-14 五条 + DEV-17 五条 + DEV-19 入口卡）', () => {
-    expect(audioModules.length).toBe(11)
+  it('音频模块清单：工坊入口卡 + 十一条工具（DEV-14 五条 + DEV-17 五条 + DEV-19/28）', () => {
+    expect(audioModules.length).toBe(12)
     const extract = audioModules.find((m) => m.id === 'media.audio.extract')
     expect(extract?.subtitle).toContain('M4A')
   })

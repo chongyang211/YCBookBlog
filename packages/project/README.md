@@ -264,6 +264,19 @@
   对齐类实测定稿、浏览器侧输出质量留草案）。vitest 403/403、ctest
   229/229、e2e 4/4、入口 297.8KB、主 wasm 1,500,162 字节零增量。
   Safari/Firefox/WebView 真机实测待设备配合（矩阵标待实测）。
+- **DEV-28 媒体信息与嗅探补全已实施（2026-12-21，spec
+  `specs/DEV-28.媒体信息与嗅探补全.md`，未 commit；DEV-26 顺延项核实后
+  的补全批）**：`media/core/sniff.ts` 统一格式嗅探（magic bytes 15+ 格式，
+  内容优先扩展名兜底）；「音频信息」（`media.audio.info`：容器/编解码/
+  时长/采样率/声道/码率估算/ID3 概要，mediabunny 元数据级读取不解码）与
+  「视频信息」（`media.video.info`：复用 probeVideoFile）两内联工具落地，
+  plan/05 Q7 槽位 ③ 补足；**DEV-26 §5.3 失实顺延项除名回流**（ID3 写回
+  `writeId3Tag` 与感知指纹 dHash 经 grep 实证已存在）；确定性缩放与 L1
+  调用面切换按 DEV-22 基准暂缓（TS 热路径 2–6ms，切换收益小，触发条件
+  已登记）；AudioStudio/ImageStudio 根组件 3 处裸 catch 归一补漏；
+  `trackValue` 裸调用丢 `this`（mediabunny `_backing` 报错）根因修复。
+  vitest 421/421、ctest 229/229、e2e 5/5（+音频信息 WAV 冒烟）、入口
+  298.1KB、主 wasm 零增量。
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -309,6 +322,7 @@ project/
 │  └─ DEV-25.C++媒体功能库化与独立wasm模块基座.md  # implemented（V4-E：media 三域分层 + L1 audio wasm 基座 + TS 会话/Worker/取消 + 对齐单测 diff=0，plan/05 Phase 2）
 │  └─ DEV-26.C++媒体热路径扩面.md  # implemented（V4-E：L1 扩面 image 滤镜/锐化 + audio peaks，ToUint8Clamp 半位到偶与 alpha 保留口径，对齐单测，plan/05 Phase 2）
 │  └─ DEV-27.商业化发布门禁.md  # implemented（V4-F：错误码全路径归一 + Playwright 系统 Chrome e2e + 内核矩阵/审计/发布清单留档 + 许可呈现，plan/05 Phase 3）
+│  └─ DEV-28.媒体信息与嗅探补全.md  # implemented（V4-G：统一格式嗅探 + 音频/视频信息工具 + DEV-26 顺延项核实回流，plan/05 Phase 2 收尾）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/

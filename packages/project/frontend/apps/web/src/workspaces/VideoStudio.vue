@@ -57,7 +57,7 @@ const files = ctx.files
 /* ---- 当前工具（深链 /t/<id>；入口卡回落默认工具） ---- */
 const tool = computed(() => resolveTool(videoTools, props.module.id, VIDEO_DEFAULT_TOOL))
 const isInline = computed(() => !tool.value.load)
-/** 内联工具短名：convert / mute / compress / merge / frame / trim */
+/** 内联工具短名：convert / mute / compress / merge / frame / trim / info */
 const k = computed(() => tool.value.id.replace('media.video.', ''))
 
 function navigate(id: string): void {
@@ -287,6 +287,10 @@ let aborter: AbortController | null = null
 
 async function run(): Promise<void> {
   if (busy.value || !files.value.length || !isInline.value) return
+  if (k.value === 'info') {
+    await readInfo()
+    return
+  }
   const invalid = currentParamsValid()
   if (invalid) {
     err.value = invalid
@@ -349,6 +353,41 @@ async function run(): Promise<void> {
   }
 }
 
+/* ---- 信息工具（只读，复用 probeVideoFile 元数据快扫；同 image.info 口径） ---- */
+const videoMeta = ref<VideoFileMeta | null>(null)
+const metaBusy = ref(false)
+
+async function readInfo(): Promise<void> {
+  const first = ctx.current.value ?? files.value[0]?.file
+  if (!first) return
+  err.value = ''
+  metaBusy.value = true
+  videoMeta.value = null
+  try {
+    videoMeta.value = await probeVideoFile(first)
+  } catch (e: unknown) {
+    err.value = formatMediaError(e)
+  } finally {
+    metaBusy.value = false
+  }
+}
+
+function videoMetaRows(m: VideoFileMeta): Array<[string, string]> {
+  const rows: Array<[string, string]> = [
+    ['文件', `${m.name}（${fmtBytes(m.sizeBytes)}）`],
+    ['容器', m.container],
+  ]
+  if (m.videoCodec) rows.push(['视频编解码', m.videoCodec])
+  if (m.width && m.height) rows.push(['分辨率', `${m.width}×${m.height}`])
+  if (m.durationSec != null) rows.push(['时长', fmtDuration(m.durationSec)])
+  if (m.fps != null) rows.push(['帧率', `约 ${m.fps} fps`])
+  rows.push(['音轨', m.hasAudio ? `有（${m.audioCodec ?? '未知'}）` : '无'])
+  if (m.durationSec && m.durationSec > 0) {
+    rows.push(['码率（估算）', `约 ${Math.round((m.sizeBytes * 8) / m.durationSec / 1000)} kbps`])
+  }
+  return rows
+}
+
 function cancel(): void {
   aborter?.abort()
   files.value = files.value.map((f) => (f.status === 'pending' || f.status === 'running' ? { ...f, status: 'cancelled' } : f))
@@ -369,7 +408,7 @@ const degradeHint = computed(() => {
   return '当前环境不支持重编码：转换/裁剪（精确）/压缩不可用，转封装、去音轨、截帧、无损提取音频仍可用。建议换用 Chrome/Edge。'
 })
 
-const runLabel = computed(() => (k.value === 'merge' ? `合并 ${files.value.length} 段` : k.value === 'frame' ? '导出截帧' : '开始处理'))
+const runLabel = computed(() => (k.value === 'merge' ? `合并 ${files.value.length} 段` : k.value === 'frame' ? '导出截帧' : k.value === 'info' ? '读取' : '开始处理'))
 </script>
 
 <template>
@@ -621,6 +660,23 @@ const runLabel = computed(() => (k.value === 'merge' ? `合并 ${files.value.len
         <p class="muted">重封装去音轨（不重编码，秒级）。</p>
       </div>
 
+      <!-- 信息（只读） -->
+      <div v-else-if="k === 'info'" class="panel">
+        <template v-if="metaBusy">读取中…</template>
+        <template v-else-if="videoMeta">
+          <table class="meta">
+            <tbody>
+              <tr v-for="[key, v] in videoMetaRows(videoMeta)" :key="key">
+                <th>{{ key }}</th>
+                <td>{{ v }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="muted">容器/编解码来自容器元数据（元数据级快扫，未解码媒体数据）；码率为文件字节估算。</p>
+        </template>
+        <p v-else class="muted">选择视频后点「读取」查看信息。只读展示，不产生结果文件。</p>
+      </div>
+
     </aside>
     </template>
   </component>
@@ -686,5 +742,22 @@ const runLabel = computed(() => (k.value === 'merge' ? `合并 ${files.value.len
   color: var(--text-muted);
   font-size: 12px;
   margin: 0;
+}
+.meta {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.meta th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--text-muted);
+  padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  white-space: nowrap;
+  vertical-align: top;
+}
+.meta td {
+  padding: var(--space-1) 0;
+  word-break: break-all;
 }
 </style>

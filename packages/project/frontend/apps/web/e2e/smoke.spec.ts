@@ -29,3 +29,37 @@ test('设置页开源许可可见', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '开源许可' })).toBeVisible()
   await expect(page.getByText('mediabunny（MPL-2.0').first()).toBeVisible()
 })
+
+// DEV-28：音频信息工具冒烟（程序化 WAV：44 字节头 + 8000 样本 16-bit 单声道 8kHz ≈ 1s）
+function makeWavBuffer(): Buffer {
+  const samples = 8000
+  const buf = Buffer.alloc(44 + samples * 2)
+  buf.write('RIFF', 0)
+  buf.writeUInt32LE(36 + samples * 2, 4)
+  buf.write('WAVE', 8)
+  buf.write('fmt ', 12)
+  buf.writeUInt32LE(16, 16)
+  buf.writeUInt16LE(1, 20) // PCM
+  buf.writeUInt16LE(1, 22) // mono
+  buf.writeUInt32LE(8000, 24)
+  buf.writeUInt32LE(16000, 28)
+  buf.writeUInt16LE(2, 32)
+  buf.writeUInt16LE(16, 34)
+  buf.write('data', 36)
+  buf.writeUInt32LE(samples * 2, 40)
+  for (let i = 0; i < samples; i++) {
+    buf.writeInt16LE(Math.round(Math.sin((i / samples) * Math.PI * 8) * 8000), 44 + i * 2)
+  }
+  return buf
+}
+
+test('音频信息读取 WAV 出元数据表', async ({ page }) => {
+  await page.goto('/#/t/media.audio.info?wb=1')
+  await page.locator('input[type="file"]').first().setInputFiles({
+    name: 'tone.wav',
+    mimeType: 'audio/wav',
+    buffer: makeWavBuffer(),
+  })
+  await page.getByRole('button', { name: '读取' }).click()
+  await expect(page.locator('.meta th').filter({ hasText: '采样率' }).first()).toBeVisible({ timeout: 20_000 })
+})

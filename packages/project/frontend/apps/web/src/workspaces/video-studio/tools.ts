@@ -24,4 +24,5 @@ export const videoTools: MediaTool[] = [
   { id: 'media.video.trim', title: '时长裁剪', subtitle: '极速（关键帧重封装）/ 精确（重编码）双模式', icon: '✂️', group: 'basic' },
   { id: 'media.video.speed', title: '变速', subtitle: '0.25×–4× 变速变调，音画同步', icon: '⏩', group: 'basic', load: () => import('./tabs/SpeedTab.vue') },
   { id: 'media.video.split', title: '分段切割', subtitle: '按段数/段长切分，关键帧重封装优先', icon: '🪓', group: 'generate', load: () => import('./tabs/SplitTab.vue') },
+  { id: 'media.video.info', title: '信息', subtitle: '容器 / 编解码 / 分辨率 / 时长 / 帧率 / 音轨', icon: 'ℹ️', group: 'info' },
 ]

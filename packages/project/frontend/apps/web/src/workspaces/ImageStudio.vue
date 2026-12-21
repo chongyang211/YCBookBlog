@@ -21,6 +21,7 @@ import { probeImageCaps } from './image-studio/engine/capabilities'
 import type { ImageCaps, ImageMeta, ImageResultItem } from './image-studio/engine/types'
 import { IMAGE_DEFAULT_TOOL, IMAGE_SLOT_LABELS, IMAGE_STUDIO_ID, imageTools } from './image-studio/tools'
 import CropOverlay from './image-studio/CropOverlay.vue'
+import { formatMediaError } from '../media/core/errors'
 
 const props = defineProps<{ module: BoxModule }>()
 const router = useRouter()
@@ -291,7 +292,7 @@ async function readFirst(): Promise<void> {
       b64Mime.value = first.type
     }
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     metaBusy.value = false
   }

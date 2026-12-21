@@ -23,6 +23,8 @@ import { makeExampleAudio } from './audio-studio/examples'
 import { AUDIO_DEFAULT_TOOL, AUDIO_SLOT_LABELS, AUDIO_STUDIO_ID, audioTools } from './audio-studio/tools'
 import WaveformCanvas from './audio-studio/WaveformCanvas.vue'
 import TransportBar from './audio-studio/TransportBar.vue'
+import { formatMediaError } from '../media/core/errors'
+import { readAudioMeta, type AudioFileMeta } from './audio-studio/engine/meta'
 
 const props = defineProps<{ module: BoxModule }>()
 const router = useRouter()
@@ -51,7 +53,7 @@ const files = ctx.files
 /* ---- 当前工具（深链 /t/<id>；入口卡回落默认工具） ---- */
 const tool = computed(() => resolveTool(audioTools, props.module.id, AUDIO_DEFAULT_TOOL))
 const isInline = computed(() => !tool.value.load)
-/** 内联工具短名：convert / extract / trim / merge / volume */
+/** 内联工具短名：convert / extract / trim / merge / volume / info */
 const k = computed(() => tool.value.id.replace('media.audio.', ''))
 
 function navigate(id: string): void {
@@ -81,6 +83,45 @@ const targetPeakDb = ref(-1)
 const extractFormat = ref('mp3')
 const extractStartStr = ref('0')
 const extractEndStr = ref('0')
+
+/* ---- 信息工具（只读，不产生结果文件；同 image.info 口径） ---- */
+const audioMeta = ref<AudioFileMeta | null>(null)
+const metaBusy = ref(false)
+
+async function readInfo(): Promise<void> {
+  const first = ctx.current.value ?? files.value[0]?.file
+  if (!first) return
+  err.value = ''
+  metaBusy.value = true
+  audioMeta.value = null
+  try {
+    audioMeta.value = await readAudioMeta(first)
+  } catch (e: unknown) {
+    err.value = formatMediaError(e)
+  } finally {
+    metaBusy.value = false
+  }
+}
+
+function audioMetaRows(m: AudioFileMeta): Array<[string, string]> {
+  const rows: Array<[string, string]> = [
+    ['文件', `${m.name}（${fmtBytes(m.sizeBytes)}）`],
+    ['容器（按文件头判定）', m.container],
+  ]
+  if (m.codec) rows.push(['音频编解码', m.codec])
+  if (m.durationSec != null) rows.push(['时长', fmtDuration(m.durationSec)])
+  if (m.sampleRate != null) rows.push(['采样率', `${m.sampleRate} Hz`])
+  if (m.channels != null) rows.push(['声道', m.channels === 1 ? '单声道' : m.channels === 2 ? '双声道' : `${m.channels} 声道`])
+  if (m.bitrateKbps != null) rows.push(['码率（估算）', `约 ${m.bitrateKbps} kbps`])
+  if (m.id3) {
+    rows.push(['ID3 版本', `v2.${m.id3.version.replace(/^2\./, '')}`])
+    if (m.id3.title) rows.push(['标题', m.id3.title])
+    if (m.id3.artist) rows.push(['艺术家', m.id3.artist])
+    if (m.id3.album) rows.push(['专辑', m.id3.album])
+    rows.push(['封面', m.id3.hasCover ? '有' : '无'])
+  }
+  return rows
+}
 
 function bitrateOf(): 128 | 192 | 256 | 320 {
   return (Number(mp3BitrateStr.value) || 192) as 128 | 192 | 256 | 320
@@ -141,7 +182,7 @@ async function refreshWave(file: File): Promise<void> {
     }
   } catch (e: unknown) {
     waveCacheKeyStr = ''
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     waveBusy.value = false
   }
@@ -243,6 +284,10 @@ let aborter: AbortController | null = null
 
 async function run(): Promise<void> {
   if (busy.value || !files.value.length || !isInline.value) return
+  if (k.value === 'info') {
+    await readInfo()
+    return
+  }
   const invalid = currentParamsValid()
   if (invalid) {
     err.value = invalid
@@ -286,7 +331,7 @@ async function run(): Promise<void> {
         ])
       } catch (e: unknown) {
         if (e instanceof DOMException && e.name === 'AbortError') break
-        const message = e instanceof Error ? e.message : String(e)
+        const message = formatMediaError(e)
         if (group.length === 1) {
           list[files.value.indexOf(first)] = { ...first, status: 'failed', message }
         } else {
@@ -311,7 +356,7 @@ function cancel(): void {
 }
 
 const needsSelection = computed(() => k.value === 'trim' || k.value === 'extract')
-const runLabel = computed(() => (k.value === 'merge' ? `拼接 ${files.value.length} 段` : '开始处理'))
+const runLabel = computed(() => (k.value === 'merge' ? `拼接 ${files.value.length} 段` : k.value === 'info' ? '读取' : '开始处理'))
 </script>
 
 <template>
@@ -361,7 +406,7 @@ const runLabel = computed(() => (k.value === 'merge' ? `拼接 ${files.value.len
     <aside class="params">
       <ErrorPanel v-if="err" tone="danger" title="处理失败" :detail="err" />
       <div class="run">
-        <Button variant="primary" :loading="busy" :disabled="!files.length || !webAudioOk" @click="run">{{ runLabel }}</Button>
+        <Button variant="primary" :loading="busy" :disabled="!files.length || (!webAudioOk && k !== 'info')" @click="run">{{ runLabel }}</Button>
         <Button v-if="busy" variant="danger" @click="cancel">取消</Button>
         <Button variant="ghost" :disabled="!files.length" @click="clearAll">清空</Button>
       </div>
@@ -513,6 +558,23 @@ const runLabel = computed(() => (k.value === 'merge' ? `拼接 ${files.value.len
         </template>
       </div>
 
+      <!-- 信息（只读） -->
+      <div v-else-if="k === 'info'" class="panel">
+        <template v-if="metaBusy">读取中…</template>
+        <template v-else-if="audioMeta">
+          <table class="meta">
+            <tbody>
+              <tr v-for="[key, v] in audioMetaRows(audioMeta)" :key="key">
+                <th>{{ key }}</th>
+                <td>{{ v }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="muted">{{ audioMeta.note }}</p>
+        </template>
+        <p v-else class="muted">选择音频后点「读取」查看信息。只读展示，不产生结果文件。</p>
+      </div>
+
     </aside>
     </template>
   </component>
@@ -561,5 +623,22 @@ const runLabel = computed(() => (k.value === 'merge' ? `拼接 ${files.value.len
   color: var(--text-muted);
   font-size: 12px;
   margin: 0;
+}
+.meta {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.meta th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--text-muted);
+  padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  white-space: nowrap;
+  vertical-align: top;
+}
+.meta td {
+  padding: var(--space-1) 0;
+  word-break: break-all;
 }
 </style>

@@ -67,10 +67,10 @@ describe('media/core/registry', () => {
     expect(groupTools(audioTools, AUDIO_SLOT_LABELS).map((g) => g.label)).toEqual([
       '基础处理', '音质与效果', '信息与数据', '生成与拆分',
     ])
-    // 视频信息与数据槽位当前空缺，不出现
     expect(groupTools(videoTools, VIDEO_SLOT_LABELS).map((g) => [g.slot, g.label])).toEqual([
       ['basic', '基础处理'],
       ['beautify', '画面与美化'],
+      ['info', '信息与数据'],
       ['generate', '生成与拆分'],
     ])
   })
@@ -128,7 +128,7 @@ describe('media/core/registry', () => {
     for (const id of ['media.video.crop', 'media.video.resize', 'media.video.thumbnails', 'media.video.split', 'media.video.mute']) {
       expect(ids).toContain(id)
     }
-    expect(ids).toHaveLength(13)
+    expect(ids).toHaveLength(14)
   })
 })
 
