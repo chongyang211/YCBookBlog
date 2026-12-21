@@ -62,4 +62,35 @@ int32_t box_media_audio_fades(float* data, int32_t len, int32_t sampleRate, doub
     return len;
 }
 
+/* 波形分桶峰值（DEV-26 扩面；对齐 waveform.ts computePeaks）。
+ * data 布局 = 各声道首尾相接（ch0[len], ch1[len], …），每声道 len = totalLen/numChannels。
+ * out 写出 2×buckets 个 float（min,max 交替）；初值口径与 TS 一致（min=1, max=-1）。
+ * 返回写出的桶数；参数非法返回 -2；out 容量不足返回 -1。 */
+int32_t box_media_audio_peaks(const float* data, int32_t totalLen, int32_t numChannels, int32_t buckets, float* out) {
+    if (!data || !out || totalLen < 0 || numChannels <= 0 || buckets <= 0) return -2;
+    const int32_t len = totalLen / numChannels;
+    if (numChannels * len != totalLen) return -2;
+    const int32_t n = buckets < (len > 1 ? len : 1) ? buckets : (len > 1 ? len : 1);
+    if (2 * buckets < n) return -1;
+    const double per = static_cast<double>(len) / n;
+    for (int32_t b = 0; b < n; b++) {
+        const int32_t from = static_cast<int32_t>(std::floor(static_cast<double>(b) * per));
+        int32_t to = static_cast<int32_t>(std::floor(static_cast<double>(b + 1) * per));
+        if (to < from + 1) to = from + 1;
+        if (to > len) to = len;
+        float mn = 1.0f, mx = -1.0f;
+        for (int32_t c = 0; c < numChannels; c++) {
+            const float* ch = data + static_cast<int64_t>(c) * len;
+            for (int32_t i = from; i < to; i++) {
+                const float v = ch[i];
+                if (v < mn) mn = v;
+                if (v > mx) mx = v;
+            }
+        }
+        out[b * 2] = mn;
+        out[b * 2 + 1] = mx;
+    }
+    return n;
+}
+
 } // extern "C"

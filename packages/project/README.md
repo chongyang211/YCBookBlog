@@ -235,6 +235,20 @@
   Worker 托管（每域一 Worker，terminate 取消 → CANCELLED）；对齐单测
   四种率变换/钳制/端点逐样本 diff=0。vitest 376/376（+7）、ctest 229/229。
   图片滤镜试点与运行调用面切换顺延 DEV-26。
+- **DEV-26 C++ 媒体热路径扩面已实施（2026-12-21，spec
+  `specs/DEV-26.C++媒体热路径扩面.md`，未 commit；范围收敛）**：
+  L1 扩面两内核——image 域 `image_l1.cpp`（`_filter` 八步像素链 + `_sharpen`
+  3×3 反锐化掩模，逐行镜像 `filters.ts`，10,255 字节）与 audio 域 `_peaks`
+  波形分桶（镜像 `waveform.ts`，2,044 字节）；关键数值口径发现——像素出口
+  为 ECMA ToUint8Clamp 半位到偶（与 `Uint8ClampedArray` 一致），滤镜中间
+  clamp255 保持半位向上，两套舍入并存已注释；`l1Sharpen` 先拷 rgba 再调 C
+  保住 alpha。TS 封装：session `writeU8/readU8`、`l1Peaks`、新增
+  `l1/image.ts`（`l1Filter`/`l1Sharpen`）；`build-media-wasm.sh` 重构为
+  `build_domain` 按域导出表。对齐单测 media-l1-image 7 例（滤镜链逐参数、
+  alpha 保留、LCG 随机夹具）。vitest 383/383（+7）、ctest 229/229、
+  主 wasm 1,500,162 字节零增量、入口 297.3KB。确定性缩放/量化指纹/ID3
+  写回/嗅探与 inspect 扩字段/「音频信息」「视频信息」工具顺延；调用面
+  切换随扩面按基准逐个做。
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -278,6 +292,7 @@ project/
 │  └─ DEV-23.媒体工作台UI重设计·布局原语与新壳.md  # implemented（V4-C：七原语 + MediaWorkbench 新壳 + StudioShell 槽位契约双轨 + 图片压缩试点，plan/05 Phase 1）
 │  └─ DEV-24.媒体工作台UI重设计·三族迁移与收尾.md  # implemented（V4-D：对比泛化 + 队列逐项重试 + aria 增量；Tab 拆分与壳退场挂起待冒烟拍板）
 │  └─ DEV-25.C++媒体功能库化与独立wasm模块基座.md  # implemented（V4-E：media 三域分层 + L1 audio wasm 基座 + TS 会话/Worker/取消 + 对齐单测 diff=0，plan/05 Phase 2）
+│  └─ DEV-26.C++媒体热路径扩面.md  # implemented（V4-E：L1 扩面 image 滤镜/锐化 + audio peaks，ToUint8Clamp 半位到偶与 alpha 保留口径，对齐单测，plan/05 Phase 2）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/

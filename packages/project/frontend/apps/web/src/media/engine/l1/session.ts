@@ -58,9 +58,21 @@ export class L1Session {
     return ptr
   }
 
+  /** 写入一段字节并返回指针 */
+  writeU8(data: Uint8Array): number {
+    const ptr = this.alloc(data.byteLength)
+    new Uint8Array(this.exports.memory.buffer, ptr, data.length).set(data)
+    return ptr
+  }
+
   /** 读取一段 Float32 视图（拷贝出独立数组，防 memory.grow 后 buffer 失效） */
   readF32(ptr: number, len: number): Float32Array {
     return new Float32Array(this.exports.memory.buffer, ptr, len).slice()
+  }
+
+  /** 读取一段字节（拷贝出独立数组） */
+  readU8(ptr: number, len: number): Uint8Array {
+    return new Uint8Array(this.exports.memory.buffer, ptr, len).slice()
   }
 
   call(fn: string, ...args: number[]): number {

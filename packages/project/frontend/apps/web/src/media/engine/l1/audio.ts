@@ -38,3 +38,25 @@ export function l1Fades(session: L1Session, ch: Float32Array, sampleRate: number
   if (rc < 0) fail(rc, 'fades')
   return session.readF32(ptr, ch.length)
 }
+
+/** 波形分桶峰值（对齐 waveform.ts computePeaks；channels 长度须一致） */
+export function l1Peaks(
+  session: L1Session,
+  channels: Float32Array[],
+  buckets: number,
+): Array<{ min: number; max: number }> {
+  if (!channels.length || buckets <= 0) return []
+  const len = channels[0].length
+  session.reset()
+  // 布局：各声道首尾相接（与 C 侧约定一致）
+  const flat = new Float32Array(len * channels.length)
+  channels.forEach((ch, i) => flat.set(ch, i * len))
+  const dataPtr = session.writeF32(flat)
+  const outPtr = session.alloc(buckets * 2 * 4)
+  const rc = session.call('box_media_audio_peaks', dataPtr, flat.length, channels.length, buckets, outPtr)
+  if (rc < 0) fail(rc, 'peaks')
+  const raw = session.readF32(outPtr, rc * 2)
+  const out: Array<{ min: number; max: number }> = []
+  for (let b = 0; b < rc; b++) out.push({ min: raw[b * 2], max: raw[b * 2 + 1] })
+  return out
+}
