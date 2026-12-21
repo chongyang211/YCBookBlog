@@ -8,6 +8,7 @@ import { checkMixTracks, mixDown, MIX_MAX_TRACKS, type MixTrack } from '../engin
 import { encodeAudio } from '../engine/operations'
 import { fmtDuration, type AudioFormat, type Mp3Bitrate, type DecodedAudio } from '../engine/types'
 import { peakOf } from '../engine/pcm'
+import { formatMediaError } from '../../../media/core/errors'
 
 const toast = useToast()
 const media = useMediaContext()
@@ -57,7 +58,7 @@ async function onTrackPick(i: number, e: Event): Promise<void> {
   try {
     tracks[i].decoded = await decodeAudioBlob(f)
   } catch (e2: unknown) {
-    err.value = `${f.name} 解码失败：${e2 instanceof Error ? e2.message : String(e2)}`
+    err.value = `${f.name}：${formatMediaError(e2)}`
   }
 }
 
@@ -93,7 +94,7 @@ async function run(): Promise<void> {
     media.emitResults([{ name: resultName.value, blob, note: resultInfo.value, toolId: 'media.audio.mix' }], true)
     toast.push('混音完成，结果在下方结果区', 'success')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
   }

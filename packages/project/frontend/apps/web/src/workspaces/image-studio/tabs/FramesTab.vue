@@ -5,6 +5,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { Button, ErrorPanel, StatusBadge, useToast } from 'box-ui'
 import { useMediaContext } from '../../../media/components/context-key'
 import { baseName, derivedName } from '../../../media/core/download'
+import { formatMediaError } from '../../../media/core/errors'
 import { fmtBytes } from '../../../media/core/format'
 import { zipFiles } from '../../../media/core/zip'
 import { FRAME_LIMITS, canDecodeAnimation, decodeAnimation, frameName } from '../engine/frames'
@@ -46,7 +47,7 @@ async function run(): Promise<void> {
     last.value = { frames: info.frameCount, width: info.width, height: info.height, zipName }
     toast.push(`已拆出 ${info.frameCount} 帧，打包在结果区`, 'success')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
     progress.value = ''

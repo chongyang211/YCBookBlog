@@ -5,6 +5,7 @@ import { Button, ErrorPanel, Input, useToast } from 'box-ui'
 import { checkSplitCap, splitGrid, type SplitCell } from '../engine/split'
 import { canvasToBlob, loadToCanvas } from './common'
 import { useMediaContext } from '../../../media/components/context-key'
+import { formatMediaError } from '../../../media/core/errors'
 
 const toast = useToast()
 const err = ref('')
@@ -31,7 +32,7 @@ async function loadBase(): Promise<void> {
     baseCanvas.value = canvas
     drawGrid()
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   }
 }
 
@@ -100,7 +101,7 @@ async function generate(): Promise<void> {
     media.emitResults(out.map((c) => ({ name: c.name, blob: c.blob, note: `${c.width}×${c.height}`, toolId: 'media.image.split' })), true)
     toast.push(`已切出 ${out.length} 块，结果在下方结果区`, 'success')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
   }

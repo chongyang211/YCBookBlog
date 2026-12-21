@@ -13,6 +13,7 @@
 | @breezystack/lamejs 1.2.7 | LGPL-3.0 | MP3 编码（DEV-14 音频工坊；**懒加载独立 chunk**，不进入口；源码 https://github.com/breezystack/lamejs ；npm `lamejs@1.2.1` 有 MPEGMode 缺陷故用此 patched fork） | apps/web |
 | mediabunny 1.66.8 | MPL-2.0 | 视频容器读写/转封装/重编码编排（DEV-16 视频工坊）+ 音频提取升级 M4A 直通/OGG·AAC（DEV-16 批一）；**懒加载独立 chunk**，不进入口；MPL 文件级隔离；源码 https://github.com/Vanilagy/mediabunny | apps/web |
 | gifenc 1.0.3 | MIT | GIF 编码（DEV-18 视频转 GIF，quantize/applyPalette 全局调色板）；**静态 import 但仅被 GIF tab 懒加载组件引用**，不进入口；源码 https://github.com/mattdesl/gifenc | apps/web |
+| @playwright/test 1.66.1 | Apache-2.0 | e2e 冒烟（DEV-27；**devDependency 不进产物**，浏览器走系统 Chrome `channel:'chrome'`）；源码 https://github.com/microsoft/playwright | apps/web |
 
 ## 图标
 

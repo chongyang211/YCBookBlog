@@ -6,6 +6,7 @@ import { drawWatermark, measureTextSize, type WatermarkCommonParams, type Waterm
 import { canvasToBlob, loadToCanvas } from './common'
 import { useMediaContext } from '../../../media/components/context-key'
 import { derivedName } from '../../../media/core/download'
+import { formatMediaError } from '../../../media/core/errors'
 
 const toast = useToast()
 const err = ref('')
@@ -77,7 +78,7 @@ async function loadPreview(): Promise<void> {
     updateHint()
     draw()
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   }
 }
 
@@ -123,7 +124,7 @@ async function exportPng(): Promise<void> {
     media.emitResults([{ name: derivedName(file.value.name, 'watermark', 'png'), blob, note: `原分辨率 ${canvas.width}×${canvas.height}`, toolId: 'media.image.watermark' }], true)
     toast.push('已导出，结果在下方结果区', 'success')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
   }

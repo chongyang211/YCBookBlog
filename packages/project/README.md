@@ -249,6 +249,21 @@
   主 wasm 1,500,162 字节零增量、入口 297.3KB。确定性缩放/量化指纹/ID3
   写回/嗅探与 inspect 扩字段/「音频信息」「视频信息」工具顺延；调用面
   切换随扩面按基准逐个做。
+- **DEV-27 商业化发布门禁已实施（2026-12-21，spec
+  `specs/DEV-27.商业化发布门禁.md`，未 commit）**：MediaErrorCode 全路径
+  落地——`toMediaError`/`formatMediaError` 归一器（12 条关键词映射，兜底
+  INTERNAL 保留原文）批量接入三族工坊 26 文件 46 处错误路径，展示统一
+  「文案+建议」；Playwright(Chromium) 最小 e2e（`@playwright/test`
+  devDependency + 系统 Chrome `channel:'chrome'` 免下载浏览器二进制，
+  `npm run e2e` 4 条冒烟：首页/新壳进入/图片压缩夹具出结果/许可可见）；
+  留档三件——`quality/kernel-matrix.md`（内核兼容矩阵+降级替代说明+
+  Safari/Firefox/WebView 待实测清单）、`quality/a11y-audit.md`（达标 7 项
+  +修复 2 项：MediaWorkbench landmark、FileSlot 键盘触发）、
+  `quality/release-checklist.md`（6 节发布清单+首次签核）；设置页「关于」
+  补开源许可呈现（NOTICE 为单一事实来源）；quality/README 阈值定稿（L1
+  对齐类实测定稿、浏览器侧输出质量留草案）。vitest 403/403、ctest
+  229/229、e2e 4/4、入口 297.8KB、主 wasm 1,500,162 字节零增量。
+  Safari/Firefox/WebView 真机实测待设备配合（矩阵标待实测）。
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -293,6 +308,7 @@ project/
 │  └─ DEV-24.媒体工作台UI重设计·三族迁移与收尾.md  # implemented（V4-D：对比泛化 + 队列逐项重试 + aria 增量；Tab 拆分与壳退场挂起待冒烟拍板）
 │  └─ DEV-25.C++媒体功能库化与独立wasm模块基座.md  # implemented（V4-E：media 三域分层 + L1 audio wasm 基座 + TS 会话/Worker/取消 + 对齐单测 diff=0，plan/05 Phase 2）
 │  └─ DEV-26.C++媒体热路径扩面.md  # implemented（V4-E：L1 扩面 image 滤镜/锐化 + audio peaks，ToUint8Clamp 半位到偶与 alpha 保留口径，对齐单测，plan/05 Phase 2）
+│  └─ DEV-27.商业化发布门禁.md  # implemented（V4-F：错误码全路径归一 + Playwright 系统 Chrome e2e + 内核矩阵/审计/发布清单留档 + 许可呈现，plan/05 Phase 3）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/

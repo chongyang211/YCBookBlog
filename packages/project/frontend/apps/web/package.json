@@ -11,6 +11,7 @@
     "gen:fixtures": "node scripts/gen-media-fixtures.mjs",
     "bench:media": "vite-node scripts/bench-media.ts",
     "preview": "vite preview",
+    "e2e": "playwright test",
     "tauri": "tauri",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build"
@@ -30,6 +31,7 @@
     "vue-router": "^4.5.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tauri-apps/cli": "^2.13.1",
     "@vitejs/plugin-vue": "^5.2.1",
     "@vue/test-utils": "^2.4.0",

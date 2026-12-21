@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, ErrorPanel, Input, StatusBadge, useToast } from 'box-ui'
 import { useMediaContext } from '../../../media/components/context-key'
 import { derivedName } from '../../../media/core/download'
+import { formatMediaError } from '../../../media/core/errors'
 import { isMp3File, parseId3, writeId3Tag, type Id3Info } from '../engine/id3'
 
 const toast = useToast()
@@ -49,7 +50,7 @@ async function read(f: File): Promise<void> {
       coverUrl.value = url
     }
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
   }
@@ -74,7 +75,7 @@ function write(): void {
     media.emitResults([{ name: derivedName(f.name, 'tagged', 'mp3'), blob, note: `标题「${title.value.trim() || '（空）'}」· 其他帧原样保留`, toolId: 'media.audio.tag' }], true)
     toast.push('已写回标签并生成新文件，结果在下方结果区（原文件未被修改）', 'success')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   }
 }
 

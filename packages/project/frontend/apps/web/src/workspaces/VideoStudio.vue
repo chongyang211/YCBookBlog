@@ -10,6 +10,7 @@ import StudioShell from '../media/components/StudioShell.vue'
 import MediaWorkbench from '../media/components/workbench/MediaWorkbench.vue'
 import { applyWorkbenchQuery, useWorkbenchFlag } from '../media/core/workbench-flag'
 import { createMediaContext, type MediaFileItem } from '../media/core/context'
+import { formatMediaError } from '../media/core/errors'
 import { fmtBytes } from '../media/core/format'
 import { resolveTool } from '../media/core/registry'
 import { registerMediaContext, trackObjectUrl } from '../media/core/resources'
@@ -177,7 +178,7 @@ async function refreshPreview(file: File): Promise<void> {
     }
   } catch (e: unknown) {
     previewKey = ''
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     previewBusy.value = false
   }
@@ -329,7 +330,7 @@ async function run(): Promise<void> {
         }
       } catch (e: unknown) {
         if (e instanceof DOMException && e.name === 'AbortError') break
-        const message = e instanceof Error ? e.message : String(e)
+        const message = formatMediaError(e)
         if (group.length === 1) {
           list[files.value.indexOf(first)] = { ...first, status: 'failed', message }
         } else {

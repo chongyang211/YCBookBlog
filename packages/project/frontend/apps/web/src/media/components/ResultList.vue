@@ -7,6 +7,7 @@ import type { MediaContext } from '../core/context'
 import { downloadBlob } from '../core/download'
 import { fmtBytes } from '../core/format'
 import { downloadZip, zipFiles } from '../core/zip'
+import { formatMediaError } from '../core/errors'
 
 const props = defineProps<{ zipName?: string; context: MediaContext }>()
 const ctx = props.context
@@ -29,7 +30,7 @@ async function zipAll(): Promise<void> {
     downloadZip(data, props.zipName ?? 'media-results.zip')
     toast.push(`已打包 ${ctx.results.value.length} 个文件`, 'success')
   } catch (e: unknown) {
-    toast.push(`打包失败：${e instanceof Error ? e.message : String(e)}`, 'danger')
+    toast.push(`打包失败：${formatMediaError(e)}`, 'danger')
   } finally {
     zipping.value = false
   }

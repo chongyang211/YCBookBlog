@@ -5,6 +5,7 @@ import { Button, ErrorPanel, Input, Slider, Switch, useToast } from 'box-ui'
 import { GIFEncoder, applyPalette, quantize } from 'gifenc'
 import { useMediaContext } from '../../../media/components/context-key'
 import { derivedName } from '../../../media/core/download'
+import { formatMediaError } from '../../../media/core/errors'
 import { ANIMATE_LIMITS, checkAnimateParams, gifDelayMs, naturalSort } from '../engine/frames'
 import { loadToCanvas } from './common'
 
@@ -68,7 +69,7 @@ async function run(): Promise<void> {
     media.emitResults([{ name: outName, blob, note: `${files.length} 帧 · ${w}×${h} · ${fps.value}fps`, toolId: 'media.image.animate' }], true)
     toast.push(`已合成 ${outName}（${files.length} 帧），结果在下方结果区`, 'success')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
     progress.value = ''

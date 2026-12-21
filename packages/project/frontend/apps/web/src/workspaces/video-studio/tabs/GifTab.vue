@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, EmptyState, ErrorPanel, Input, Slider, Switch, useToast } from 'box-ui'
 import { useMediaContext } from '../../../media/components/context-key'
 import { derivedName } from '../../../media/core/download'
+import { formatMediaError } from '../../../media/core/errors'
 import { probeVideoFile } from '../engine/probe'
 import { runGifOp, gifSize, gifTimestamps, gifEstimateBytes, GIF_MAX_WIDTH, GIF_SIZE_WARN_BYTES } from '../engine/gif'
 import { fmtDuration, type VideoFileMeta } from '../engine/types'
@@ -38,7 +39,7 @@ async function load(f: File | null): Promise<void> {
     urlToRevoke = URL.createObjectURL(f)
     url.value = urlToRevoke
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   }
 }
 
@@ -85,7 +86,7 @@ async function run(): Promise<void> {
       res.warn ? 'neutral' : 'success',
     )
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
     progress.value = ''

@@ -4,6 +4,7 @@ import { onBeforeUnmount, ref, shallowRef } from 'vue'
 import { Button, ErrorPanel, Input, useToast } from 'box-ui'
 import { checkSvg, svgToPng } from '../engine/svg'
 import { useMediaContext } from '../../../media/components/context-key'
+import { formatMediaError } from '../../../media/core/errors'
 
 const toast = useToast()
 const err = ref('')
@@ -47,7 +48,7 @@ async function convert(): Promise<void> {
     media.emitResults([{ name, blob, note: `${w}×${h}`, toolId: 'media.image.svg' }], true)
     toast.push(`已转换为 ${name}（${w}×${h}）`, 'success')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
   }

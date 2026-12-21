@@ -2,8 +2,8 @@
   "generatedAt": "2026-11-12T08:14:43.990Z",
   "note": "全站 permalink 占用名单。新增语义 permalink 前请先查重（避免 /pages/perf/ 式撞车）。",
   "stats": {
-    "total": 1143,
-    "hash6": 933,
+    "total": 1142,
+    "hash6": 932,
     "semanticReserved": 182,
     "structural": 27
   },
@@ -1090,7 +1090,6 @@
     "/pages/f7e05a/": "02.技术/04.经典问题/09.设计模式经典面试题.md",
     "/pages/cab08d/": "02.技术/04.经典问题/10.Android经典面试题.md",
     "/pages/dbc09e/": "02.技术/04.经典问题/11.iOS开发经典面试题.md",
-    "/pages/e7b21d/": "02.技术/04.经典问题/12.AI时代经典问题汇总.md",
     "/pages/839c5c/": "02.技术/04.经典问题/13.技术求职攻略的方法.md",
     "/pages/ef1e2d/": "02.技术/04.经典问题/14.技术招聘方法论文档.md",
     "/pages/git/": "02.技术/05.Git应用/00.README.md",

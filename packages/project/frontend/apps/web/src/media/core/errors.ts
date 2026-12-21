@@ -102,3 +102,48 @@ export function createMediaError(code: string, detail?: string): MediaError {
   if (known) return { code: code as MediaErrorCode, ...known, ...(detail !== undefined ? { detail } : {}) }
   return { code: 'INTERNAL', ...MEDIA_ERROR_INFO.INTERNAL, detail: detail ? `${code}: ${detail}` : code }
 }
+
+/** 判定：抛出物已是完整 MediaError 形态（含四键）则直通，不重复归一 */
+function isMediaError(e: unknown): e is MediaError {
+  return (
+    typeof e === 'object' && e !== null &&
+    'code' in e && 'message' in e && 'advice' in e && 'retryable' in e &&
+    typeof (e as MediaError).code === 'string' &&
+    (e as MediaError).code in MEDIA_ERROR_INFO
+  )
+}
+
+/**
+ * 存量 Error message → 错误码关键词映射（DEV-27 全路径接入）。
+ * 顺序即优先级：先特异（音视频轨/能力不支持/取消/内存/单文件上限），后宽泛（解码/编码/参数）。
+ * 存量引擎文案本轮不批量重写，由本表承接；口径详见 specs/DEV-27 §2.2。
+ */
+const CODE_PATTERNS: ReadonlyArray<readonly [RegExp, MediaErrorCode]> = [
+  [/没有音轨|无音频|没有音频/, 'NO_AUDIO_TRACK'],
+  [/没有视频轨/, 'NO_VIDEO_TRACK'],
+  [/不支持.*(编码|解码)|无法解码该视频编码/, 'NEEDS_REENCODE'],
+  [/取消|已中止|abort/i, 'CANCELLED'],
+  [/内存|memory|allocat/i, 'OUT_OF_MEMORY'],
+  [/单文件上限/, 'INPUT_TOO_LARGE'],
+  [/不支持/, 'UNSUPPORTED_FORMAT'],
+  [/解码|无法识别|无法读取|读取失败|视频帧|demux/i, 'DECODE_FAILED'],
+  [/编码|输出为空|封装|导出失败|mux/i, 'ENCODE_FAILED'],
+  [/必须为|须在|不能超过|不一致|无效|至少需要|超过.*上限|码率过低|dBFS/, 'PARAM_INVALID'],
+  [/worker/i, 'WORKER_FAILED'],
+]
+
+/** 归一器：任意抛出物 → MediaError（已归一直通；否则按关键词映射，兜底 INTERNAL，原 message 进 detail） */
+export function toMediaError(e: unknown): MediaError {
+  if (isMediaError(e)) return e
+  const raw = e instanceof Error ? e.message : String(e)
+  for (const [pattern, code] of CODE_PATTERNS) {
+    if (pattern.test(raw)) return createMediaError(code, raw)
+  }
+  return createMediaError('INTERNAL', raw)
+}
+
+/** 展示格式化：主文案 + 可行动建议，供 ErrorPanel 等 detail 文本位直接使用 */
+export function formatMediaError(e: unknown): string {
+  const me = toMediaError(e)
+  return `${me.message}。${me.advice}`
+}

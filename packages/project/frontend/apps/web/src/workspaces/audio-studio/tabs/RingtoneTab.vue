@@ -8,6 +8,7 @@ import { applyFades, sliceChannels } from '../engine/pcm'
 import { encodeAudio } from '../engine/operations'
 import { encodeM4a } from '../engine/m4a-encode'
 import { fmtDuration, type DecodedAudio, type Mp3Bitrate } from '../engine/types'
+import { formatMediaError } from '../../../media/core/errors'
 
 const toast = useToast()
 const err = ref('')
@@ -72,7 +73,7 @@ async function run(): Promise<void> {
     media.emitResults([{ name: resultName.value, blob, note: resultInfo.value, toolId: 'media.audio.ringtone' }], true)
     toast.push('铃声已生成，结果在下方结果区', 'success')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
   }
@@ -93,7 +94,7 @@ watch(
         endStr.value = String(Math.min(30, Math.round(d.duration * 100) / 100))
       })
       .catch((e2: unknown) => {
-        err.value = e2 instanceof Error ? e2.message : String(e2)
+        err.value = formatMediaError(e2)
       })
   },
   { immediate: true },

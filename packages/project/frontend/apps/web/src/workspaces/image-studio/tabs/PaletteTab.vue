@@ -5,6 +5,7 @@ import { Button, ErrorPanel, Slider, useToast } from 'box-ui'
 import { extractPalette, PALETTE_MAX_K, PALETTE_MIN_K, pickColorAt, type PaletteColor } from '../engine/palette'
 import { loadToCanvas } from './common'
 import { useMediaContext } from '../../../media/components/context-key'
+import { formatMediaError } from '../../../media/core/errors'
 
 const toast = useToast()
 const err = ref('')
@@ -40,7 +41,7 @@ async function load(): Promise<void> {
       dom.getContext('2d')!.drawImage(canvas, 0, 0)
     }
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   }
 }
 
@@ -52,7 +53,7 @@ async function extract(): Promise<void> {
     colors.value = extractPalette(baseData.value.data, k.value)
     if (!colors.value.length) toast.push('图片全透明，没有可提取的主色', 'danger')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
   }

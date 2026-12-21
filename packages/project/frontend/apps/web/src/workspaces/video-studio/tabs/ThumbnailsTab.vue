@@ -5,6 +5,7 @@ import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, EmptyState, ErrorPanel, Input, Select, Slider, Switch, useToast } from 'box-ui'
 import { useMediaContext } from '../../../media/components/context-key'
 import { derivedName } from '../../../media/core/download'
+import { formatMediaError } from '../../../media/core/errors'
 import { zipFiles } from '../../../media/core/zip'
 import { probeVideoFile } from '../engine/probe'
 import { fmtDuration, type VideoFileMeta } from '../engine/types'
@@ -36,7 +37,7 @@ async function load(f: File | null): Promise<void> {
     urlToRevoke = URL.createObjectURL(f)
     url.value = urlToRevoke
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   }
 }
 
@@ -74,7 +75,7 @@ async function runSpritesheet(): Promise<void> {
     media.emitResults(items, true)
     toast.push(`雪碧图完成：${base}（${res.count} 帧 · ${res.width}×${res.height} · ${fmtBytes(res.blob.size)}）`, 'success')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
     progress.value = ''

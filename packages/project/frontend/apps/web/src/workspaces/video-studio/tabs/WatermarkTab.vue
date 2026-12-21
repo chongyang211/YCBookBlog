@@ -6,6 +6,7 @@ import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, EmptyState, ErrorPanel, Input, Select, Slider, Switch, useToast } from 'box-ui'
 import { useMediaContext } from '../../../media/components/context-key'
 import { derivedName } from '../../../media/core/download'
+import { formatMediaError } from '../../../media/core/errors'
 import { probeVideoFile } from '../engine/probe'
 import { runVideoTransform, drawWatermarkLayer } from '../engine/transform'
 import { measureTextSize, type NineGrid, type WatermarkTextParams, type WatermarkCommonParams } from '../../image-studio/engine/watermark'
@@ -40,7 +41,7 @@ async function load(f: File | null): Promise<void> {
     urlToRevoke = URL.createObjectURL(f)
     url.value = urlToRevoke
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   }
 }
 
@@ -160,7 +161,7 @@ async function run(): Promise<void> {
     toast.push(`水印完成：${outName}（${fmtBytes(blob.size)}）`, 'success')
   } catch (e: unknown) {
     if (e instanceof DOMException && e.name === 'AbortError') return
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
     progress.value = ''

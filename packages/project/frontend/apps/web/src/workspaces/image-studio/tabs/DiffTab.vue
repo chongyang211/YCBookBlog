@@ -4,6 +4,7 @@ import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, ErrorPanel, Slider, useToast } from 'box-ui'
 import { useMediaContext } from '../../../media/components/context-key'
 import { derivedName } from '../../../media/core/download'
+import { formatMediaError } from '../../../media/core/errors'
 import { fmtBytes } from '../../../media/core/format'
 import { checkDiffTolerance, diffStats, diffTargetSize, renderDiff, type DiffStats } from '../engine/diff'
 import { canvasToBlob, loadToCanvas } from './common'
@@ -67,7 +68,7 @@ async function run(): Promise<void> {
     media.emitResults([{ name: derivedName(a.name, 'diff', 'png'), blob, note: `差异 ${s.different} 像素（${(s.ratio * 100).toFixed(2)}%）`, toolId: 'media.image.diff' }], true)
     toast.push('对比完成，差异高亮图在下方结果区', 'success')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
   }

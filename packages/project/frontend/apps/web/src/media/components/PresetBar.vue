@@ -7,6 +7,7 @@ import type { MediaContext } from '../core/context'
 import { downloadBlob } from '../core/download'
 import { BUILTIN_PRESETS } from '../core/preset-builtin'
 import { applyPreset, createPresetStore, presetsFor } from '../core/presets'
+import { formatMediaError } from '../core/errors'
 
 const props = defineProps<{ toolId: string; context: MediaContext }>()
 const ctx = props.context
@@ -85,7 +86,7 @@ async function onImportFile(ev: Event): Promise<void> {
     const n = useStore().importText(await file.text())
     toast.push(`已导入 ${n} 个预设`, 'success')
   } catch (e: unknown) {
-    toast.push(e instanceof Error ? e.message : String(e), 'danger')
+    toast.push(formatMediaError(e), 'danger')
   }
 }
 </script>

@@ -5,6 +5,7 @@ import { Button, ErrorPanel, Slider, StatusBadge, Switch, useToast } from 'box-u
 import { buildIco, FAVICON_ICO_SIZES, FAVICON_PNG_SIZES, icoName, pngName, type FaviconStyle } from '../engine/favicon'
 import { canvasToBlob, loadToCanvas } from './common'
 import { useMediaContext } from '../../../media/components/context-key'
+import { formatMediaError } from '../../../media/core/errors'
 
 const toast = useToast()
 const err = ref('')
@@ -85,7 +86,7 @@ async function generate(): Promise<void> {
     preview16.value = url
     toast.push(`已生成 ${items.length} 个产物`, 'success')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
   }

@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, ErrorPanel, Slider, StatusBadge, useToast } from 'box-ui'
 import { useMediaContext } from '../../../media/components/context-key'
 import { fmtBytes } from '../../../media/core/format'
+import { formatMediaError } from '../../../media/core/errors'
 import { zipFiles } from '../../../media/core/zip'
 import { checkSimilarCount, checkThreshold, DEFAULT_THRESHOLD, dhashFromCanvas, groupSimilar, SIMILAR_LIMIT } from '../engine/similar'
 import { loadToCanvas } from './common'
@@ -57,7 +58,7 @@ async function run(): Promise<void> {
     const inGroups = result.reduce((acc, g) => acc + g.length, 0)
     toast.push(result.length ? `发现 ${result.length} 组相似图片，共 ${inGroups} 张` : '没有发现相似图片', result.length ? 'success' : 'neutral')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
     progress.value = ''
@@ -73,7 +74,7 @@ async function zipGroup(g: number[]): Promise<void> {
     media.emitResults([{ name: outName, blob, note: `${g.length} 张相似图片`, toolId: 'media.image.similar' }])
     toast.push(`已打包 ${outName}，结果在下方结果区`, 'success')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   }
 }
 

@@ -153,6 +153,14 @@ function doClearKey(key: string): void {
         <li>隐私：不收集遥测、不上传输入、无账号体系；网络与接口工具仅直连你指定的目标</li>
         <li>主题偏好、集合、历史等全部数据只存在本机浏览器 localStorage，清除浏览器数据会一并丢失</li>
       </ul>
+      <h3 class="licenses-h">开源许可</h3>
+      <!-- 与 frontend/NOTICE.md 同步（DEV-27）：NOTICE 为单一事实来源，此处呈现运行时依赖摘要 -->
+      <ul class="about licenses">
+        <li>Vue / Vue Router（MIT）、CodeMirror 6（MIT）、Lucide 风格内联图标（ISC）</li>
+        <li>jsQR（Apache-2.0）、fflate（MIT）、gifenc（MIT）</li>
+        <li>@breezystack/lamejs（LGPL-3.0，MP3 编码）、mediabunny（MPL-2.0，视频容器读写）</li>
+        <li>C++ 核心：nlohmann/json、qrcodegen、tiny-AES-c、yaml-cpp、toml++、pugixml（均为宽松许可，完整清单见仓库 frontend/NOTICE.md）</li>
+      </ul>
     </section>
 
     <!-- 清除全部：二次确认 -->
@@ -272,6 +280,13 @@ function doClearKey(key: string): void {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+.licenses-h {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: 14px;
+}
+.licenses {
+  font-size: 12px;
 }
 .confirm-list {
   margin: 0 0 var(--space-3);

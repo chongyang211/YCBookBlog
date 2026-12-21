@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, EmptyState, ErrorPanel, Input, Select, Switch, useToast } from 'box-ui'
 import { useMediaContext } from '../../../media/components/context-key'
 import { derivedName } from '../../../media/core/download'
+import { formatMediaError } from '../../../media/core/errors'
 import { probeVideoFile } from '../engine/probe'
 import { runVideoTransform, planTransform, ratioCropRect, type CropRatio } from '../engine/transform'
 import { fmtDuration } from '../engine/types'
@@ -39,7 +40,7 @@ async function load(f: File | null): Promise<void> {
     urlToRevoke = URL.createObjectURL(f)
     url.value = urlToRevoke
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   }
 }
 
@@ -104,7 +105,7 @@ async function run(): Promise<void> {
     toast.push(`画面处理完成：${outName}（${fmtBytes(blob.size)}，${outDims.value}）`, 'success')
   } catch (e: unknown) {
     if (e instanceof DOMException && e.name === 'AbortError') return
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
     progress.value = ''

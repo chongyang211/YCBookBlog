@@ -7,6 +7,7 @@ import { probeVideoFile } from '../engine/probe'
 import { runSplitOp, SPLIT_MAX_SEGMENTS } from '../engine/segments'
 import { fmtDuration, type VideoFileMeta, type VideoResultItem } from '../engine/types'
 import { fmtBytes } from '../../../media/core/format'
+import { formatMediaError } from '../../../media/core/errors'
 
 const toast = useToast()
 
@@ -34,7 +35,7 @@ async function load(f: File | null): Promise<void> {
     urlToRevoke = URL.createObjectURL(f)
     url.value = urlToRevoke
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   }
 }
 
@@ -74,7 +75,7 @@ async function runSplit(): Promise<void> {
     const aligned = results.filter((r) => r.actualStart !== undefined).length
     toast.push(`分段完成：${results.length} 段${aligned ? `（${aligned} 段入点已对齐关键帧）` : ''}`, 'success')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     if (runId === splitRunId.value) {
       busy.value = false

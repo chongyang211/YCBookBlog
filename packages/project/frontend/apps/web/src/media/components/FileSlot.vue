@@ -26,6 +26,12 @@ function onPick(e: Event): void {
   input.value = ''
 }
 
+/** 键盘触发文件选择（label 包 hidden input 时原生键盘路径不可达，DEV-27 a11y 审计修复） */
+function pick(e: Event): void {
+  const input = (e.currentTarget as HTMLElement).querySelector<HTMLInputElement>('input[type="file"]')
+  input?.click()
+}
+
 function onDrop(e: DragEvent): void {
   e.preventDefault()
   if (e.dataTransfer?.files.length) add(e.dataTransfer.files)
@@ -64,7 +70,14 @@ function toneOf(status: string): 'success' | 'danger' | 'info' | 'neutral' {
 
 <template>
   <div class="slot" @dragover.prevent @drop="onDrop">
-    <label class="drop">
+    <label
+      class="drop"
+      tabindex="0"
+      role="button"
+      aria-label="选择文件"
+      @keydown.enter.prevent="pick"
+      @keydown.space.prevent="pick"
+    >
       <input type="file" :accept="props.accept" :multiple="props.multiple ?? true" hidden @change="onPick" />
       拖入文件，或点击选择<template v-if="props.paste">，也可直接粘贴截图</template>
     </label>

@@ -5,6 +5,7 @@ import { Button, ErrorPanel, Input, Select } from 'box-ui'
 import { checkCollageCap, collageLayout, roundedClip, type CollageAlign, type CollageOrientation } from '../engine/collage'
 import { canvasToBlob, loadToCanvas } from './common'
 import { useMediaContext } from '../../../media/components/context-key'
+import { formatMediaError } from '../../../media/core/errors'
 
 const err = ref('')
 const busy = ref(false)
@@ -70,7 +71,7 @@ async function generate(): Promise<void> {
     resultUrl.value = url
     media.emitResults([{ name: `collage-${Date.now()}.png`, blob: resultBlob.value, note: `${canvas.width}×${canvas.height} · ${files.value.length} 张`, toolId: 'media.image.collage' }], true)
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
   }

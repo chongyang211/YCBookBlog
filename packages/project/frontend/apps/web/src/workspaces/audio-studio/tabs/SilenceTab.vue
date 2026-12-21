@@ -8,6 +8,7 @@ import { detectSilence, removeSilence, splitSegments, type SilenceInterval } fro
 import { encodeAudio } from '../engine/operations'
 import { sliceChannels } from '../engine/pcm'
 import { fmtDuration, type AudioFormat, type DecodedAudio, type Mp3Bitrate } from '../engine/types'
+import { formatMediaError } from '../../../media/core/errors'
 
 const toast = useToast()
 const err = ref('')
@@ -45,7 +46,7 @@ async function analyze(): Promise<void> {
     segments.value = splitSegments(decoded.value.duration, intervals.value, Number(minSegmentStr.value) || 0.5)
     toast.push(`检测到 ${intervals.value.length} 处静音，切出 ${segments.value.length} 段`, 'success')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
   }
@@ -69,7 +70,7 @@ async function exportRemoved(): Promise<void> {
     media.emitResults([{ name: resultName.value, blob, note: resultInfo.value, toolId: 'media.audio.silence' }], true)
     toast.push('已删除静音，结果在下方结果区', 'success')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
   }
@@ -90,7 +91,7 @@ async function exportSplit(): Promise<void> {
     media.emitResults(items.map((it) => ({ name: it.outName, blob: it.blob, note: `按静音切分 ${items.length} 段`, toolId: 'media.audio.silence' })), true)
     toast.push(`已切出 ${items.length} 段，结果在下方结果区`, 'success')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
   }
@@ -109,7 +110,7 @@ watch(
     void decodeAudioBlob(f)
       .then((d) => (decoded.value = d))
       .catch((e2: unknown) => {
-        err.value = e2 instanceof Error ? e2.message : String(e2)
+        err.value = formatMediaError(e2)
       })
   },
   { immediate: true },

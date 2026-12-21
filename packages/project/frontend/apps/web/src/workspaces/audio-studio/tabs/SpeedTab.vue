@@ -7,6 +7,7 @@ import { decodeAudioBlob, hasWebAudio } from '../engine/decode'
 import { applySpeed, SPEED_MAX_RATE, SPEED_MIN_RATE } from '../engine/speed'
 import { encodeAudio } from '../engine/operations'
 import { fmtDuration, MAX_FILE_BYTES, MAX_DURATION_SEC, type AudioFormat, type Mp3Bitrate } from '../engine/types'
+import { formatMediaError } from '../../../media/core/errors'
 
 const toast = useToast()
 const err = ref('')
@@ -59,7 +60,7 @@ async function run(): Promise<void> {
     media.emitResults([{ name: resultName.value, blob, note: `${rate.value}× · ${fmtDuration(sped.duration)}`, toolId: 'media.audio.speed' }], true)
     toast.push('已变速，结果在下方结果区', 'success')
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
   }
@@ -89,7 +90,7 @@ watch(
         sourceDuration.value = d.duration
       })
       .catch((e2: unknown) => {
-        err.value = e2 instanceof Error ? e2.message : String(e2)
+        err.value = formatMediaError(e2)
       })
   },
   { immediate: true },

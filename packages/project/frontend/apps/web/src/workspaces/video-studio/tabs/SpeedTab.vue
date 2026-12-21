@@ -8,6 +8,7 @@ import { probeVideoFile } from '../engine/probe'
 import { runSpeedOp, speedOutDuration, SPEED_MIN_RATE, SPEED_MAX_RATE } from '../engine/speed-video'
 import { fmtDuration, type VideoFileMeta } from '../engine/types'
 import { fmtBytes } from '../../../media/core/format'
+import { formatMediaError } from '../../../media/core/errors'
 import { reEncodeAvailable } from './common'
 
 const toast = useToast()
@@ -37,7 +38,7 @@ async function load(f: File | null): Promise<void> {
     urlToRevoke = URL.createObjectURL(f)
     url.value = urlToRevoke
   } catch (e: unknown) {
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   }
 }
 
@@ -68,7 +69,7 @@ async function run(): Promise<void> {
     toast.push(`变速完成：${result.outName}（${rate.value}× · ${fmtBytes(result.outputBytes)}）`, 'success')
   } catch (e: unknown) {
     if (e instanceof DOMException && e.name === 'AbortError') return
-    err.value = e instanceof Error ? e.message : String(e)
+    err.value = formatMediaError(e)
   } finally {
     busy.value = false
     progress.value = ''

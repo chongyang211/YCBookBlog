@@ -66,7 +66,7 @@ const queueItems = computed<QueueItem[]>(() =>
 </script>
 
 <template>
-  <div class="wb">
+  <div class="wb" aria-label="媒体工作台">
     <header class="topbar">
       <span v-if="props.caption" class="caption">{{ props.caption }}</span>
       <span class="tool-name">{{ tool.icon }} {{ tool.title }}</span>
