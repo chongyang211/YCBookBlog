@@ -223,6 +223,18 @@
   ①18 个懒加载 Tab 维持新壳主栏卡片形态（拆分属二阶段优化）；②
   `StudioShell` 退场（新壳未经真机验证前保留回退路径）。vitest 369/369、
   ctest 229/229、build 门禁全绿（入口 297.3KB）。
+- **DEV-25 C++ 媒体功能库化与独立 wasm 模块基座已实施（2026-12-20，spec
+  `specs/DEV-25.C++媒体功能库化与独立wasm模块基座.md`，未 commit）**：
+  `core/src/modules/media/{common,image,audio}` 功能库分层（image_inspect
+  移入 image 域，主 wasm 注册与体积 1,500,162 字节零变化）；L1 独立 wasm
+  基座——`audio_l1.cpp` 指针式 C 接口（线性重采样/增益/淡入淡出，数值口径
+  逐行镜像 `pcm.ts`），`build-media-wasm.sh` STANDALONE_WASM 构建 + 单域
+  ≤1MB 门禁，产物 `public/wasm/l1/box_media_audio.wasm` 仅 1,538 字节；
+  TS 加载器三件——session（TS 侧 bump allocator，1MB 高区、op 级 reset 无
+  持久分配）、audio 类型化封装（负返回 → OUT_OF_MEMORY/PARAM_INVALID）、
+  Worker 托管（每域一 Worker，terminate 取消 → CANCELLED）；对齐单测
+  四种率变换/钳制/端点逐样本 diff=0。vitest 376/376（+7）、ctest 229/229。
+  图片滤镜试点与运行调用面切换顺延 DEV-26。
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
@@ -265,6 +277,7 @@ project/
 │  └─ DEV-22.媒体质量基线与黄金夹具.md      # implemented（V4-B：fixtures/media 黄金夹具 + ctest/vitest 夹具回归 + errors.ts 12 码初稿 + Node/浏览器基准 + quality/ 报告模板）
 │  └─ DEV-23.媒体工作台UI重设计·布局原语与新壳.md  # implemented（V4-C：七原语 + MediaWorkbench 新壳 + StudioShell 槽位契约双轨 + 图片压缩试点，plan/05 Phase 1）
 │  └─ DEV-24.媒体工作台UI重设计·三族迁移与收尾.md  # implemented（V4-D：对比泛化 + 队列逐项重试 + aria 增量；Tab 拆分与壳退场挂起待冒烟拍板）
+│  └─ DEV-25.C++媒体功能库化与独立wasm模块基座.md  # implemented（V4-E：media 三域分层 + L1 audio wasm 基座 + TS 会话/Worker/取消 + 对齐单测 diff=0，plan/05 Phase 2）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/

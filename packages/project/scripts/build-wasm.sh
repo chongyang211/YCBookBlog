@@ -32,7 +32,8 @@ fi
 
 # 2) 收集核心源码（ABI + 支撑层 + 全部模块 + 第三方库，注册宏随静态初始化进注册表）
 # nlohmann/json、toml++ 是纯头文件；pugixml 与 yaml-cpp 有编译单元
-SOURCES=$(find "$CORE/src" -name '*.cpp' | sort)
+# *_l1.cpp 是 L1 独立 wasm 模块源码（DEV-25），由 build-media-wasm.sh 单独编译，不进主 wasm
+SOURCES=$(find "$CORE/src" -name '*.cpp' ! -name '*_l1.cpp' | sort)
 SOURCES="$SOURCES $CORE/third_party/qrcodegen/qrcodegen.cpp $CORE/third_party/pugixml/pugixml.cpp"
 SOURCES="$SOURCES $(find "$CORE/third_party/yaml-cpp/src" -maxdepth 1 -name '*.cpp' | sort)"
 

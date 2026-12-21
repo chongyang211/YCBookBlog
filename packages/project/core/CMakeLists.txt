@@ -55,7 +55,7 @@ add_library(box_core OBJECT
     src/modules/text/case.cpp
     src/modules/text/diff.cpp
     src/modules/text/clean.cpp
-    src/modules/media/image_inspect.cpp
+    src/modules/media/image/image_inspect.cpp
 )
 add_library(box::core ALIAS box_core)
 
