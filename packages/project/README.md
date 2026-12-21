@@ -276,7 +276,8 @@
   已登记）；AudioStudio/ImageStudio 根组件 3 处裸 catch 归一补漏；
   `trackValue` 裸调用丢 `this`（mediabunny `_backing` 报错）根因修复。
   vitest 421/421、ctest 229/229、e2e 5/5（+音频信息 WAV 冒烟）、入口
-  298.1KB、主 wasm 零增量。
+  298.1KB、主 wasm 零增量。**plan/05 全部环节闭环**（含 2026-12-21 的
+  §附 跨文档回写：plan/04 §3.1/§8.3/§11.4 与 plan/00 §4.4 已同步 v2 口径）。
 - P1 剩余（见 plan/01 v2）：devtools.xml/yaml/toml/csv（需 vendor
   pugixml/yaml-cpp/toml++）；devtools.qrcode.decode 尚无实现，规划在 v2 的
   DEV-9 二维码工作室（宿主 BarcodeDetector + jsQR 识别）
