@@ -60,7 +60,7 @@
 - [x] AC-6 **信封互通**：DES / 3DES / RC4 固定盐输出与 CryptoJS 逐字节一致，并能解开 CryptoJS 生成的随机盐样例；SM4 信封与 `openssl enc -sm4-cbc -md md5` 一致
 - [x] AC-7 **错误处理**：密钥长度不符、IV 长度不符、非法 algo/format/mode、信封格式损坏、错误口令均返回 `ok:false` 与中文 `error`
 - [x] AC-8 **`devtools.hash`**：`algo=sm3` 输出正确，hex 与 base64 两种格式均可用；既有算法结果不变
-- [x] AC-9 **门禁**：ctest 全绿（基线 229 + 新增）、vitest 421/421、build 入口 ≤300KB、e2e 8/8、主 wasm ≤2MB
+- [x] AC-9 **门禁**：ctest 全绿（基线 229 + 新增）、vitest 421/421、build 入口 ≤300KB、e2e 全绿（新增 6 条后 14/14）、主 wasm ≤2MB
 
 ## 5. 实施记录
 
@@ -70,7 +70,7 @@
 | 模块 | 新增 `core/src/modules/security/legacy.cpp`，注册 `security.legacy` 与 `security.sm`（`ui_json` = `{"hidden":true,"workspace":"security-lab"}`，安全分类卡片数保持 1）；`devtools.hash` 的 `algo` 增 `sm3`（默认值不变） |
 | 前端 | `registry/workspaces-register.ts`：`security-lab` 改为 `defineAsyncComponent` 懒加载（与媒体工作台同款，偏离 2 的处置）；`SecurityLab.vue` 对称区增算法下拉（AES / DES / 3DES / RC4 / SM4），按算法显示模式、填充、位数、combined、IV；淘汰算法显示「不安全，仅用于兼容历史数据」标注，并展示模块返回的 `warning`；从 `security.legacy` / `security.sm` 直链进入时预选对应算法 |
 | 测试 | 新增 `core/tests/legacy_sm_test.cpp`（27 例）：SM3/SM4/DES 标准向量、3DES/RC4/SM4 与 OpenSSL、Node `crypto`、CryptoJS 对拍、信封互通、错误处理、`box_invoke` 模块级用例 |
-| 验证 | ctest **256/256**（基线 229 + 27）；vitest 421/421；build 门禁全绿，入口 **280.8KB** / 300KB（`SecurityLab` 懒加载后；懒加载前 299.8KB）；e2e 8/8；主 wasm **1,539,449 字节**（基线 1,500,162，增量 39,287）；浏览器实测：对称区解开 CryptoJS 生成的 DES/3DES/RC4 样例、SM4 raw 加密与 OpenSSL 一致、AES 口令信封往返正常、哈希工具下拉含 `sm3` |
+| 验证 | ctest **256/256**（基线 229 + 27）；vitest 421/421；build 门禁全绿，入口 **280.8KB** / 300KB（`SecurityLab` 懒加载后；懒加载前 299.8KB）；e2e **14/14**（原 8 条 + 本轮新增 6 条：安全工作台 DES / 3DES / RC4 解密冒烟、SM4 raw 加密、哈希工具 SM3 选项、安全工作台 axe 扫描；扫描结果无 critical / serious 违规）；主 wasm **1,539,449 字节**（基线 1,500,162，增量 39,287）；浏览器实测：对称区解开 CryptoJS 生成的 DES/3DES/RC4 样例、SM4 raw 加密与 OpenSSL 一致、AES 口令信封往返正常、哈希工具下拉含 `sm3` |
 | 文档 | 本 spec、`plan/06`（§2 现状表 + 修订记录）、`plan/01`（修订记录）、`README.md`（进度、目录结构、spec 树）、`quality/release-checklist.md`（wasm 基线） |
 
 ## 6. 偏离记录
@@ -94,3 +94,4 @@
 | 2026-12-22 | 初始起草（draft），同轮评审通过 | AI 起草 |
 | 2026-12-22 | 实施完成：状态改 `implemented`；FR-3 RC4 密钥下限 5 → 1 字节（偏离 1）；补实施记录与验证数据 | AI 实施 |
 | 2026-12-22 | 偏离 2 处置落地：`SecurityLab` 改为懒加载，入口 299.8 → 280.8KB | AI 实施 |
+| 2026-12-22 | 测试补全：`e2e/smoke.spec.ts` 增安全工作台 DES 解密冒烟与哈希工具 SM3 选项 2 条，`e2e/a11y.spec.ts` 增安全工作台 axe 扫描 1 条；随后补 3DES、RC4 解密冒烟与 SM4 raw 加密 3 条；e2e 8 → 14 | AI 实施 |

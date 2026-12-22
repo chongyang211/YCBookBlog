@@ -63,3 +63,48 @@ test('音频信息读取 WAV 出元数据表', async ({ page }) => {
   await page.getByRole('button', { name: '读取' }).click()
   await expect(page.locator('.meta th').filter({ hasText: '采样率' }).first()).toBeVisible({ timeout: 20_000 })
 })
+
+// DEV-30：安全工作台冒烟。口令信封样例取自 CryptoJS 4.x：
+//   CryptoJS.DES / TripleDES / RC4.encrypt('hello 世界', 'secret').toString()
+// 淘汰算法应显示「不安全」标注；SM4 raw 密文与 `openssl enc -sm4-cbc` 对拍得到；哈希工具算法下拉含 SM3
+const CRYPTOJS_SAMPLES: ReadonlyArray<{ algo: string; label: string; envelope: string }> = [
+  { algo: 'des', label: 'DES', envelope: 'U2FsdGVkX19vqQ3iH3Y2LWKlmtn6ro/HwLWf89bQaGg=' },
+  { algo: '3des', label: '3DES', envelope: 'U2FsdGVkX1+Lob/vq82rXnky0JNZHqUNX7Q70sAEjyQ=' },
+  { algo: 'rc4', label: 'RC4', envelope: 'U2FsdGVkX1+thP7/D1BWYqYRleQv6v5pKZ/bng==' },
+]
+
+for (const sample of CRYPTOJS_SAMPLES) {
+  test(`安全工作台解开 CryptoJS 生成的 ${sample.label} 数据`, async ({ page }) => {
+    await page.goto('/#/t/security.aes')
+    await expect(page.getByText('对称加解密', { exact: true }).first()).toBeVisible({ timeout: 20_000 })
+    const selects = page.locator('.section select.mini-select')
+    await selects.nth(0).selectOption(sample.algo)
+    await page.locator('.section textarea').first().fill(sample.envelope)
+    await page.locator('.section input').first().fill('secret')
+    await selects.nth(1).selectOption('decrypt')
+    await expect(page.getByText('不安全，仅用于兼容历史数据')).toBeVisible()
+    await page.getByRole('button', { name: '执行' }).click()
+    await expect(page.locator('.section pre.result').first()).toHaveText('hello 世界', { timeout: 20_000 })
+  })
+}
+
+test('安全工作台 SM4 raw 加密结果与 OpenSSL 一致', async ({ page }) => {
+  await page.goto('/#/t/security.aes')
+  await expect(page.getByText('对称加解密', { exact: true }).first()).toBeVisible({ timeout: 20_000 })
+  const selects = page.locator('.section select.mini-select')
+  await selects.nth(0).selectOption('sm4')
+  await expect(selects.nth(2)).toHaveValue('openssl') // SM4 的口令信封格式名默认为 openssl
+  await selects.nth(2).selectOption('raw')
+  await page.locator('.section textarea').first().fill('hello 世界')
+  const key = '0123456789abcdeffedcba9876543210'
+  await page.locator('.section input').nth(0).fill(key)
+  await page.locator('.section input').nth(1).fill(key)
+  await expect(page.getByText('不安全，仅用于兼容历史数据')).toHaveCount(0) // SM4 不带淘汰标注
+  await page.getByRole('button', { name: '执行' }).click()
+  await expect(page.locator('.section pre.result').first()).toHaveText('0a0808d3258481183079c69bfdd5b9f4', { timeout: 20_000 })
+})
+
+test('哈希工具算法下拉含 SM3', async ({ page }) => {
+  await page.goto('/#/t/devtools.hash')
+  await expect(page.locator('select').first().locator('option[value="sm3"]')).toHaveCount(1)
+})

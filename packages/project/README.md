@@ -294,7 +294,9 @@
   `crypto` 对拍），新模块 `security.legacy`、`security.sm`（口令信封与
   CryptoJS / openssl 互通），`devtools.hash` 增 `sm3`；安全工作台对称区算法
   下拉 AES / DES / 3DES / RC4 / SM4，淘汰算法标注「不安全，仅用于兼容历史
-  数据」。ctest 256/256（+27）、vitest 421/421、e2e 8/8、入口 280.8KB
+  数据」。ctest 256/256（+27）、vitest 421/421、e2e 14/14（+6：安全工作台
+  DES / 3DES / RC4 解密冒烟、SM4 raw 加密、哈希工具 SM3 选项、安全工作台
+  axe 扫描）、入口 280.8KB
   （`SecurityLab` 改为懒加载后，低于此前基线 298.1KB）、主 wasm 1,539,449
   字节（+39,287，≤2MB）。
 - 格式互转与识别均已随 DEV-7/DEV-9 落地：`devtools.json.convert`（JSON ↔

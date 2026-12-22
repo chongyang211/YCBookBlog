@@ -27,3 +27,18 @@ test('设置页 axe 扫描', async ({ page }) => {
 test('媒体工作台（新壳）axe 扫描', async ({ page }) => {
   await scan(page, '/#/t/media.image.studio?wb=1', '媒体工作台')
 })
+
+test('安全工作台 axe 扫描', async ({ page }) => {
+  // DEV-30：对称区新增算法下拉与「不安全」标注；工作台为懒加载，等面板渲染后再扫
+  await page.goto('/#/t/security.aes')
+  await expect(page.getByText('对称加解密', { exact: true }).first()).toBeVisible({ timeout: 20_000 })
+  await page.waitForTimeout(1500)
+  const results = await new AxeBuilder({ page }).analyze()
+  const critical = results.violations.filter((v) => v.impact === 'critical')
+  const serious = results.violations.filter((v) => v.impact === 'serious')
+  if (serious.length) {
+    console.log('[a11y][安全工作台] serious 违规（登记 a11y-audit.md 复核）：')
+    for (const v of serious) console.log(`  - ${v.id}: ${v.nodes.length} 处，例：${v.nodes[0]?.target.join(' ')}`)
+  }
+  expect(critical, '安全工作台 无 critical 级违规').toEqual([])
+})
