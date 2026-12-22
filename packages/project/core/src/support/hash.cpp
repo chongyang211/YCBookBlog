@@ -427,6 +427,74 @@ std::string hmac_sha512_hex(const std::string& key, const std::string& data) {
     return hmac_hex(sha512, 128, 64, key, data);
 }
 
+/* ---- SM3（GB/T 32905-2016）---- */
+
+namespace {
+
+const uint32_t sm3_iv[8] = {0x7380166f, 0x4914b2b9, 0x172442d7, 0xda8a0600,
+                            0xa96f30bc, 0x163138aa, 0xe38dee4d, 0xb0fb0e4e};
+
+inline uint32_t sm3_p0(uint32_t x) { return x ^ rotl32(x, 9) ^ rotl32(x, 17); }
+inline uint32_t sm3_p1(uint32_t x) { return x ^ rotl32(x, 15) ^ rotl32(x, 23); }
+
+} // namespace
+
+void sm3(const uint8_t* data, size_t len, uint8_t out[32]) {
+    const std::vector<uint8_t> buf = pad(data, len, true);
+    uint32_t v[8];
+    for (int i = 0; i < 8; i++) v[i] = sm3_iv[i];
+
+    for (size_t off = 0; off < buf.size(); off += 64) {
+        uint32_t w[68];
+        for (int i = 0; i < 16; i++) w[i] = load_be32(&buf[off + 4 * i]);
+        for (int i = 16; i < 68; i++)
+            w[i] = sm3_p1(w[i - 16] ^ w[i - 9] ^ rotl32(w[i - 3], 15)) ^
+                   rotl32(w[i - 13], 7) ^ w[i - 6];
+
+        uint32_t a = v[0], b = v[1], c = v[2], d = v[3];
+        uint32_t e = v[4], f = v[5], g = v[6], h = v[7];
+        for (int j = 0; j < 64; j++) {
+            const uint32_t t = j < 16 ? 0x79cc4519 : 0x7a879d8a;
+            // T_j 循环左移 j 位（j 为 32 的倍数时不动，避免 rotl32 的 n=0 越界移位）
+            const uint32_t tj = j % 32 ? rotl32(t, j % 32) : t;
+            const uint32_t ss1 = rotl32(rotl32(a, 12) + e + tj, 7);
+            const uint32_t ss2 = ss1 ^ rotl32(a, 12);
+            const uint32_t tt1 = (j < 16 ? a ^ b ^ c : (a & b) | (a & c) | (b & c)) + d +
+                                 ss2 + (w[j] ^ w[j + 4]);
+            const uint32_t tt2 = (j < 16 ? e ^ f ^ g : (e & f) | (~e & g)) + h + ss1 +
+                                 w[j];
+            d = c;
+            c = rotl32(b, 9);
+            b = a;
+            a = tt1;
+            h = g;
+            g = rotl32(f, 19);
+            f = e;
+            e = sm3_p0(tt2);
+        }
+        v[0] ^= a;
+        v[1] ^= b;
+        v[2] ^= c;
+        v[3] ^= d;
+        v[4] ^= e;
+        v[5] ^= f;
+        v[6] ^= g;
+        v[7] ^= h;
+    }
+    for (int i = 0; i < 8; i++) {
+        out[4 * i] = uint8_t(v[i] >> 24);
+        out[4 * i + 1] = uint8_t(v[i] >> 16);
+        out[4 * i + 2] = uint8_t(v[i] >> 8);
+        out[4 * i + 3] = uint8_t(v[i]);
+    }
+}
+
+std::string sm3_hex(const std::string& s) {
+    uint8_t d[32];
+    sm3(reinterpret_cast<const uint8_t*>(s.data()), s.size(), d);
+    return to_hex(d, 32);
+}
+
 /* ---- CRC-32（ISO 3309，zlib 同口径） ---- */
 
 uint32_t crc32(const uint8_t* data, size_t len) {

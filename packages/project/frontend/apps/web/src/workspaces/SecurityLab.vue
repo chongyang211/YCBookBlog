@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // security-lab —— 安全工作台（DEV-8 F3）：对称 / KDF / 密钥·证书 / 非对称 / JWT 五区
+// 对称区算法下拉：AES（security.aes）/ DES、3DES、RC4（security.legacy）/ SM4（security.sm）（DEV-30）
 // WebCrypto 区（非对称 / JWT 验签）在宿主执行；私钥只存内存，刷新即清。
-import { computed, reactive, ref, shallowRef } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { Button, EmptyState, ErrorPanel, Input, StatusBadge, Switch } from 'box-ui'
 import { getBox } from '../box/loader'
 import { getCapabilityState } from '../capabilities'
@@ -52,12 +53,23 @@ const textResult = computed(() => {
   return typeof r?.text === 'string' ? r.text : null
 })
 
-/* ---- 对称（security.aes） ---- */
+/* ---- 对称（security.aes / security.legacy / security.sm） ---- */
+type SymAlgo = 'aes' | 'des' | '3des' | 'rc4' | 'sm4'
+// 从 security.legacy / security.sm 直链进入时预选对应算法
+const symAlgo = ref<SymAlgo>(
+  props.module.id === 'security.sm'
+    ? 'sm4'
+    : props.module.id === 'security.legacy'
+      ? 'des'
+      : 'aes',
+)
+const isLegacy = computed(() => symAlgo.value === 'des' || symAlgo.value === '3des' || symAlgo.value === 'rc4')
+const isStream = computed(() => symAlgo.value === 'rc4')
 const aes = reactive({
   text: '',
   key: '',
   op: 'encrypt',
-  format: 'cryptojs',
+  format: props.module.id === 'security.sm' ? 'openssl' : 'cryptojs',
   mode: 'cbc',
   bits: 128,
   padding: 'pkcs7',
@@ -67,7 +79,19 @@ const aes = reactive({
   aad: '',
   combined: false,
 })
+// 口令信封的格式名：AES / 旧算法沿用 CryptoJS；SM4 的口令信封与 openssl enc -md md5 互通
+const envelopeFormat = computed(() => (symAlgo.value === 'sm4' ? 'openssl' : 'cryptojs'))
+// 切换算法时把不适用的模式 / 格式收敛到合法值
+watch(symAlgo, (a) => {
+  if (a !== 'aes' && (aes.mode === 'ctr' || aes.mode === 'gcm')) aes.mode = 'cbc'
+  if (aes.format !== 'raw') aes.format = envelopeFormat.value
+})
 const aesErr = ref('')
+// 模块响应里的安全提示（如「DES 已不安全，仅用于兼容历史数据」）
+const symWarning = computed(() => {
+  const v = (result.value as Record<string, unknown> | null)?.warning
+  return typeof v === 'string' ? v : ''
+})
 async function runAes(): Promise<void> {
   aesErr.value = ''
   err.value = ''
@@ -85,14 +109,22 @@ async function runAes(): Promise<void> {
       format: aes.format,
       mode: aes.mode,
       padding: aes.padding,
-      combined: aes.combined,
     }
-    if (aes.format === 'raw') req.bits = aes.bits
-    if (aes.iv) req.iv = aes.iv
-    if (aes.salt && aes.op === 'encrypt') req.salt = aes.salt
-    if (aes.tag && aes.op === 'decrypt' && aes.mode === 'gcm') req.tag = aes.tag
-    if (aes.aad && aes.mode === 'gcm') req.aad = aes.aad
-    result.value = await invokeModule('security.aes', req)
+    let moduleId = 'security.aes'
+    if (symAlgo.value === 'sm4') {
+      moduleId = 'security.sm'
+    } else if (isLegacy.value) {
+      moduleId = 'security.legacy'
+      req.algo = symAlgo.value
+    } else {
+      req.combined = aes.combined
+      if (aes.format === 'raw') req.bits = aes.bits
+      if (aes.tag && aes.op === 'decrypt' && aes.mode === 'gcm') req.tag = aes.tag
+      if (aes.aad && aes.mode === 'gcm') req.aad = aes.aad
+    }
+    if (aes.iv && aes.mode !== 'ecb' && !isStream.value) req.iv = aes.iv
+    if (aes.salt && aes.op === 'encrypt' && aes.format !== 'raw') req.salt = aes.salt
+    result.value = await invokeModule(moduleId, req)
   } catch (e: unknown) {
     aesErr.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -254,16 +286,30 @@ async function runJwtDecode(): Promise<void> {
     <!-- 对称 -->
     <div v-if="section === 'aes'" class="section">
       <p class="muted note">
-        cryptojs：口令信封（与 CryptoJS/openssl 互通，仅 CBC/CTR）；raw：显式 hex 密钥与
-        IV，支持 GCM/ECB。GCM 解密认证失败会给出明确错误。
+        口令信封与 CryptoJS（SM4 为 openssl）互通；raw 为显式 hex 密钥与 IV。
       </p>
+      <div class="opts">
+        <label class="opt">算法
+          <select v-model="symAlgo" class="mini-select">
+            <option value="aes">AES</option>
+            <option value="des">DES（不安全）</option>
+            <option value="3des">3DES（不安全）</option>
+            <option value="rc4">RC4（不安全）</option>
+            <option value="sm4">SM4（国密）</option>
+          </select>
+        </label>
+        <StatusBadge v-if="isLegacy" tone="danger">不安全，仅用于兼容历史数据</StatusBadge>
+      </div>
       <label class="field">
         文本
         <textarea v-model="aes.text" rows="4" class="ta mono" />
       </label>
       <label class="field">
         密钥 / 口令
-        <Input v-model="aes.key" placeholder="cryptojs=口令；raw=hex 密钥" />
+        <Input
+          v-model="aes.key"
+          :placeholder="aes.format === 'raw' ? 'hex 密钥' : '口令'"
+        />
       </label>
       <div class="opts">
         <label class="opt">方向
@@ -274,41 +320,44 @@ async function runJwtDecode(): Promise<void> {
         </label>
         <label class="opt">格式
           <select v-model="aes.format" class="mini-select">
-            <option value="cryptojs">cryptojs</option>
+            <option :value="envelopeFormat">{{ envelopeFormat }}</option>
             <option value="raw">raw</option>
           </select>
         </label>
-        <label class="opt">模式
+        <label v-if="!isStream" class="opt">模式
           <select v-model="aes.mode" class="mini-select">
             <option value="cbc">cbc</option>
-            <option value="ctr">ctr</option>
+            <option v-if="symAlgo === 'aes'" value="ctr">ctr</option>
             <option value="ecb">ecb（不安全）</option>
-            <option value="gcm">gcm</option>
+            <option v-if="symAlgo === 'aes'" value="gcm">gcm</option>
           </select>
         </label>
-        <label v-if="aes.format === 'raw'" class="opt">位数
+        <label v-if="symAlgo === 'aes' && aes.format === 'raw'" class="opt">位数
           <select v-model.number="aes.bits" class="mini-select">
             <option :value="128">128</option>
             <option :value="192">192</option>
             <option :value="256">256</option>
           </select>
         </label>
-        <label v-if="aes.mode === 'cbc' || aes.mode === 'ecb'" class="opt">填充
+        <label v-if="!isStream && (aes.mode === 'cbc' || aes.mode === 'ecb')" class="opt">填充
           <select v-model="aes.padding" class="mini-select">
             <option value="pkcs7">pkcs7</option>
             <option value="none">none</option>
           </select>
         </label>
-        <label v-if="aes.mode === 'gcm' && aes.format === 'raw'" class="opt">
+        <label v-if="symAlgo === 'aes' && aes.mode === 'gcm' && aes.format === 'raw'" class="opt">
           combined（单串）
           <Switch v-model="aes.combined" />
         </label>
       </div>
       <div class="opts">
-        <label class="opt grow">IV / nonce（hex）
-          <Input v-model="aes.iv" placeholder="CBC/CTR 32 hex；GCM 24 hex；留空由界面注入熵" />
+        <label v-if="!isStream" class="opt grow">IV / nonce（hex）
+          <Input
+            v-model="aes.iv"
+            :placeholder="aes.mode === 'gcm' ? 'GCM 24 hex' : 'CBC 16 或 32 hex；留空由界面注入熵'"
+          />
         </label>
-        <label v-if="aes.format === 'cryptojs' && aes.op === 'encrypt'" class="opt grow">盐（16 hex）
+        <label v-if="aes.format !== 'raw' && aes.op === 'encrypt'" class="opt grow">盐（16 hex）
           <Input v-model="aes.salt" placeholder="留空由界面注入熵" />
         </label>
         <label v-if="aes.mode === 'gcm'" class="opt grow">tag（base64，解密分离字段）
@@ -322,6 +371,7 @@ async function runJwtDecode(): Promise<void> {
       <Button variant="primary" :disabled="busy" @click="runAes">执行</Button>
       <pre v-if="textResult !== null" class="result mono">{{ textResult }}</pre>
       <pre v-else-if="result" class="result mono">{{ JSON.stringify(result, null, 2) }}</pre>
+      <p v-if="textResult !== null && symWarning" class="muted note">{{ symWarning }}</p>
     </div>
 
     <!-- KDF -->

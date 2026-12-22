@@ -1,7 +1,7 @@
 #pragma once
-// box::hash —— MD5 / SHA-1 / SHA-224 / SHA-256 / SHA-384 / SHA-512 单次摘要
+// box::hash —— MD5 / SHA-1 / SHA-224 / SHA-256 / SHA-384 / SHA-512 / SM3 单次摘要
 // + HMAC-SHA1/256/512 + CRC32。输出小写十六进制串；
-// 实现按 RFC 1321 / RFC 3174 / FIPS 180-4 / ISO 3309。
+// 实现按 RFC 1321 / RFC 3174 / FIPS 180-4 / GB/T 32905-2016 / ISO 3309。
 
 #include <cstddef>
 #include <cstdint>
@@ -15,6 +15,8 @@ void sha224(const uint8_t* data, size_t len, uint8_t out[28]);
 void sha256(const uint8_t* data, size_t len, uint8_t out[32]);
 void sha384(const uint8_t* data, size_t len, uint8_t out[48]);
 void sha512(const uint8_t* data, size_t len, uint8_t out[64]);
+/* SM3（GB/T 32905-2016），32 字节摘要 */
+void sm3(const uint8_t* data, size_t len, uint8_t out[32]);
 
 /* 字节序列 → 小写十六进制（内部会补 NUL，返回 C 串风格 std::string） */
 std::string to_hex(const uint8_t* p, size_t n);
@@ -26,6 +28,7 @@ std::string sha224_hex(const std::string& s);
 std::string sha256_hex(const std::string& s);
 std::string sha384_hex(const std::string& s);
 std::string sha512_hex(const std::string& s);
+std::string sm3_hex(const std::string& s);
 
 /* HMAC（RFC 2104）；返回小写十六进制 */
 std::string hmac_sha1_hex(const std::string& key, const std::string& data);

@@ -1,4 +1,4 @@
-// devtools.hash —— 文本哈希：MD5 / SHA-1 / SHA-224 / SHA-256 / SHA-384 / SHA-512 / CRC32
+// devtools.hash —— 文本哈希：MD5 / SHA-1 / SHA-224 / SHA-256 / SHA-384 / SHA-512 / SM3 / CRC32
 // key 非空触发 HMAC（限 SHA-1/256/512）；format=hex|base64；uppercase 控制十六进制大小写
 #include "abi/registry.hpp"
 #include "box/box.h"
@@ -112,7 +112,7 @@ int invoke(const char* request_json, char** out_response_json) {
     }
 
     const bool hmac_mode = !key.empty();
-    const char* k_algos = "md5 / sha1 / sha224 / sha256 / sha384 / sha512 / crc32";
+    const char* k_algos = "md5 / sha1 / sha224 / sha256 / sha384 / sha512 / sm3 / crc32";
     const char* k_hmac_algos = "sha1 / sha256 / sha512";
 
     std::string hex;
@@ -146,6 +146,8 @@ int invoke(const char* request_json, char** out_response_json) {
         hex = box::hash::sha384_hex(text->as_string());
     } else if (algo == "sha512") {
         hex = box::hash::sha512_hex(text->as_string());
+    } else if (algo == "sm3") {
+        hex = box::hash::sm3_hex(text->as_string());
     } else if (algo == "crc32") {
         hex = box::hash::crc32_hex(text->as_string());
     } else {
@@ -190,7 +192,7 @@ static const box::Module box_module_hash = {
     "文本哈希",
     R"([{"name":"text","type":"string","multiline":true,"required":true},
         {"name":"key","type":"string","required":false,"placeholder":"留空则做普通哈希；非空触发 HMAC（限 sha1/sha256/sha512）"},
-        {"name":"algo","type":"string","options":["md5","sha1","sha224","sha256","sha384","sha512","crc32"],"default":"sha256"},
+        {"name":"algo","type":"string","options":["md5","sha1","sha224","sha256","sha384","sha512","sm3","crc32"],"default":"sha256"},
         {"name":"format","type":"string","options":["hex","base64"],"default":"hex"},
         {"name":"uppercase","type":"bool","default":false}])",
     R"({"type":"string","copyable":true})",

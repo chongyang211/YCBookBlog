@@ -2,6 +2,7 @@
 // box::crypto —— security.aes 支撑层：AES-128/192/256（CBC/CTR/ECB）+ AES-GCM
 // + CryptoJS/OpenSSL 信封。
 // AES 分组运算来自 third_party/tiny-aes（同编译单元三命名空间各得一个密钥长度变体）。
+// 另含常见算法补全（DEV-30）：DES / 3DES / RC4 / SM4 与同款口令信封，核心自研。
 
 #include <cstddef>
 #include <string>
@@ -38,5 +39,35 @@ bool unpad_pkcs7(std::string* in_out, std::string* err);
 /* PBKDF2-HMAC-SHA256（RFC 8018）；dk_len 由调用方约束在合理范围 */
 std::string pbkdf2_hmac_sha256(const std::string& pass, const std::string& salt,
                                int iterations, size_t dk_len);
+
+/* ---- 常见算法补全（DEV-30）。DES / 3DES / RC4 已被淘汰，仅供兼容历史数据 ---- */
+
+/* 通用 PKCS7 填充（块长 block ∈ [1,255]）；unpad 校验失败置 err 并返回 false */
+std::string pad_pkcs7_n(const std::string& in, size_t block);
+bool unpad_pkcs7_n(std::string* in_out, size_t block, std::string* err);
+
+/* DES / 3DES（FIPS 46-3）。key 8 字节 = 单 DES；16 字节按 K1,K2,K1 展开；
+ * 24 字节 = K1,K2,K3（EDE）。op/mode 语义同 aes_raw；块长 8：
+ * CBC/ECB 输入长度须为 8 的倍数，CBC 的 iv 为 8 字节，ECB 不使用 IV。 */
+bool des_raw(const std::string& op, const std::string& mode, const std::string& key,
+             const std::string& iv, const std::string& in, std::string* out,
+             std::string* err);
+
+/* RC4 流密码。key 1–256 字节（经典向量与 CryptoJS 均不设更高下限）；无 IV、无填充，加解密同一函数。 */
+bool rc4_raw(const std::string& key, const std::string& in, std::string* out,
+             std::string* err);
+
+/* SM4（GB/T 32907-2016）。key 16 字节；块长 16；CBC 的 iv 为 16 字节。 */
+bool sm4_raw(const std::string& op, const std::string& mode, const std::string& key,
+             const std::string& iv, const std::string& in, std::string* out,
+             std::string* err);
+
+/* 口令信封（同 aes_envelope 的 EVP_BytesToKey(MD5) 口径）。
+ * kind："des"（密钥 8 + IV 8，CBC+PKCS7）、"3des"（24 + 8，CBC+PKCS7）、
+ *       "rc4"（密钥 32，无 IV 无填充）、"sm4"（16 + 16，CBC+PKCS7）。
+ * 前三种与 CryptoJS 默认输出逐字节一致；sm4 与 `openssl enc -sm4-cbc -md md5` 一致。 */
+bool legacy_envelope(const std::string& kind, const std::string& op,
+                     const std::string& passphrase, const std::string& salt,
+                     const std::string& in, std::string* out, std::string* err);
 
 } // namespace box::crypto

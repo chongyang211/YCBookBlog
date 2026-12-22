@@ -46,6 +46,7 @@ add_library(box_core OBJECT
     src/modules/security/aes.cpp
     src/modules/security/keyinfo.cpp
     src/modules/security/kdf.cpp
+    src/modules/security/legacy.cpp
     src/modules/calc/radix.cpp
     src/modules/calc/unit.cpp
     src/modules/calc/color.cpp
@@ -100,7 +101,8 @@ if(BOX_BUILD_TESTS)
         tests/p0_tools_test.cpp
         tests/p1_tools_test.cpp
         tests/media_inspect_test.cpp
-    tests/media_fixtures_test.cpp)
+    tests/media_fixtures_test.cpp
+    tests/legacy_sm_test.cpp)
     target_link_libraries(box_tests PRIVATE box_core GTest::gtest_main)
     # 共享黄金夹具目录（packages/project/fixtures/media，与 vitest 共用）
     target_compile_definitions(box_tests PRIVATE
