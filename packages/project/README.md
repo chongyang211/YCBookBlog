@@ -288,6 +288,15 @@
   五格式互转落地、二维码识别随 DEV-9 BarcodeDetector+jsQR 落地、Tauri
   壳工程与 `box_host_call` v2.1 起就位）。vitest 421/421、ctest 229/229、
   e2e 8/8（smoke 5 + a11y 3）、入口 298.1KB、主 wasm 零增量。
+- **DEV-30 常见加解密算法补全已实施（2026-12-22，spec
+  `specs/DEV-30.常见加解密算法补全.md`，未 commit；`plan/06` v3）**：核心自研
+  DES / 3DES / RC4 / SM4 / SM3（标准向量 + 与 CryptoJS / OpenSSL / Node
+  `crypto` 对拍），新模块 `security.legacy`、`security.sm`（口令信封与
+  CryptoJS / openssl 互通），`devtools.hash` 增 `sm3`；安全工作台对称区算法
+  下拉 AES / DES / 3DES / RC4 / SM4，淘汰算法标注「不安全，仅用于兼容历史
+  数据」。ctest 256/256（+27）、vitest 421/421、e2e 8/8、入口 280.8KB
+  （`SecurityLab` 改为懒加载后，低于此前基线 298.1KB）、主 wasm 1,539,449
+  字节（+39,287，≤2MB）。
 - 格式互转与识别均已随 DEV-7/DEV-9 落地：`devtools.json.convert`（JSON ↔
   YAML/TOML/XML/CSV/QueryString，vendor yaml-cpp/toml++/pugixml 见
   `core/third_party/` 与 NOTICE）；二维码识别走宿主 BarcodeDetector +
@@ -337,6 +346,7 @@ project/
 │  └─ DEV-27.商业化发布门禁.md  # implemented（V4-F：错误码全路径归一 + Playwright 系统 Chrome e2e + 内核矩阵/审计/发布清单留档 + 许可呈现，plan/05 Phase 3）
 │  └─ DEV-28.媒体信息与嗅探补全.md  # implemented（V4-G：统一格式嗅探 + 音频/视频信息工具 + DEV-26 顺延项核实回流，plan/05 Phase 2 收尾）
 │  └─ DEV-29.可访问性自动化与文档实况对齐.md  # implemented（V4-F 回访：axe e2e 三页扫描 + FileSlot aria-live + README 实况对齐）
+│  └─ DEV-30.常见加解密算法补全.md  # implemented（DES/3DES/RC4/SM4/SM3 核心自研 + security.legacy/security.sm + 对称区算法下拉 + 哈希工具 SM3，plan/06 v3）
 ├─ core/                      # C++ 核心
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/
@@ -348,7 +358,7 @@ project/
 │  │  │  ├─ devtools/         # hello / json / json.diff / json.codegen / hash
 │  │  │  │                    # / codec / uuid / timestamp / qrcode / jwt
 │  │  │  │                    # / regex / cron
-│  │  │  ├─ security/         # aes / kdf / key.info
+│  │  │  ├─ security/         # aes / kdf / key.info / legacy（DES/3DES/RC4 + SM4）
 │  │  │  ├─ network/          # ip（info/cidr/convert）/ url（拆解）——离线纯函数
 │  │  │  ├─ calc/             # radix / unit / color（WCAG 对比度）
 │  │  │  ├─ media/            # image.inspect（头部/EXIF 摘要解析；重处理在宿主 Worker，见 plan/04）

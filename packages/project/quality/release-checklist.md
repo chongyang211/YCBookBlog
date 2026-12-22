@@ -7,7 +7,7 @@
 
 - [ ] `cd frontend/apps/web && npm run build` 全绿（vue-tsc + vite build + check:bundle）
 - [ ] 入口 JS ≤ 300KB（check:bundle 报告行留档）
-- [ ] 主 wasm ≤ 2MB：`ls -l frontend/apps/web/public/wasm/box_core.wasm`（当前基线 1,500,162 字节）
+- [ ] 主 wasm ≤ 2MB：`ls -l frontend/apps/web/public/wasm/box_core.wasm`（当前基线 1,539,449 字节，DEV-30 起；此前 1,500,162）
 - [ ] L1 单域 wasm ≤ 1MB：`ls -l frontend/apps/web/public/wasm/l1/`（当前基线 audio 2,044 / image 10,255 字节）
 - [ ] 本轮 wasm 增量在 A 档预算内（≤250KB / 总 ≤1.75MB），超预算须先评审
 
