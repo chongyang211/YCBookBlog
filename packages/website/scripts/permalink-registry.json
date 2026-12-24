@@ -2,9 +2,9 @@
   "generatedAt": "2026-11-12T08:14:43.990Z",
   "note": "全站 permalink 占用名单。新增语义 permalink 前请先查重（避免 /pages/perf/ 式撞车）。",
   "stats": {
-    "total": 1142,
+    "total": 1138,
     "hash6": 932,
-    "semanticReserved": 182,
+    "semanticReserved": 178,
     "structural": 27
   },
   "structuralRootPaths": [
@@ -302,26 +302,6 @@
       "permalink": "/pages/md/",
       "file": "02.技术/08.markdown/00.README.md",
       "refs": 11
-    },
-    {
-      "permalink": "/pages/markdown-basics/",
-      "file": "02.技术/08.markdown/01.基础语法应用.md",
-      "refs": 7
-    },
-    {
-      "permalink": "/pages/markdown-advanced/",
-      "file": "02.技术/08.markdown/02.高级语法应用.md",
-      "refs": 7
-    },
-    {
-      "permalink": "/pages/markdown-practice/",
-      "file": "02.技术/08.markdown/03.实战与工具篇.md",
-      "refs": 7
-    },
-    {
-      "permalink": "/pages/markdown-case-study/",
-      "file": "02.技术/08.markdown/04.我的写作之路.md",
-      "refs": 7
     },
     {
       "permalink": "/pages/mermaid/",
@@ -1122,10 +1102,6 @@
     "/pages/shell-style-guide/": "02.技术/07.技术规范/10.Shell编程代码规范.md",
     "/pages/100c7a/": "02.技术/07.技术规范/11.项目代码提交的规范.md",
     "/pages/md/": "02.技术/08.markdown/00.README.md",
-    "/pages/markdown-basics/": "02.技术/08.markdown/01.基础语法应用.md",
-    "/pages/markdown-advanced/": "02.技术/08.markdown/02.高级语法应用.md",
-    "/pages/markdown-practice/": "02.技术/08.markdown/03.实战与工具篇.md",
-    "/pages/markdown-case-study/": "02.技术/08.markdown/04.我的写作之路.md",
     "/pages/mermaid/": "02.技术/09.mermaid/00.Mermaid图表指南.md",
     "/pages/mermaid-basics/": "02.技术/09.mermaid/01.基础入门完全指南.md",
     "/pages/mermaid-flowchart/": "02.技术/09.mermaid/02.流程图之完全指南.md",
