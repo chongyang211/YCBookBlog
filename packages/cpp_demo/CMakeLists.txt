@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 4.1)
-project(demo)
+project(cpp_demo)
 
 set(CMAKE_CXX_STANDARD 20)
 
-add_executable(demo main.cpp)
+add_executable(cpp_demo main.cpp)
 
 # 教程配套案例：每个 chNN_*.cpp 对应一个独立可执行目标
 # （对应 09.CodeX/02.Cpp入门到精通/01.入门教程/ 下的章节文档，
