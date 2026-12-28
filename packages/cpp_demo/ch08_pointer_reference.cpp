@@ -58,6 +58,9 @@ static void case_8_1_2() {
 static void case_8_1_3() {
     std::cout << "\n===== 8.1.3 指针初始化 =====\n";
     using namespace std;
+    
+
+
     // 初始化的几种写法：
     int a = 10;
     int* p1 = &a;        // 推荐：定义的同时就初始化，指向已有变量
