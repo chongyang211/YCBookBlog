@@ -58,7 +58,11 @@ static void case_8_1_2() {
 static void case_8_1_3() {
     std::cout << "\n===== 8.1.3 指针初始化 =====\n";
     using namespace std;
-    
+    int A = 10;
+    int* p11 = &A;
+    int* p12 = nullptr;
+    int* p13 = 0;
+    int* p14;//危险
 
 
     // 初始化的几种写法：
