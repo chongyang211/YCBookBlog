@@ -145,39 +145,50 @@ static void case_8_1_6() {
               << ", sizeof(double)=" << sizeof(double) << "\n";
 }
 
-// ---------- 8.1.7 指针宽度与结构体大小 ----------
+// ---------- 8.1.7 结构体大小跟着变 ----------
 static void case_8_1_7() {
-    std::cout << "\n===== 8.1.7 指针宽度与结构体大小 =====\n";
+    std::cout << "\n===== 8.1.7 结构体大小跟着变 =====\n";
     using namespace std;
-    // 只要结构体里含指针成员，整个结构体的大小就会随平台变化
     struct Task {
-        char name[32];  // 32 字节，固定
-        double weight;  // 8 字节
-        int times;      // 4 字节
-        Task* next;     // 指针成员：64 位 8 字节 / 32 位 4 字节
+        char name[32];  // 32字节
+        double weight;  // 8字节
+        int times;      // 4字节
+        Task* next;     // 指针成员，64位8字节 / 32位4字节
     };
-    Task t{};
-    (void)t;
-    cout << "sizeof(Task) = " << sizeof(Task) << endl;
-    cout << "文档说明：64 位平台输出 56（name[32] + weight[8] + times[4] + 填充4 + next[8]），" << endl;
-    cout << "          32 位平台输出 48（指针只有 4 字节，对齐要求也降为 4，无需填充）。" << endl;
+    cout << "sizeof(Task) = " << sizeof(Task) << endl;          // 56
 
-    // 追问：再增加一个成员，还会是 56 和 48 吗？
-    struct TaskWithFlag {
-        char name[32];
-        double weight;
-        int times;
-        TaskWithFlag* next;
-        int flag;     // 新增成员
-    };
-    TaskWithFlag t2{};
-    (void)t2;
-    cout << "加一个 int flag 后 sizeof = " << sizeof(TaskWithFlag) << endl;
-    cout << "64 位：flag 接在 56-59，总大小凑成 8 的倍数 → 64；" << endl;
-    cout << "32 位：flag 接在 48-51，对齐值 4 无需补 → 52（Windows 32 位 double 按 8 对齐则是 56）。" << endl;
-    cout << "规律：加成员只会更大不会变小；最终大小向上取整到对齐值的倍数。" << endl;
-    cout << "实践建议：跨平台别 memcpy 整个结构体落盘/走网络；用 sizeof 判断；" << endl;
-    cout << "二进制协议用定宽类型（int32_t/uint64_t）逐字段序列化；#pragma pack(1) 慎用。" << endl;
+
+
+
+    // // 只要结构体里含指针成员，整个结构体的大小就会随平台变化
+    // struct Task {
+    //     char name[32];  // 32 字节，固定
+    //     double weight;  // 8 字节
+    //     int times;      // 4 字节
+    //     Task* next;     // 指针成员：64 位 8 字节 / 32 位 4 字节
+    // };
+    // Task t{};
+    // (void)t;
+    // cout << "sizeof(Task) = " << sizeof(Task) << endl;
+    // cout << "文档说明：64 位平台输出 56（name[32] + weight[8] + times[4] + 填充4 + next[8]），" << endl;
+    // cout << "          32 位平台输出 48（指针只有 4 字节，对齐要求也降为 4，无需填充）。" << endl;
+    //
+    // // 追问：再增加一个成员，还会是 56 和 48 吗？
+    // struct TaskWithFlag {
+    //     char name[32];
+    //     double weight;
+    //     int times;
+    //     TaskWithFlag* next;
+    //     int flag;     // 新增成员
+    // };
+    // TaskWithFlag t2{};
+    // (void)t2;
+    // cout << "加一个 int flag 后 sizeof = " << sizeof(TaskWithFlag) << endl;
+    // cout << "64 位：flag 接在 56-59，总大小凑成 8 的倍数 → 64；" << endl;
+    // cout << "32 位：flag 接在 48-51，对齐值 4 无需补 → 52（Windows 32 位 double 按 8 对齐则是 56）。" << endl;
+    // cout << "规律：加成员只会更大不会变小；最终大小向上取整到对齐值的倍数。" << endl;
+    // cout << "实践建议：跨平台别 memcpy 整个结构体落盘/走网络；用 sizeof 判断；" << endl;
+    // cout << "二进制协议用定宽类型（int32_t/uint64_t）逐字段序列化；#pragma pack(1) 慎用。" << endl;
 }
 
 // ---------- 8.1.8 综合案例：指针的声明、初始化与基本操作 ----------
@@ -1312,7 +1323,7 @@ static const CaseItem kCases[] = {
     {"8.1.4", "指针与普通变量", case_8_1_4},
     {"8.1.5", "指针占用空间", case_8_1_5},
     {"8.1.6", "指针宽度跟平台走", case_8_1_6},
-    {"8.1.7", "指针宽度与结构体大小", case_8_1_7},
+    {"8.1.7", "结构体大小跟着变", case_8_1_7},
     {"8.1.8", "综合案例：指针声明初始化与基本操作", case_8_1_8},
     {"8.2.1", "取地址运算符&", case_8_2_1},
     {"8.2.2", "解引用运算符*", case_8_2_2},
