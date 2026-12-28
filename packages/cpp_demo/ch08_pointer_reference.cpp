@@ -155,10 +155,26 @@ static void case_8_1_7() {
         int times;      // 4字节
         Task* next;     // 指针成员，64位8字节 / 32位4字节
     };
+    Task t{};
+    (void)t;        // 为什么这里要用(void)t;？帮我解答，谢谢
     cout << "sizeof(Task) = " << sizeof(Task) << endl;          // 56
+    cout << "文档说明：64 位平台输出 56（name[32] + weight[8] + times[4] + 填充4 + next[8]），" << endl;
+    cout << "          32 位平台输出 48（指针只有 4 字节，对齐要求也降为 4，无需填充）。" << endl;
 
-
-
+    // 追问：再增加一个成员，还会是 56 和 48 吗？
+    struct TaskWithFlag {
+        char name[32];
+        double weight;
+        int times;
+        TaskWithFlag* next;
+        int flag;     // 新增成员，这个是4个字节
+    };
+    cout << "sizeof(TaskWithFlag) = " << sizeof(TaskWithFlag) << endl;          // 64
+    cout << "64 位：flag 接在 56-59，总大小凑成 8 的倍数 → 64；" << endl;
+    cout << "32 位：flag 接在 48-51，对齐值 4 无需补 → 52（Windows 32 位 double 按 8 对齐则是 56）。" << endl;
+    cout << "规律：加成员只会更大不会变小；最终大小向上取整到对齐值的倍数。" << endl;
+    cout << "实践建议：跨平台别 memcpy 整个结构体落盘/走网络；用 sizeof 判断；" << endl;
+    cout << "二进制协议用定宽类型（int32_t/uint64_t）逐字段序列化；#pragma pack(1) 慎用。" << endl;
 
     // // 只要结构体里含指针成员，整个结构体的大小就会随平台变化
     // struct Task {
