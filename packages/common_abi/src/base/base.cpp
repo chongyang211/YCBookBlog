@@ -1,6 +1,8 @@
-// base.cpp —— 版本、能力查询、错误描述、内存
+// base.cpp —— 版本、能力查询、错误描述、内存、线程局部错误详情
+//
+// 回调异常上报（原 report_callback_exception）已下沉到 core：
+// clog::InvokeCallback / clog::ReportCallbackException（log/log_engine.h）。
 #include <yc/yc_base.h>
-#include <yc/yc_log.h>
 
 #include <cstdio>
 #include <string>
@@ -25,10 +27,6 @@ int32_t set_error(int32_t code, const char* fmt, ...) {
     // 内存不足时保留旧内容，错误码仍然正确返回
   }
   return code;
-}
-
-void report_callback_exception(const char* where) noexcept {
-  yc_log_writef(YC_LOG_ERROR, "yc", nullptr, 0, "exception thrown from host callback in %s", where);
 }
 
 }  // namespace yc
