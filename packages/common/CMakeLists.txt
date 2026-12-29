@@ -1,139 +1,243 @@
-# common — 基础设施库（线程 / 网络 / 调度器）
+# yc_common —— 跨平台 C ABI 基础库
 #
-# 独立构建 + 运行示例：
-#   cmake -S <common 绝对路径> -B <common>/build -DCMAKE_BUILD_TYPE=Release
-#   cmake --build <common>/build -j
-#   <common>/build/examples/common_example_thread
-#   <common>/build/examples/common_example_network
-#   <common>/build/examples/common_example_scheduler
+# 独立构建并运行测试：
+#   cmake -S packages/common -B packages/common/build -DCMAKE_BUILD_TYPE=Debug
+#   cmake --build packages/common/build -j
+#   ctest --test-dir packages/common/build --output-on-failure
 #
-# 被 core 消费（core/CMakeLists.txt 中 -DBOX_USE_COMMON=ON）：
-#   add_subdirectory(../common common_build)
-#   target_link_libraries(目标 PRIVATE common::thread / common::network / common::scheduler)
+# 作为子项目使用：
+#   add_subdirectory(<path>/common yc_common)
+#   target_link_libraries(app PRIVATE YcCommon::yc_common_static)   # 或 YcCommon::yc_common
 #
-# 目录即 include 根：源码内 include 形如 "thread/thread.h"、"network/http_client.h"
+# 安装后使用：
+#   find_package(YcCommon 1 REQUIRED)
+#   target_link_libraries(app PRIVATE YcCommon::yc_common)
 
 cmake_minimum_required(VERSION 3.16)
-project(box_common VERSION 0.1.0 LANGUAGES C CXX)
 
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
+# 版本号唯一来源：include/yc/yc_version.h
+file(READ "${CMAKE_CURRENT_LIST_DIR}/include/yc/yc_version.h" _yc_ver_h)
+foreach(_part MAJOR MINOR PATCH)
+  string(REGEX MATCH "#define YC_VERSION_${_part} ([0-9]+)" _m "${_yc_ver_h}")
+  if(NOT _m)
+    message(FATAL_ERROR "cannot parse YC_VERSION_${_part} from yc_version.h")
+  endif()
+  set(YC_VERSION_${_part} ${CMAKE_MATCH_1})
+endforeach()
+string(REGEX MATCH "#define YC_ABI_VERSION_MAJOR ([0-9]+)" _m "${_yc_ver_h}")
+set(YC_ABI_MAJOR ${CMAKE_MATCH_1})
 
-find_package(Threads REQUIRED)
+project(yc_common
+  VERSION ${YC_VERSION_MAJOR}.${YC_VERSION_MINOR}.${YC_VERSION_PATCH}
+  LANGUAGES C CXX)
 
-# ====== 第三方依赖（network 模块使用）======
-# nlohmann/json 版本与 core/third_party vendored 版本保持一致（v3.12.0）
-include(FetchContent)
-
-FetchContent_Declare(json
-    GIT_REPOSITORY https://github.com/nlohmann/json.git
-    GIT_TAG v3.12.0)
-FetchContent_MakeAvailable(json)
-
-# cpr：libcurl 的现代 C++ 封装（HttpHttpClient 底层实现）
-FetchContent_Declare(cpr
-    GIT_REPOSITORY https://github.com/libcpr/cpr.git
-    GIT_TAG 1.10.5)
-FetchContent_MakeAvailable(cpr)
-
-# ====== 通用线程设施库 ======
-# 命名线程（Thread/ThreadManager）+ 线程池 + 可扩展线程
-# 示例见 examples/thread_example.cpp：ThreadManager::IotThread()->Post(...)
-add_library(common_thread STATIC
-    thread/thread.cpp
-    thread/thread_pool.cpp
-    thread/thread_manager.cpp
-    thread/extensible_thread.cpp)
-add_library(common::thread ALIAS common_thread)
-target_include_directories(common_thread PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(common_thread PUBLIC Threads::Threads)
-
-# ====== 通用网络库 ======
-# HttpClient（链式 + 拦截器链）+ ApiClient（Response<T>）+ 内置测试服务器
-# 示例见 examples/network_example.cpp：client.Get("/x").Query(...).Send()
-add_library(common_network STATIC
-    network/http_client.cpp
-    network/api_client.cpp
-    network/interceptor.cpp
-    network/mini_test_server.cpp)
-add_library(common::network ALIAS common_network)
-target_include_directories(common_network PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(common_network PUBLIC cpr::cpr nlohmann_json::nlohmann_json Threads::Threads)
-
-# ====== 周期任务调度器 ======
-# 基准 tick + 倍频触发 + 错峰 + 优先级 + 同步/异步模式 + 统计
-# 示例见 examples/scheduler_example.cpp
-add_library(common_scheduler STATIC
-    scheduler/periodic_task_scheduler.cpp)
-add_library(common::scheduler ALIAS common_scheduler)
-target_include_directories(common_scheduler PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(common_scheduler PUBLIC Threads::Threads)
-
-# ====== 日志库 ======
-# 分级 + 控制台/文件双输出 + 按大小滚动 + 后台线程异步落盘
-# 示例见 examples/log_example.cpp：CLOG_INFO("x=" << x)
-add_library(common_log STATIC
-    log/log.cpp)
-add_library(common::log ALIAS common_log)
-target_include_directories(common_log PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(common_log PUBLIC Threads::Threads)
-
-# ====== 数据缓存（header-only 模板，无 .cpp）======
-# LRU 淘汰 + TTL 过期 + JSON 落盘恢复
-# 示例见 examples/cache_example.cpp：cache::LruTtlCache<std::string, int>
-add_library(common_cache INTERFACE)
-add_library(common::cache ALIAS common_cache)
-target_include_directories(common_cache INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(common_cache INTERFACE nlohmann_json::nlohmann_json)
-
-# ====== 事件总线 ======
-# 发布/订阅（观察者模式）+ 通配主题 + 同步/异步派发
-# 示例见 examples/eventbus_example.cpp：bus.Subscribe("sensor.*", handler)
-add_library(common_eventbus STATIC
-    eventbus/event_bus.cpp)
-add_library(common::eventbus ALIAS common_eventbus)
-target_include_directories(common_eventbus PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(common_eventbus PUBLIC nlohmann_json::nlohmann_json Threads::Threads)
-
-# ====== 可运行示例（每个模块一个独立可执行程序）======
-# 被 core add_subdirectory 引入时由调用方置 COMMON_BUILD_EXAMPLES=OFF 跳过
-option(COMMON_BUILD_EXAMPLES "Build common runnable examples" ON)
-
-if(COMMON_BUILD_EXAMPLES)
-    add_executable(common_example_thread examples/thread_example.cpp)
-    target_link_libraries(common_example_thread PRIVATE common::thread)
-
-    add_executable(common_example_network examples/network_example.cpp)
-    target_link_libraries(common_example_network PRIVATE common::network)
-
-    add_executable(common_example_scheduler examples/scheduler_example.cpp)
-    target_link_libraries(common_example_scheduler PRIVATE common::scheduler)
-
-    add_executable(common_example_log examples/log_example.cpp)
-    target_link_libraries(common_example_log PRIVATE common::log)
-
-    add_executable(common_example_cache examples/cache_example.cpp)
-    target_link_libraries(common_example_cache PRIVATE common::cache)
-
-    add_executable(common_example_eventbus examples/eventbus_example.cpp)
-    target_link_libraries(common_example_eventbus PRIVATE common::eventbus)
-
-    foreach(ex common_example_thread common_example_network common_example_scheduler
-               common_example_log common_example_cache common_example_eventbus)
-        set_target_properties(${ex} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/examples)
-        if(MSVC)
-            target_compile_options(${ex} PRIVATE /W4)
-        else()
-            target_compile_options(${ex} PRIVATE -Wall -Wextra -Wpedantic)
-        endif()
-    endforeach()
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  set(YC_TOP_LEVEL ON)
+else()
+  set(YC_TOP_LEVEL OFF)
 endif()
 
-foreach(lib common_thread common_network common_scheduler common_log common_eventbus)
-    if(MSVC)
-        target_compile_options(${lib} PRIVATE /W4)
-    else()
-        target_compile_options(${lib} PRIVATE -Wall -Wextra -Wpedantic)
+# ---------------- 选项 ----------------
+if(EMSCRIPTEN)
+  set(_yc_threads_default OFF)
+  set(_yc_shared_default OFF)
+else()
+  set(_yc_threads_default ON)
+  set(_yc_shared_default ON)
+endif()
+
+option(YC_BUILD_SHARED "Build shared library yc_common" ${_yc_shared_default})
+option(YC_BUILD_STATIC "Build static library yc_common_static" ON)
+option(YC_WITH_THREADS "Enable thread-based executors, scheduler and async log" ${_yc_threads_default})
+option(YC_WITH_MEDIA "Enable media module (probe / tags / lrc; P2)" OFF)
+option(YC_WITH_CURL "Enable built-in libcurl HTTP transport" OFF)
+option(YC_BUILD_TESTS "Build tests" ${YC_TOP_LEVEL})
+option(YC_BUILD_EXAMPLES "Build C examples" ${YC_TOP_LEVEL})
+option(YC_WERROR "Treat warnings as errors" ${YC_TOP_LEVEL})
+option(YC_INSTALL "Generate install rules" ${YC_TOP_LEVEL})
+set(YC_SANITIZE "" CACHE STRING "Sanitizer: address | thread | undefined")
+set(YC_VERSION_OVERRIDE "" CACHE STRING "Version string override, e.g. 1.0.0.1229")
+
+if(NOT YC_BUILD_SHARED AND NOT YC_BUILD_STATIC)
+  message(FATAL_ERROR "YC_BUILD_SHARED and YC_BUILD_STATIC cannot both be OFF")
+endif()
+
+if(YC_SANITIZE)
+  if(MSVC)
+    message(FATAL_ERROR "YC_SANITIZE is not supported with MSVC")
+  endif()
+  add_compile_options(-fsanitize=${YC_SANITIZE} -fno-omit-frame-pointer)
+  add_link_options(-fsanitize=${YC_SANITIZE})
+endif()
+
+# ---------------- 源码 ----------------
+set(YC_SOURCES
+  src/internal/platform.cpp
+  src/base/base.cpp
+  src/log/log.cpp
+  src/codec/codec.cpp
+  src/hash/hash.cpp
+  src/executor/executor.cpp
+  src/scheduler/scheduler.cpp
+  src/bus/bus.cpp
+  src/cache/cache.cpp
+  src/kv/kv.cpp
+)
+file(GLOB YC_PUBLIC_HEADERS CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/include/yc/*.h"
+  "${CMAKE_CURRENT_SOURCE_DIR}/include/yc/*.hpp")
+
+set(YC_ABI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/abi")
+
+if(YC_WITH_THREADS)
+  set(THREADS_PREFER_PTHREAD_FLAG ON)
+  find_package(Threads REQUIRED)
+endif()
+if(YC_WITH_CURL)
+  find_package(CURL REQUIRED)
+endif()
+
+# 公共配置：两种库共用
+function(yc_configure_target tgt)
+  target_include_directories(${tgt}
+    PUBLIC
+      $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+      $<INSTALL_INTERFACE:include>
+    PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  set_target_properties(${tgt} PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON)
+  target_compile_definitions(${tgt} PRIVATE
+    YC_HAS_THREADS=$<BOOL:${YC_WITH_THREADS}>
+    YC_HAS_MEDIA=$<BOOL:${YC_WITH_MEDIA}>
+    YC_HAS_CURL=$<BOOL:${YC_WITH_CURL}>)
+  if(YC_VERSION_OVERRIDE)
+    target_compile_definitions(${tgt} PRIVATE YC_VERSION_OVERRIDE_STRING="${YC_VERSION_OVERRIDE}")
+  endif()
+  if(MSVC)
+    target_compile_options(${tgt} PRIVATE /W4 /utf-8 /EHsc)
+    if(YC_WERROR)
+      target_compile_options(${tgt} PRIVATE /WX)
     endif()
-endforeach()
+  else()
+    target_compile_options(${tgt} PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wno-missing-field-initializers)
+    if(YC_WERROR)
+      target_compile_options(${tgt} PRIVATE -Werror)
+    endif()
+    # 不把构建机绝对路径写进产物（__FILE__ 与调试信息）
+    target_compile_options(${tgt} PRIVATE "-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=yc_common")
+  endif()
+  if(YC_WITH_THREADS)
+    target_link_libraries(${tgt} PRIVATE Threads::Threads)
+  endif()
+  if(YC_WITH_CURL)
+    target_link_libraries(${tgt} PRIVATE CURL::libcurl)
+  endif()
+  if(ANDROID)
+    target_link_libraries(${tgt} PRIVATE log)
+  endif()
+endfunction()
+
+set(YC_INSTALL_TARGETS "")
+
+# ---------------- 静态库 ----------------
+if(YC_BUILD_STATIC)
+  add_library(yc_common_static STATIC ${YC_SOURCES})
+  add_library(YcCommon::yc_common_static ALIAS yc_common_static)
+  yc_configure_target(yc_common_static)
+  target_compile_definitions(yc_common_static PUBLIC YC_STATIC)
+  # 静态库的使用方需要自行链接这些依赖
+  if(YC_WITH_THREADS)
+    target_link_libraries(yc_common_static INTERFACE Threads::Threads)
+  endif()
+  if(YC_WITH_CURL)
+    target_link_libraries(yc_common_static INTERFACE CURL::libcurl)
+  endif()
+  if(ANDROID)
+    target_link_libraries(yc_common_static INTERFACE log)
+  endif()
+  list(APPEND YC_INSTALL_TARGETS yc_common_static)
+endif()
+
+# ---------------- 动态库 ----------------
+if(YC_BUILD_SHARED)
+  add_library(yc_common SHARED ${YC_SOURCES})
+  add_library(YcCommon::yc_common ALIAS yc_common)
+  yc_configure_target(yc_common)
+  target_compile_definitions(yc_common PRIVATE YC_BUILDING)
+  set_target_properties(yc_common PROPERTIES
+    VERSION ${PROJECT_VERSION}
+    SOVERSION ${YC_ABI_MAJOR}
+    C_VISIBILITY_PRESET hidden
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON)
+  if(APPLE)
+    set_target_properties(yc_common PROPERTIES INSTALL_NAME_DIR "@rpath" BUILD_WITH_INSTALL_NAME_DIR ON)
+    target_link_options(yc_common PRIVATE "LINKER:-exported_symbols_list,${YC_ABI_DIR}/yc_common.exp")
+    set_property(TARGET yc_common APPEND PROPERTY LINK_DEPENDS "${YC_ABI_DIR}/yc_common.exp")
+  elseif(WIN32)
+    set_target_properties(yc_common PROPERTIES PREFIX "" RUNTIME_OUTPUT_NAME yc_common)
+    if(MSVC)
+      target_link_options(yc_common PRIVATE "/DEF:${YC_ABI_DIR}/yc_common.def")
+    else()
+      target_sources(yc_common PRIVATE "${YC_ABI_DIR}/yc_common.def")
+      # 静态链入 libgcc / libstdc++ / winpthread，产物只依赖系统 DLL
+      target_link_options(yc_common PRIVATE -static-libgcc -static-libstdc++ -static)
+    endif()
+  elseif(NOT EMSCRIPTEN)
+    target_link_options(yc_common PRIVATE "LINKER:--version-script=${YC_ABI_DIR}/yc_common.ld")
+    set_property(TARGET yc_common APPEND PROPERTY LINK_DEPENDS "${YC_ABI_DIR}/yc_common.ld")
+    if(ANDROID)
+      # Android 15 起要求 16KB 页对齐
+      target_link_options(yc_common PRIVATE "LINKER:-z,max-page-size=16384")
+    endif()
+  endif()
+  list(APPEND YC_INSTALL_TARGETS yc_common)
+endif()
+
+# ---------------- 测试与示例 ----------------
+if(YC_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()
+if(YC_BUILD_EXAMPLES)
+  add_subdirectory(examples/c)
+endif()
+
+# ---------------- 安装 ----------------
+if(YC_INSTALL)
+  include(GNUInstallDirs)
+  include(CMakePackageConfigHelpers)
+  install(TARGETS ${YC_INSTALL_TARGETS}
+    EXPORT YcCommonTargets
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+  install(FILES ${YC_PUBLIC_HEADERS} DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/yc)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/bindings")
+    install(DIRECTORY bindings/ DESTINATION ${CMAKE_INSTALL_DATADIR}/yc_common/bindings
+      PATTERN "node_modules" EXCLUDE)
+  endif()
+  install(FILES README.md DESTINATION ${CMAKE_INSTALL_DATADIR}/yc_common)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/CHANGELOG.md")
+    install(FILES CHANGELOG.md DESTINATION ${CMAKE_INSTALL_DATADIR}/yc_common)
+  endif()
+  if(WIN32 AND YC_BUILD_SHARED)
+    install(FILES "${YC_ABI_DIR}/yc_common.def" DESTINATION ${CMAKE_INSTALL_LIBDIR})
+  endif()
+  install(EXPORT YcCommonTargets NAMESPACE YcCommon:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/YcCommon)
+  configure_package_config_file(cmake/YcCommonConfig.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/YcCommonConfig.cmake"
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/YcCommon)
+  write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/YcCommonConfigVersion.cmake"
+    VERSION ${PROJECT_VERSION} COMPATIBILITY SameMajorVersion)
+  install(FILES "${CMAKE_CURRENT_BINARY_DIR}/YcCommonConfig.cmake"
+                "${CMAKE_CURRENT_BINARY_DIR}/YcCommonConfigVersion.cmake"
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/YcCommon)
+endif()
+
+message(STATUS "yc_common ${PROJECT_VERSION}: shared=${YC_BUILD_SHARED} static=${YC_BUILD_STATIC} "
+               "threads=${YC_WITH_THREADS} media=${YC_WITH_MEDIA} curl=${YC_WITH_CURL}")

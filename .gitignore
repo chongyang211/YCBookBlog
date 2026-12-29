@@ -23,6 +23,9 @@ build/
 cmake-build-*/
 compile_commands.json
 data/
+# packages 下名为 data 的源码目录不是运行数据，需入库
+!packages/**/src/data/
+!packages/**/src/main/java/**/data/
 Testing/
 
 # ===== 小程序生成数据 =====

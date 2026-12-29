@@ -3,8 +3,8 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
-import router from './router/index.js'
-import { applyInitialTheme } from './utils/theme.js'
+import router from './router'
+import { applyInitialTheme } from './utils/theme'
 import './style.css'
 
 // 主题初始化放在 createApp 之前：避免首屏闪白

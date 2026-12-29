@@ -1,0 +1,12 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+if(@YC_WITH_THREADS@)
+  find_dependency(Threads)
+endif()
+if(@YC_WITH_CURL@)
+  find_dependency(CURL)
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/YcCommonTargets.cmake")
+check_required_components(YcCommon)

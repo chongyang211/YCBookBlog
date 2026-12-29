@@ -14,3 +14,9 @@ dist-ssr
 # 测试素材不入 git
 public/media/*
 !public/media/README.md
+
+# tsc/vue-tsc 生成物不入库（源码只有 .ts/.vue）
+src/**/*.js
+vite.config.js
+*.tsbuildinfo
+vite.config.d.ts
