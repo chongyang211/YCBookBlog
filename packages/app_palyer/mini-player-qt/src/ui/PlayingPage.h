@@ -20,12 +20,18 @@ class PlayingPage : public QWidget {
 public:
     explicit PlayingPage(PlayerService* player, QWidget* parent = nullptr);
 
+public slots:
+    /** 视频全屏切换（快捷键 F / 按钮） */
+    void toggleFullscreen();
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* ev) override;
+
 private slots:
     void onCurrentChanged();
     void onStateChanged();
     void onPositionChanged(qint64 ms);
     void onLoadLrc();
-    void onToggleFullscreen();
 
 private:
     PlayerService*  m_player;

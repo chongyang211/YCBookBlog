@@ -28,7 +28,8 @@ function toggleFullscreen() {
   const el = player.videoEl
   if (!el) return
   if (document.fullscreenElement) document.exitFullscreen()
-  else el.requestFullscreen().catch(() => {/* noop */})
+  // 全屏作用于视频容器（视频 + 字幕），字幕在全屏时才能继续显示
+  else (el.parentElement ?? el).requestFullscreen().catch(() => {/* noop */})
 }
 
 const loopIcon = computed(() => {

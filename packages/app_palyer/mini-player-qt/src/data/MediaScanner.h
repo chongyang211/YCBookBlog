@@ -4,8 +4,8 @@
 // 关键取舍：
 //   1. 用 QDirIterator（Qt 原生）而非 std::filesystem —— Qt 版本处理符号链接循环更稳
 //   2. 放 QThread（UI 层通过 moveToThread 挂载），确保 10 万文件也不冻结 UI
-//   3. 元数据 lazy 读取（首次播放时让 PlayerService 读 QMediaMetaData 回填），
-//      scanner 只负责"发现文件 + 稳定 ID + 文件尺寸/类型"
+//   3. 元数据在扫描时用 yc_media（标签 / 时长 / 封面）读取；引擎播放时的
+//      QMediaMetaData 只作为时长回填的补充。scanner 负责"发现文件 + 稳定 ID + 标签"
 #pragma once
 
 #include <QObject>
@@ -26,6 +26,9 @@ public:
 
     /** 根据文件 File 直接解析 MediaItem（主线程亦可，不扫目录） */
     static MediaItem itemFromFile(const QString& absolutePath);
+
+    /** 用 yc_media 读取标签/时长/封面并写入 item（封面落缓存目录，coverPath 指向缓存文件） */
+    static void applyTags(MediaItem& item);
 
     /** 根据 path+size+mtime 组合生成稳定 id */
     static QString stableId(const QString& absolutePath, qint64 size, qint64 mtime);

@@ -101,10 +101,9 @@ void MediaListDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt,
     p->setFont(fTitle);
     p->setPen(playing ? QColor(0x7c, 0x3a, 0xed) :
               (isDark ? QColor(0xf1, 0xf5, 0xf9) : QColor(0x0f, 0x17, 0x2a)));
+    // Title（总是按列宽省略：字体用的是 pixelSize，pointSize() 恒为 -1，不能拿它做判断）
     p->drawText(titleRect, Qt::AlignLeft | Qt::AlignVCenter,
-                fTitle.pointSize() > 0
-                    ? QFontMetrics(fTitle).elidedText(title, Qt::ElideRight, titleRect.width())
-                    : title);
+                QFontMetrics(fTitle).elidedText(title, Qt::ElideRight, titleRect.width()));
 
     // Sub
     QFont fSub = p->font(); fSub.setPixelSize(11); fSub.setBold(false); p->setFont(fSub);

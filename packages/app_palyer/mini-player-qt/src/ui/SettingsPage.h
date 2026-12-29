@@ -6,6 +6,7 @@
 
 class QSpinBox;
 class QLabel;
+class QCheckBox;
 class QPushButton;
 
 namespace mp {
@@ -35,6 +36,7 @@ private:
     SleepTimer*      m_timer;
 
     QLabel*     m_statLabel;
+    QCheckBox*  m_restoreCheck = nullptr;
     QSpinBox*   m_minutes;
     QLabel*     m_remainLabel;
     QPushButton* m_startBtn;

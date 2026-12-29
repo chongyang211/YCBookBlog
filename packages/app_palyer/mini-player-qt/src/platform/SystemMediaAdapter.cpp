@@ -3,16 +3,18 @@
 
 namespace mp {
 
+namespace {
+SystemMediaAdapter::Factory g_factory;
+}
+
+void SystemMediaAdapter::setFactory(const Factory& factory) {
+    g_factory = factory;
+}
+
 SystemMediaAdapter* SystemMediaAdapter::create(QObject* parent) {
-    // TODO §09：Linux/macOS/Windows 分别返回真实实现
-    //
-    // #if defined(Q_OS_LINUX)
-    //     return new MprisAdapter(parent);
-    // #elif defined(Q_OS_MACOS)
-    //     return new MPNowPlayingAdapter(parent);
-    // #elif defined(Q_OS_WIN)
-    //     return new SmtcAdapter(parent);
-    // #endif
+    if (g_factory) {
+        if (SystemMediaAdapter* adapter = g_factory(parent)) return adapter;
+    }
     return new StubAdapter(parent);
 }
 

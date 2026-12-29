@@ -30,6 +30,9 @@ MediaItem rowToItem(QSqlQuery& q) {
 
 constexpr const char* kSelectCols =
     "id, type, file_path, title, artist, album, duration_ms, size_bytes, cover_path, added_at";
+// JOIN 查询必须带表前缀：favorite.play_record 等表也有 added_at / id 列，裸列名会报 ambiguous column
+constexpr const char* kSelectColsQualified =
+    "m.id, m.type, m.file_path, m.title, m.artist, m.album, m.duration_ms, m.size_bytes, m.cover_path, m.added_at";
 
 } // namespace
 
@@ -187,7 +190,7 @@ QVector<MediaItem> MediaRepository::listFavorites() {
     q.prepare(QStringLiteral(
         "SELECT %1 FROM media m "
         "JOIN favorite f ON f.media_id = m.id "
-        "ORDER BY f.added_at DESC").arg(QString::fromLatin1(kSelectCols)));
+        "ORDER BY f.added_at DESC").arg(QString::fromLatin1(kSelectColsQualified)));
     if (!q.exec()) { qWarning() << q.lastError().text(); return out; }
     while (q.next()) out.push_back(rowToItem(q));
     return out;
@@ -212,7 +215,7 @@ qint64 MediaRepository::lastPosition(const QString& id) {
     QSqlQuery q(DbManager::instance().database());
     q.prepare(QStringLiteral(
         "SELECT position_ms FROM play_record WHERE media_id = :id "
-        "ORDER BY played_at DESC LIMIT 1"));
+        "ORDER BY played_at DESC, rowid DESC LIMIT 1"));   // played_at 只到秒，同一秒内按插入顺序
     q.bindValue(":id", id);
     if (!q.exec() || !q.next()) return 0;
     return q.value(0).toLongLong();
@@ -226,7 +229,7 @@ QVector<MediaItem> MediaRepository::listHistory(int limit) {
         "SELECT %1 FROM media m "
         "JOIN (SELECT media_id, MAX(played_at) AS pt FROM play_record GROUP BY media_id) p "
         "  ON p.media_id = m.id "
-        "ORDER BY p.pt DESC LIMIT :lim").arg(QString::fromLatin1(kSelectCols)));
+        "ORDER BY p.pt DESC LIMIT :lim").arg(QString::fromLatin1(kSelectColsQualified)));
     q.bindValue(":lim", limit);
     if (!q.exec()) { qWarning() << q.lastError().text(); return out; }
     while (q.next()) out.push_back(rowToItem(q));

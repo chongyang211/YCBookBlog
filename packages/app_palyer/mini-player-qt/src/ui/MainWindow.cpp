@@ -1,6 +1,7 @@
 #include "MainWindow.h"
 
 #include "LibraryPage.h"
+#include "QueuePanel.h"
 #include "PlayingPage.h"
 #include "SettingsPage.h"
 #include "PlayerBar.h"
@@ -8,6 +9,7 @@
 #include "service/ThemeManager.h"
 #include "data/MediaRepository.h"
 #include "platform/SystemMediaAdapter.h"
+#include "components/ToastHost.h"
 
 #include <QStackedWidget>
 #include <QHBoxLayout>
@@ -18,6 +20,8 @@
 #include <QShortcut>
 #include <QKeySequence>
 #include <QStyle>
+#include <QDockWidget>
+#include <QTimer>
 
 namespace mp {
 
@@ -41,6 +45,12 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(m_adapter, &SystemMediaAdapter::nextRequested,     this, [this]{ m_player->next(false); });
     connect(m_adapter, &SystemMediaAdapter::previousRequested, m_player, &PlayerService::previous);
     connect(m_adapter, &SystemMediaAdapter::seekRequested,     m_player, &PlayerService::seek);
+    connect(m_adapter, &SystemMediaAdapter::raiseRequested,    this, &MainWindow::bringToFront);
+
+    // ---- 播放失败统一反馈：Toast（文件不存在 / 格式不支持 / 解码失败）----
+    connect(m_player, &PlayerService::errorOccurred, this, [](const QString& text){
+        ToastHost::instance()->show(text, ToastHost::Error, 3600);
+    });
 
     // ---- 侧栏 ----
     auto sidebar = new QFrame(this);
@@ -80,14 +90,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     m_mainStack->addWidget(m_playingPage);
     m_mainStack->addWidget(m_settingsPage);
 
-    auto activatePage = [this, navBtns](int page){
-        m_mainStack->setCurrentIndex(page);
-        for (int i = 0; i < navBtns.size(); ++i) {
-            navBtns[i]->setProperty("selected", i == page);
-            navBtns[i]->style()->unpolish(navBtns[i]);
-            navBtns[i]->style()->polish(navBtns[i]);
-        }
-    };
+    m_navBtns = navBtns;
     for (int i = 0; i < navBtns.size(); ++i) {
         connect(navBtns[i], &QPushButton::clicked, this, [=]{ activatePage(i); });
     }
@@ -100,9 +103,18 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     topRow->addWidget(sidebar);
     topRow->addWidget(m_mainStack, 1);
 
+    // ---- 播放队列面板（默认隐藏，由 PlayerBar 的 ☰ 按钮开关）----
+    m_queuePanel = new QueuePanel(m_player, this);
+    addDockWidget(Qt::RightDockWidgetArea, m_queuePanel);
+    m_queuePanel->hide();
+
     // ---- 底部 PlayerBar ----
-    m_playerBar = new PlayerBar(m_player, this);
+    m_playerBar = new PlayerBar(m_player, m_repo, this);
     connect(m_playerBar, &PlayerBar::gotoPlayingPage, this, [=]{ activatePage(1); });
+    connect(m_playerBar, &PlayerBar::queueToggled, this, &MainWindow::toggleQueuePanel);
+    connect(m_playerBar, &PlayerBar::favoriteChanged, this, [this]{
+        if (m_libraryPage->isVisible()) m_libraryPage->reload();
+    });
 
     // ---- 装配 ----
     auto central = new QWidget(this);
@@ -114,6 +126,13 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     setCentralWidget(central);
 
     setupShortcuts();
+
+    // ---- 恢复上次会话：队列 / 当前曲 / 进度（受设置 restoreOnStart 控制）----
+    if (m_player->restoreLastSession()) {
+        QTimer::singleShot(0, this, []{
+            ToastHost::instance()->show(MainWindow::tr("已恢复上次播放队列"), ToastHost::Info, 1500);
+        });
+    }
 
     // 库清空时刷新 Library 列表
     connect(m_settingsPage, &SettingsPage::libraryCleared, m_libraryPage, &LibraryPage::reload);
@@ -152,6 +171,34 @@ void MainWindow::setupShortcuts() {
     new QShortcut(QKeySequence(Qt::Key_M), this, [this]{ m_player->toggleMute(); });
     new QShortcut(QKeySequence(Qt::Key_N), this, [this]{ m_player->next(false); });
     new QShortcut(QKeySequence(Qt::Key_P), this, [this]{ m_player->previous(); });
+    // F：视频全屏；Ctrl/⌘+F：聚焦媒体库搜索框
+    new QShortcut(QKeySequence(Qt::Key_F), this, [this]{
+        m_playingPage->toggleFullscreen();
+    });
+    new QShortcut(QKeySequence::Find, this, [this]{
+        activatePage(0);
+        m_libraryPage->focusSearch();
+    });
+}
+
+void MainWindow::toggleQueuePanel() {
+    if (m_queuePanel->isVisible()) m_queuePanel->hide();
+    else                           m_queuePanel->show();
+}
+
+void MainWindow::bringToFront() {
+    showNormal();
+    raise();
+    activateWindow();
+}
+
+void MainWindow::activatePage(int page) {
+    m_mainStack->setCurrentIndex(page);
+    for (int i = 0; i < m_navBtns.size(); ++i) {
+        m_navBtns[i]->setProperty("selected", i == page);
+        m_navBtns[i]->style()->unpolish(m_navBtns[i]);
+        m_navBtns[i]->style()->polish(m_navBtns[i]);
+    }
 }
 
 } // namespace mp

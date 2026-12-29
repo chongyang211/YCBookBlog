@@ -23,8 +23,8 @@ export function detectMediaType(file: File): MediaType | null {
   return null
 }
 
-/** 稳定 ID：相同文件再次导入 ID 一样（去重用） */
-function stableId(file: File): string {
+/** 稳定 ID：相同文件再次导入 ID 一样（去重用）。目录恢复时也用它把新取到的 File 对回曲库条目 */
+export function stableId(file: File): string {
   return `media-${file.name}-${file.size}-${file.lastModified}`
 }
 

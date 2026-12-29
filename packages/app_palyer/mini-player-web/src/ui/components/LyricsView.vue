@@ -1,25 +1,15 @@
 <!-- LRC 歌词显示：对应 §07 阶段⑥
      CSS transform 滚动 + transition 惯性；点击任意行跳转播放位置 -->
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { usePlayerStore } from '@/service/playerService'
 import { parseLrc, findLineIndex, type LyricsDocument } from '@/service/lyricsParser'
 import { toast } from '@/service/toast'
 
 const player = usePlayerStore()
 
-const lrcText = ref('')
-const doc = ref<LyricsDocument>({ lines: [], meta: {}, offset: 0 })
-
-watch(lrcText, (txt) => {
-  doc.value = parseLrc(txt)
-})
-
-// 曲目变化时清空上一首的歌词
-watch(() => player.current?.id, () => {
-  lrcText.value = ''
-  doc.value = { lines: [], meta: {}, offset: 0 }
-})
+// 歌词原文由 store 持有：切歌时自动匹配同名 .lrc，手动加载则覆盖
+const doc = computed<LyricsDocument>(() => parseLrc(player.lyricsText))
 
 const activeIdx = computed(() =>
   findLineIndex(doc.value.lines, player.position - doc.value.offset),
@@ -30,8 +20,9 @@ async function onLoadLrc(e: Event) {
   const file = input.files?.[0]
   if (!file) return
   try {
-    lrcText.value = await file.text()
-    toast.success(`已加载歌词 (${doc.value.lines.length} 行)`, 1600)
+    const text = await file.text()
+    player.setLyricsText(text)
+    toast.success(`已加载歌词 (${parseLrc(text).lines.length} 行)`, 1600)
   } catch {
     toast.error('歌词加载失败')
   }
@@ -75,7 +66,7 @@ const translateY = computed(() => {
     <div v-else class="placeholder">
       <div class="icon">♪</div>
       <p>暂无歌词</p>
-      <p class="hint">加载 .lrc 文件以同步显示</p>
+      <p class="hint">把 .lrc 与歌曲同名放在一起可自动加载，或手动选择</p>
     </div>
   </div>
 </template>

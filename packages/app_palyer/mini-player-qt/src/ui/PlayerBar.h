@@ -12,16 +12,21 @@ class QWidget;
 namespace mp {
 
 class PlayerService;
+class MediaRepository;
 class CoverLabel;
 class ProgressSlider;
 
 class PlayerBar : public QFrame {
     Q_OBJECT
 public:
-    explicit PlayerBar(PlayerService* player, QWidget* parent = nullptr);
+    explicit PlayerBar(PlayerService* player, MediaRepository* repo, QWidget* parent = nullptr);
 
 signals:
     void gotoPlayingPage();
+    /** 请求显示/隐藏播放队列面板 */
+    void queueToggled();
+    /** 当前曲目的喜欢状态变化（由其他入口修改时同步按钮） */
+    void favoriteChanged(bool favored);
 
 private slots:
     void onCurrentChanged();
@@ -31,16 +36,24 @@ private slots:
     void onVolumeChanged();
     void onMutedChanged();
     void onLoopModeChanged();
+    void onRateChanged();
+    void toggleFavorite();
 
 private:
     void refreshLoopIcon();
+    void refreshRateLabel();
+    void refreshFavoriteIcon();
 
-    PlayerService* m_player;
+    PlayerService*   m_player;
+    MediaRepository* m_repo;
 
     CoverLabel*   m_cover;
     QLabel*       m_title;
     QLabel*       m_artist;
     QPushButton*  m_loopBtn;
+    QPushButton*  m_rateBtn;
+    QPushButton*  m_favBtn;
+    QPushButton*  m_queueBtn;
     QPushButton*  m_prevBtn;
     QPushButton*  m_playBtn;
     QPushButton*  m_nextBtn;

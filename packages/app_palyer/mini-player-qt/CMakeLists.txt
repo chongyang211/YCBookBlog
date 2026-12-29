@@ -38,17 +38,28 @@ endif()
 find_package(Qt6 6.4 REQUIRED COMPONENTS
     Core Gui Widgets Multimedia MultimediaWidgets Sql
 )
+find_package(Qt6 QUIET COMPONENTS Test)
+find_package(Qt6 QUIET COMPONENTS DBus)
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")   # 内置变量 LINUX 要 CMake 3.25+，此处兼容 3.21
-    find_package(Qt6 QUIET COMPONENTS DBus)
+# ---------------- yc_common（跨平台 C ABI 基础库） ----------------
+# 优先用已安装的包；找不到时以子目录方式链入源码树，只编静态库、不编测试/示例/安装规则。
+set(MINIPLAYER_WITH_YC_COMMON ON)
+find_package(YcCommon 1 QUIET)
+if(NOT YcCommon_FOUND)
+    set(_yc_dir "${CMAKE_CURRENT_SOURCE_DIR}/../../common_abi")
+    if(NOT EXISTS "${_yc_dir}/CMakeLists.txt")
+        message(FATAL_ERROR "[MiniPlayer] yc_common not found: install it or set MINIPLAYER_WITH_YC_COMMON=OFF")
+    endif()
+    set(YC_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+    set(YC_BUILD_STATIC ON CACHE BOOL "" FORCE)
+    add_subdirectory("${_yc_dir}" "${CMAKE_CURRENT_BINARY_DIR}/yc_common" EXCLUDE_FROM_ALL)
 endif()
 
 qt_standard_project_setup()
 
 # ---------------- 源码分组 ----------------
-set(MINIPLAYER_COMMON_SOURCES
-    src/main.cpp
-
+# 除 main.cpp 外的源码编成静态库 miniplayer_lib，主程序与 QtTest 共用。
+set(MINIPLAYER_LIB_SOURCES
     # types/
     src/types/MediaItem.h
 
@@ -63,6 +74,8 @@ set(MINIPLAYER_COMMON_SOURCES
     # service/
     src/service/PlayerService.h
     src/service/PlayerService.cpp
+    src/service/QueueLogic.h
+    src/service/QueueLogic.cpp
     src/service/LyricsParser.h
     src/service/LyricsParser.cpp
     src/service/SleepTimer.h
@@ -81,6 +94,8 @@ set(MINIPLAYER_COMMON_SOURCES
     src/ui/SettingsPage.cpp
     src/ui/PlayerBar.h
     src/ui/PlayerBar.cpp
+    src/ui/QueuePanel.h
+    src/ui/QueuePanel.cpp
     src/ui/LyricsWidget.h
     src/ui/LyricsWidget.cpp
 
@@ -103,11 +118,26 @@ set(MINIPLAYER_COMMON_SOURCES
     src/platform/stub/StubAdapter.cpp
 )
 
+add_library(miniplayer_lib STATIC ${MINIPLAYER_LIB_SOURCES})
+target_include_directories(miniplayer_lib PUBLIC src)
+target_link_libraries(miniplayer_lib PUBLIC
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Widgets
+    Qt6::Multimedia
+    Qt6::MultimediaWidgets
+    Qt6::Sql
+)
+if(MINIPLAYER_WITH_YC_COMMON)
+    target_link_libraries(miniplayer_lib PUBLIC YcCommon::yc_common_static)
+    target_compile_definitions(miniplayer_lib PUBLIC MINIPLAYER_WITH_YC_COMMON=1)
+endif()
+
 # ---------------- 可执行目标 ----------------
 qt_add_executable(MiniPlayer
     WIN32           # Windows 子系统（无控制台窗口）
     MACOSX_BUNDLE   # macOS 产出 .app
-    ${MINIPLAYER_COMMON_SOURCES}
+    src/main.cpp
 )
 
 # 资源文件（QSS、图标……）
@@ -119,31 +149,41 @@ qt_add_resources(MiniPlayer "app_resources"
 
 target_include_directories(MiniPlayer PRIVATE src)
 
-target_link_libraries(MiniPlayer PRIVATE
-    Qt6::Core
-    Qt6::Gui
-    Qt6::Widgets
-    Qt6::Multimedia
-    Qt6::MultimediaWidgets
-    Qt6::Sql
-)
+target_link_libraries(MiniPlayer PRIVATE miniplayer_lib)
 
-# ---------------- 平台特化（§09 预留；当前全部走 Stub） ----------------
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    # TODO §09: target_sources(MiniPlayer PRIVATE src/platform/linux/MprisAdapter.cpp)
-    # if(Qt6DBus_FOUND)
-    #     target_link_libraries(MiniPlayer PRIVATE Qt6::DBus)
-    # endif()
-    message(STATUS "[MiniPlayer] Linux build (MPRIS not yet wired; using StubAdapter)")
-elseif(APPLE)
-    # TODO §09: target_sources(MiniPlayer PRIVATE src/platform/macos/MPNowPlayingAdapter.mm)
-    # target_link_libraries(MiniPlayer PRIVATE "-framework MediaPlayer" "-framework AVFoundation")
-    message(STATUS "[MiniPlayer] macOS build (MPNowPlayingInfoCenter not yet wired; using StubAdapter)")
-elseif(WIN32)
-    # TODO §09: target_sources(MiniPlayer PRIVATE src/platform/windows/SmtcAdapter.cpp)
-    # target_link_libraries(MiniPlayer PRIVATE WindowsApp.lib)
-    message(STATUS "[MiniPlayer] Windows build (SMTC not yet wired; using StubAdapter)")
+# 新增代码零告警
+if(NOT MSVC)
+    target_compile_options(miniplayer_lib PRIVATE -Werror)
+    target_compile_options(MiniPlayer PRIVATE -Werror)
 endif()
+
+# ---------------- 平台特化：系统媒体控制（§09） ----------------
+# Linux → MPRIS（QtDBus）；macOS → MPNowPlayingInfoCenter（.mm）；Windows → SMTC（仅 MSVC，mingw 降级 Stub）
+set(_miniplayer_adapter "stub")
+set(_miniplayer_adapter_sources)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    if(Qt6DBus_FOUND)
+        set(_miniplayer_adapter "mpris")
+        set(_miniplayer_adapter_sources
+            src/platform/linux/MprisAdapter.h
+            src/platform/linux/MprisAdaptors.h
+            src/platform/linux/MprisAdapter.cpp)
+        target_link_libraries(MiniPlayer PRIVATE Qt6::DBus)
+    endif()
+elseif(APPLE)
+    set(_miniplayer_adapter "macos")
+    set(_miniplayer_adapter_sources
+        src/platform/macos/MacNowPlayingAdapter.h
+        src/platform/macos/MacNowPlayingAdapter.mm)
+elseif(WIN32 AND MSVC)
+    set(_miniplayer_adapter "smtc")
+    set(_miniplayer_adapter_sources
+        src/platform/windows/SmtcAdapter.h
+        src/platform/windows/SmtcAdapter.cpp)
+endif()
+target_sources(MiniPlayer PRIVATE ${_miniplayer_adapter_sources})
+target_compile_definitions(MiniPlayer PRIVATE MINIPLAYER_MEDIA_ADAPTER="${_miniplayer_adapter}")
+message(STATUS "[MiniPlayer] system media adapter: ${_miniplayer_adapter}")
 
 # ---------------- macOS Bundle 元信息 ----------------
 if(APPLE)
@@ -151,9 +191,28 @@ if(APPLE)
         MACOSX_BUNDLE_BUNDLE_NAME "MiniPlayer"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
-        MACOSX_BUNDLE_GUI_IDENTIFIER "com.yccoding.miniplayer"
-        MACOSX_BUNDLE_COPYRIGHT "© 2026 YCCoding"
+    MACOSX_BUNDLE_GUI_IDENTIFIER "com.yccoding.miniplayer"
+    MACOSX_BUNDLE_COPYRIGHT "© 2026 YCCoding"
+)
+    target_link_libraries(MiniPlayer PRIVATE "-framework MediaPlayer")
+endif()
+
+# ---------------- 测试（QtTest） ----------------
+if(Qt6Test_FOUND)
+    enable_testing()
+    qt_add_executable(miniplayer_tests
+        tests/testmain.cpp
+        tests/tst_queueLogic.cpp
+        tests/tst_lyricsParser.cpp
+        tests/tst_repository.cpp
+        tests/tst_playerService.cpp
     )
+    target_link_libraries(miniplayer_tests PRIVATE miniplayer_lib Qt6::Test)
+    add_test(NAME miniplayer_tests COMMAND miniplayer_tests)
+    set_tests_properties(miniplayer_tests PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+else()
+    message(STATUS "[MiniPlayer] Qt6Test not found, tests skipped")
 endif()
 
 # ---------------- 安装（为 CPack / windeployqt / macdeployqt 铺路） ----------------

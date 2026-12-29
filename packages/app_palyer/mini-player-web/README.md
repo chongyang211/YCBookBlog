@@ -15,7 +15,15 @@ pnpm dev          # 开发服 http://localhost:5173
 pnpm build        # 静态产物在 dist/
 pnpm preview      # 预览 build 产物
 pnpm typecheck    # 纯类型检查，不出产物
+pnpm test         # Vitest：队列 / 播放模式 / 歌词与字幕解析 / 附件配对 / 持久化（fake-indexeddb）
 ```
+
+### 目录记忆、歌词与字幕
+
+- **目录记忆**：用「导入目录」（File System Access API）导入后，目录句柄存入 IndexedDB；刷新页面时权限仍在就自动重新扫描并把文件对回曲库，
+  权限过期则在媒体库顶部显示「重新授权目录」按钮（必须由点击触发）。不支持的浏览器（如 Firefox、Safari）无法跨刷新恢复文件，点击播放时会提示重新导入。
+- **歌词**：与歌曲同名的 `.lrc`（如 `song.mp3` + `song.lrc`）在导入时自动配对，切歌时自动加载；也可在歌词页手动选择。
+- **字幕**：与视频同名的 `.srt` / `.vtt` 自动配对（同名多份时优先 `.srt`），显示在视频画面底部，全屏时同样显示。
 
 > ⚠ 若 `pnpm dev` 报 `Cannot find module '@rollup/rollup-darwin-arm64'`（pnpm 已知 optional dep bug），运行一次：
 > ```bash

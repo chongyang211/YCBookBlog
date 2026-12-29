@@ -1,5 +1,6 @@
 #include "PlayerBar.h"
 #include "service/PlayerService.h"
+#include "data/MediaRepository.h"
 #include "components/CoverLabel.h"
 #include "components/ProgressSlider.h"
 
@@ -9,6 +10,9 @@
 #include <QPushButton>
 #include <QSlider>
 #include <QMouseEvent>
+#include <QMenu>
+#include <QAction>
+#include <QSignalBlocker>
 
 namespace mp {
 
@@ -18,8 +22,8 @@ static QString timeStr(qint64 ms) {
     return QStringLiteral("%1:%2").arg(s / 60).arg(s % 60, 2, 10, QChar('0'));
 }
 
-PlayerBar::PlayerBar(PlayerService* player, QWidget* parent)
-    : QFrame(parent), m_player(player) {
+PlayerBar::PlayerBar(PlayerService* player, MediaRepository* repo, QWidget* parent)
+    : QFrame(parent), m_player(player), m_repo(repo) {
     setObjectName(QStringLiteral("playerBar"));
     setFixedHeight(94);
     setFrameShape(QFrame::NoFrame);
@@ -66,6 +70,22 @@ PlayerBar::PlayerBar(PlayerService* player, QWidget* parent)
     m_playBtn->setProperty("playMain", true);
     m_playBtn->setCursor(Qt::PointingHandCursor);
 
+    // 倍速：菜单预设 0.5 / 0.75 / 1.0 / 1.25 / 1.5 / 2.0
+    m_rateBtn = new QPushButton(QStringLiteral("1.0×"), this);
+    m_rateBtn->setProperty("iconBtn", true);
+    m_rateBtn->setCursor(Qt::PointingHandCursor);
+    m_rateBtn->setToolTip(tr("播放倍速"));
+    m_rateBtn->setFixedWidth(48);
+    {
+        auto* menu = new QMenu(m_rateBtn);
+        for (qreal r : { 0.5, 0.75, 1.0, 1.25, 1.5, 2.0 }) {
+            const QString label = QStringLiteral("%1×").arg(r);
+            auto* act = menu->addAction(label);
+            connect(act, &QAction::triggered, this, [this, r]{ m_player->setPlaybackRate(r); });
+        }
+        m_rateBtn->setMenu(menu);
+    }
+
     auto btnBox = new QHBoxLayout();
     btnBox->setContentsMargins(0, 0, 0, 0);
     btnBox->setSpacing(10);
@@ -74,6 +94,7 @@ PlayerBar::PlayerBar(PlayerService* player, QWidget* parent)
     btnBox->addWidget(m_prevBtn);
     btnBox->addWidget(m_playBtn);
     btnBox->addWidget(m_nextBtn);
+    btnBox->addWidget(m_rateBtn);
     btnBox->addStretch();
 
     m_posLabel = new QLabel(QStringLiteral("0:00"), this);
@@ -112,15 +133,28 @@ PlayerBar::PlayerBar(PlayerService* player, QWidget* parent)
     m_volSlider->setValue(static_cast<int>(player->volume() * 100));
     m_volSlider->setFixedWidth(110);
 
+    // 喜欢 + 队列面板开关
+    m_favBtn = new QPushButton(QStringLiteral("♡"), this);
+    m_favBtn->setProperty("iconBtn", true);
+    m_favBtn->setCursor(Qt::PointingHandCursor);
+    m_favBtn->setToolTip(tr("喜欢当前曲目"));
+    m_favBtn->setCheckable(false);
+    m_queueBtn = new QPushButton(QStringLiteral("☰"), this);
+    m_queueBtn->setProperty("iconBtn", true);
+    m_queueBtn->setCursor(Qt::PointingHandCursor);
+    m_queueBtn->setToolTip(tr("播放队列"));
+
     auto rightBox = new QHBoxLayout();
     rightBox->setContentsMargins(0, 0, 0, 0);
     rightBox->setSpacing(8);
     rightBox->addStretch();
+    rightBox->addWidget(m_favBtn);
+    rightBox->addWidget(m_queueBtn);
     rightBox->addWidget(m_muteBtn);
     rightBox->addWidget(m_volSlider);
     auto rightW = new QWidget(this);
     rightW->setLayout(rightBox);
-    rightW->setFixedWidth(220);
+    rightW->setFixedWidth(270);
 
     // --- 装配 ---
     auto outer = new QHBoxLayout(this);
@@ -137,7 +171,7 @@ PlayerBar::PlayerBar(PlayerService* player, QWidget* parent)
     connect(m_playBtn, &QPushButton::clicked, player, &PlayerService::toggle);
     connect(m_prevBtn, &QPushButton::clicked, player, &PlayerService::previous);
     connect(m_nextBtn, &QPushButton::clicked, player, [p = player]{ p->next(false); });
-    connect(m_loopBtn, &QPushButton::clicked, this, [this, player]{
+    connect(m_loopBtn, &QPushButton::clicked, this, [player]{
         const LoopMode cur = player->loopMode();
         LoopMode nxt = LoopMode::Order;
         if      (cur == LoopMode::Order)  nxt = LoopMode::Single;
@@ -156,6 +190,8 @@ PlayerBar::PlayerBar(PlayerService* player, QWidget* parent)
 
     // 封面点击进入 Playing 页
     connect(m_cover, &CoverLabel::clicked, this, &PlayerBar::gotoPlayingPage);
+    connect(m_queueBtn, &QPushButton::clicked, this, &PlayerBar::queueToggled);
+    connect(m_favBtn, &QPushButton::clicked, this, &PlayerBar::toggleFavorite);
 
     // 服务 → UI
     connect(player, &PlayerService::stateChanged,     this, &PlayerBar::onStateChanged);
@@ -166,8 +202,10 @@ PlayerBar::PlayerBar(PlayerService* player, QWidget* parent)
     connect(player, &PlayerService::volumeChanged,    this, &PlayerBar::onVolumeChanged);
     connect(player, &PlayerService::mutedChanged,     this, &PlayerBar::onMutedChanged);
     connect(player, &PlayerService::loopModeChanged,  this, &PlayerBar::onLoopModeChanged);
+    connect(player, &PlayerService::playbackRateChanged, this, &PlayerBar::onRateChanged);
 
     refreshLoopIcon();
+    refreshRateLabel();
 }
 
 void PlayerBar::onCurrentChanged() {
@@ -185,6 +223,7 @@ void PlayerBar::onCurrentChanged() {
         m_cover->setIdForFallback(QString());
         m_cover->setCoverPath(QString());
     }
+    refreshFavoriteIcon();
 }
 
 void PlayerBar::onStateChanged() {
@@ -205,6 +244,29 @@ void PlayerBar::onDurationChanged(qint64 ms) {
 void PlayerBar::onVolumeChanged() {
     if (!m_volSlider->isSliderDown())
         m_volSlider->setValue(static_cast<int>(m_player->volume() * 100));
+}
+
+void PlayerBar::onRateChanged() {
+    refreshRateLabel();
+}
+
+void PlayerBar::refreshRateLabel() {
+    m_rateBtn->setText(QStringLiteral("%1×").arg(m_player->playbackRate()));
+}
+
+void PlayerBar::toggleFavorite() {
+    const MediaItem it = m_player->current();
+    if (!m_repo || !it.isValid()) return;
+    const bool now = m_repo->toggleFavorite(it.id);
+    refreshFavoriteIcon();
+    emit favoriteChanged(now);
+}
+
+void PlayerBar::refreshFavoriteIcon() {
+    const MediaItem it = m_player->current();
+    const bool fav = m_repo && it.isValid() && m_repo->isFavorite(it.id);
+    m_favBtn->setText(fav ? QStringLiteral("♥") : QStringLiteral("♡"));
+    m_favBtn->setToolTip(fav ? tr("取消喜欢当前曲目") : tr("喜欢当前曲目"));
 }
 
 void PlayerBar::onMutedChanged() {

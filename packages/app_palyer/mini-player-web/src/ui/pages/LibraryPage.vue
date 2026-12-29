@@ -5,13 +5,17 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { MediaItem, MediaType } from '@/types'
 import { repository } from '@/data/repository'
-import { filesToMedia, walkDirectoryHandle } from '@/data/scanner'
+import { filesToMedia, walkDirectoryHandle, stableId, detectMediaType } from '@/data/scanner'
 import { fileCache } from '@/service/fileCache'
+import { splitSidecars, sidecarCache } from '@/service/sidecar'
 import { toast } from '@/service/toast'
 import { usePlayerStore } from '@/service/playerService'
 import { debounce } from '@/utils/debounce'
 import MediaList from '@/ui/components/MediaList.vue'
 import EmptyState from '@/ui/components/EmptyState.vue'
+
+/** 上次导入目录的句柄在 IndexedDB 里的键 */
+const LIBRARY_DIR_KEY = 'library-dir'
 
 const player = usePlayerStore()
 const route = useRoute()
@@ -60,7 +64,75 @@ const reloadDebounced = debounce(reload, 220)
 watch(search, () => reloadDebounced())
 watch(tab, reload)
 
-onMounted(reload)
+onMounted(async () => {
+  await reload()
+  await tryRestoreDirectory()
+})
+
+/* ---------------- 目录记忆（File System Access API） ---------------- */
+// 导入目录时把 DirectoryHandle 存进 IndexedDB；刷新后权限仍在就直接重新扫描，
+// 把 File 重新对回曲库条目（按 stableId），不支持的浏览器降级为“请重新导入”的提示。
+const needsReauth = ref(false)
+
+async function rescanDirectory(dir: FileSystemDirectoryHandle): Promise<number> {
+  const others: File[] = []
+  let registered = 0
+  for await (const f of walkDirectoryHandle(dir)) {
+    if (detectMediaType(f)) {
+      fileCache.put(stableId(f), f)
+      registered++
+    } else {
+      others.push(f)
+    }
+  }
+  // 同名歌词 / 字幕也一并重新注册，刷新后仍可用
+  await sidecarCache.register(splitSidecars(others, () => false))
+  return registered
+}
+
+async function tryRestoreDirectory() {
+  if (!supportsDirPicker) return
+  const row = await repository.getHandle(LIBRARY_DIR_KEY)
+  const handle = row?.handle
+  if (!handle || handle.kind !== 'directory') return
+  const dir = handle as FileSystemDirectoryHandle
+  let permission: PermissionState = 'prompt'
+  try {
+    permission = await dir.queryPermission?.({ mode: 'read' }) ?? 'granted'
+  } catch { /* 没有 queryPermission 的实现视为已授权，交给扫描去发现 */ permission = 'granted' }
+  if (permission === 'granted') {
+    await finishRestore(dir)
+    return
+  }
+  // 需要用户手势才能重新授权：显示横幅，由用户点击触发
+  needsReauth.value = true
+}
+
+async function finishRestore(dir: FileSystemDirectoryHandle): Promise<void> {
+  try {
+    const n = await rescanDirectory(dir)
+    needsReauth.value = false
+    if (n) toast.success(`已恢复目录「${dir.name}」访问，${n} 个文件可播放`, 2600)
+  } catch (e) {
+    console.warn('[library] restore directory failed', e)
+    needsReauth.value = true
+    toast.warn('目录已不可访问，请重新授权或重新导入')
+  }
+}
+
+async function reauthorizeDirectory() {
+  const row = await repository.getHandle(LIBRARY_DIR_KEY)
+  const dir = row?.handle as FileSystemDirectoryHandle | undefined
+  if (!dir || dir.kind !== 'directory') { needsReauth.value = false; return }
+  try {
+    const permission = await dir.requestPermission?.({ mode: 'read' }) ?? 'granted'
+    if (permission === 'granted') await finishRestore(dir)
+    else toast.warn('未获得目录访问权限，可重新导入目录')
+  } catch (e) {
+    console.warn(e)
+    toast.warn('未获得目录访问权限，可重新导入目录')
+  }
+}
 
 /* ---------------- 导入 ---------------- */
 const fileInputRef = ref<HTMLInputElement | null>(null)
@@ -76,20 +148,28 @@ async function onFilesPicked(e: Event) {
 
 async function importFiles(files: File[], source: MediaItem['source']) {
   scanning.value = true
-  const total = files.length
+  // 先把同名的 .lrc / .srt / .vtt 附件挑出来配对，剩下的交给媒体解析
+  const split = splitSidecars(files, f => detectMediaType(f) !== null)
+  const total = split.media.length
   const toastId = toast.info(`正在解析 ${total} 个文件...`, 0)
   try {
-    const list = await filesToMedia(files, source)
+    const list = await filesToMedia(split.media, source)
+    const sidecars = await sidecarCache.register(split)
     if (list.length) await repository.addMediaBatch(list)
     toast.dismiss(toastId)
     const ignored = total - list.length
+    const extra = sidecars.lyrics + sidecars.subtitles > 0
+      ? `，配对到 ${sidecars.lyrics} 个歌词、${sidecars.subtitles} 个字幕`
+      : ''
     if (list.length) {
       toast.success(
         ignored > 0
-          ? `已导入 ${list.length} 条，忽略 ${ignored} 个不支持文件`
-          : `已导入 ${list.length} 条曲目`,
-        2600,
+          ? `已导入 ${list.length} 条，忽略 ${ignored} 个不支持文件${extra}`
+          : `已导入 ${list.length} 条曲目${extra}`,
+        3200,
       )
+    } else if (extra) {
+      toast.success(`未导入曲目${extra}`)
     } else {
       toast.warn('未找到支持的音视频文件')
     }
@@ -109,6 +189,8 @@ async function pickDirectory() {
   }
   try {
     const dir = await window.showDirectoryPicker!({ mode: 'read' })
+    // 记住这个目录：刷新后免重新授权即可恢复播放（见 tryRestoreDirectory）
+    await repository.putHandle(LIBRARY_DIR_KEY, dir)
     scanning.value = true
     const toastId = toast.info('正在扫描目录...', 0)
     const files: File[] = []
@@ -202,7 +284,9 @@ function play(index: number) {
   const target = items.value[index]
   if (!target) return
   if (!target.file && !fileCache.has(target.id) && !target.externalUrl) {
-    toast.warn(`"${target.title}" 文件已失效，请重新导入`)
+    // 不支持目录记忆的浏览器：文件无法跨刷新恢复，只能重新导入
+    if (!supportsDirPicker) toast.warn(`"${target.title}" 的文件已失效（当前浏览器无法记住目录），请重新导入`)
+    else toast.warn(`"${target.title}" 的文件尚未恢复，请重新授权目录或重新导入`)
     return
   }
   player.loadQueue(items.value, index, true)
@@ -256,12 +340,18 @@ const emptyText = computed(() => {
           ref="fileInputRef"
           type="file"
           multiple
-          accept="audio/*,video/*,.mp3,.flac,.m4a,.wav,.ogg,.mp4,.mkv,.mov,.webm"
+          accept="audio/*,video/*,.mp3,.flac,.m4a,.wav,.ogg,.mp4,.mkv,.mov,.webm,.lrc,.srt,.vtt"
           style="display:none"
           @change="onFilesPicked"
         />
       </div>
     </header>
+
+    <!-- 刷新后目录权限已过期：引导用户点击重新授权（必须由手势触发） -->
+    <div v-if="needsReauth" class="reauth-bar" role="status">
+      <span>曲库文件需要重新授权目录后才能播放</span>
+      <button class="btn-secondary" @click="reauthorizeDirectory">重新授权目录</button>
+    </div>
 
     <!-- Tab 切换 -->
     <div class="tabs">
@@ -398,6 +488,18 @@ const emptyText = computed(() => {
   align-items: center;
   gap: 4px;
   flex-wrap: wrap;
+}
+.reauth-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-md, 10px);
+  background: var(--accent-soft);
+  color: var(--text-sub);
+  font-size: var(--fs-sm);
 }
 .tabs button {
   padding: 6px 14px;

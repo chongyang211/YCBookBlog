@@ -1,4 +1,5 @@
-import { defineConfig } from 'vite'
+// defineConfig 取自 vitest/config：同时接受 Vite 配置与下面的 test 段
+import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 
@@ -19,5 +20,10 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
+  },
+  // Vitest：纯逻辑测试跑在 node 环境（File / Blob 在 Node 20+ 为全局对象）
+  test: {
+    environment: 'node',
+    include: ['src/**/__tests__/**/*.test.ts'],
   },
 })

@@ -29,6 +29,8 @@ const navItems = [
 
 const audioHidden = computed(() => player.current?.type !== 'video')
 const isPlayingPage = computed(() => route.path.startsWith('/playing'))
+// 字幕：同名 .srt / .vtt 自动匹配，叠在视频画面底部
+const showSubtitle = computed(() => player.current?.type === 'video' && !!player.activeCue)
 
 const bgCoverStyle = computed(() => {
   const url = player.current?.coverUrl
@@ -107,14 +109,25 @@ onBeforeUnmount(() => {
       preload="metadata"
       crossorigin="anonymous"
     />
-    <video
-      :ref="onVideoRef"
-      class="video-canvas"
-      :class="{ hidden: audioHidden, 'in-playing': isPlayingPage }"
-      preload="metadata"
-      playsinline
-      crossorigin="anonymous"
-    />
+    <!-- 视频与字幕放在同一个容器里：全屏作用于容器，字幕才能在全屏时继续显示 -->
+    <div class="video-stage">
+      <video
+        :ref="onVideoRef"
+        class="video-canvas"
+        :class="{ hidden: audioHidden, 'in-playing': isPlayingPage }"
+        preload="metadata"
+        playsinline
+        crossorigin="anonymous"
+      />
+      <div
+        v-if="showSubtitle"
+        class="subtitle-overlay"
+        :class="{ 'in-playing': isPlayingPage }"
+        role="caption"
+      >
+        <span v-for="(line, i) in player.activeCue!.text.split('\n')" :key="i">{{ line }}</span>
+      </div>
+    </div>
 
     <!-- 全局提示系统 -->
     <ToastHost />
@@ -262,6 +275,8 @@ nav {
 }
 
 /* ---- 视频层 ---- */
+/* 容器本身不占布局；全屏时由 UA 样式铺满屏幕，内部 fixed 定位的视频 / 字幕都以它为包含块 */
+.video-stage:fullscreen { background: #000; }
 .video-canvas {
   position: fixed;
   inset: 0;
@@ -276,6 +291,27 @@ nav {
   z-index: 3;
 }
 .video-canvas.hidden { display: none; }
+
+/* ---- 字幕层：与视频层同位置，略高于它 ---- */
+.subtitle-overlay {
+  position: fixed;
+  left: 0; right: 0;
+  bottom: calc(var(--playerbar-h) + 6vh);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  padding: 0 16px;
+  text-align: center;
+  color: #fff;
+  font-size: var(--fs-md);
+  line-height: 1.4;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.7);
+}
+.subtitle-overlay.in-playing { z-index: 5; }
+.subtitle-overlay:fullscreen { bottom: 6vh; }
 
 /* ---- 页面切换动画 ---- */
 .page-enter-active, .page-leave-active {

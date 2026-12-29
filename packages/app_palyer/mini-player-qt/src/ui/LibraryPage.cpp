@@ -18,6 +18,14 @@
 #include <QStandardPaths>
 #include <QThread>
 #include <QTimer>
+#include <QMenu>
+#include <QAction>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QMimeData>
+#include <QUrl>
+#include <QDesktopServices>
+#include <QFileInfo>
 
 namespace mp {
 
@@ -69,10 +77,19 @@ LibraryPage::LibraryPage(PlayerService* player, MediaRepository* repo, QWidget* 
     m_list->setUniformItemSizes(true);
     m_list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     m_list->setFrameShape(QFrame::NoFrame);
+    m_list->setContextMenuPolicy(Qt::CustomContextMenu);
+    m_list->setAcceptDrops(true);
+    setAcceptDrops(true);
 
     // 状态行
     m_statusLabel = new QLabel(QString(), this);
     m_statusLabel->setStyleSheet(QStringLiteral("color: #64748b; font-size: 12px;"));
+
+    // 搜索防抖：每个 LibraryPage 实例一个定时器（原来用 static QTimer，多个实例会重复 connect）
+    m_searchDebounce = new QTimer(this);
+    m_searchDebounce->setSingleShot(true);
+    m_searchDebounce->setInterval(220);
+    connect(m_searchDebounce, &QTimer::timeout, this, &LibraryPage::reload);
 
     // 装配
     auto layout = new QVBoxLayout(this);
@@ -89,11 +106,17 @@ LibraryPage::LibraryPage(PlayerService* player, MediaRepository* repo, QWidget* 
     connect(m_tabs, &QTabWidget::currentChanged, this, &LibraryPage::onTabChanged);
     connect(m_list, &QListView::activated, this, &LibraryPage::onItemActivated);
     connect(m_list, &QListView::doubleClicked, this, &LibraryPage::onItemActivated);
+    connect(m_list, &QWidget::customContextMenuRequested, this, &LibraryPage::onContextMenu);
 
     // 跟随当前播放：高亮
     connect(player, &PlayerService::currentChanged, this, [this](const MediaItem& it){
         m_model->setCurrentPlayingId(it.id);
     });
+    // 扫描分批入库后节流刷新列表，让新条目及时出现又不频繁 reset 模型
+    m_refreshTimer = new QTimer(this);
+    m_refreshTimer->setSingleShot(true);
+    m_refreshTimer->setInterval(300);
+    connect(m_refreshTimer, &QTimer::timeout, this, &LibraryPage::reload);
 
     reload();
 }
@@ -137,17 +160,15 @@ void LibraryPage::reload() {
 }
 
 void LibraryPage::onSearchChanged(const QString&) {
-    // 防抖：220ms
-    static QTimer* t = nullptr;
-    if (!t) {
-        t = new QTimer(this);
-        t->setSingleShot(true);
-        connect(t, &QTimer::timeout, this, &LibraryPage::reload);
-    }
-    t->start(220);
+    m_searchDebounce->start();   // 220ms 防抖
 }
 
 void LibraryPage::onTabChanged(int) { reload(); }
+
+void LibraryPage::focusSearch() {
+    m_search->setFocus(Qt::ShortcutFocusReason);
+    m_search->selectAll();
+}
 
 void LibraryPage::onItemActivated(const QModelIndex& idx) {
     if (!idx.isValid()) return;
@@ -161,16 +182,12 @@ void LibraryPage::onImportDirectory() {
     const QString defaultDir = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
     const QString dir = QFileDialog::getExistingDirectory(this, tr("选择要扫描的媒体目录"), defaultDir);
     if (dir.isEmpty()) return;
+    startScan({ dir });
+}
 
+void LibraryPage::startScan(const QStringList& roots) {
     // 后台扫描：避免 10 万文件堵死 UI（§04 Step 4.4 的四端对照考点）
-    if (m_scanThread) {
-        if (m_scanner) m_scanner->cancel();
-        m_scanThread->quit();
-        m_scanThread->wait(1000);
-        m_scanThread->deleteLater();
-        m_scanThread = nullptr;
-        m_scanner = nullptr;
-    }
+    stopScan();
 
     m_scanThread = new QThread(this);
     m_scanner = new MediaScanner();   // 不设 parent，moveToThread 要求
@@ -188,26 +205,109 @@ void LibraryPage::onImportDirectory() {
     m_scanThread->start();
     QMetaObject::invokeMethod(m_scanner, "scanDirectories",
                               Qt::QueuedConnection,
-                              Q_ARG(QStringList, { dir }));
-    ToastHost::instance()->show(tr("开始扫描: ") + dir, ToastHost::Info);
+                              Q_ARG(QStringList, roots));
+    m_statusLabel->setText(tr("正在扫描 %1 个目录...").arg(roots.size()));
+    ToastHost::instance()->show(tr("开始扫描: ") + roots.join(QStringLiteral(", ")), ToastHost::Info);
+}
+
+void LibraryPage::stopScan() {
+    if (!m_scanThread) return;
+    if (m_scanner) m_scanner->cancel();
+    m_scanThread->quit();
+    m_scanThread->wait(1500);
+    m_scanThread->deleteLater();
+    m_scanThread = nullptr;
+    m_scanner = nullptr;
 }
 
 void LibraryPage::onScanBatchFound(QVector<MediaItem> items) {
-    // 分批入库 + 分批刷新 UI
+    // 分批入库 + 节流刷新 UI
     if (items.isEmpty()) return;
     m_repo->upsertBatch(items);
+    if (!m_refreshTimer->isActive()) m_refreshTimer->start();
 }
 
 void LibraryPage::onScanFinished(int total) {
     ToastHost::instance()->show(tr("扫描完成，共导入/更新 %1 条").arg(total), ToastHost::Success);
-    if (m_scanThread) {
-        m_scanThread->quit();
-        m_scanThread->wait(1500);
-        m_scanThread->deleteLater();
-        m_scanThread = nullptr;
-        m_scanner = nullptr;
-    }
+    stopScan();
     reload();
+}
+
+/* ====================== 拖拽导入 ====================== */
+
+void LibraryPage::dragEnterEvent(QDragEnterEvent* e) {
+    // 只接受文件/目录 URL；列表控件自己不处理拖放，统一由页面处理
+    if (e->mimeData()->hasUrls()) e->acceptProposedAction();
+    else                          e->ignore();
+}
+
+void LibraryPage::dropEvent(QDropEvent* e) {
+    QStringList dirs, files;
+    for (const QUrl& url : e->mimeData()->urls()) {
+        if (!url.isLocalFile()) continue;
+        const QString path = url.toLocalFile();
+        if (QFileInfo(path).isDir()) dirs << path;
+        else                         files << path;
+    }
+    if (!dirs.isEmpty()) startScan(dirs);
+    if (!files.isEmpty()) importFiles(files);
+    if (dirs.isEmpty() && files.isEmpty()) {
+        ToastHost::instance()->show(tr("拖入的不是本地文件或目录"), ToastHost::Warn);
+        return;
+    }
+    e->acceptProposedAction();
+}
+
+void LibraryPage::importFiles(const QStringList& files) {
+    QVector<MediaItem> items;
+    for (const QString& f : files) {
+        const MediaItem m = MediaScanner::itemFromFile(f);
+        if (m.isValid()) items.push_back(m);
+    }
+    if (items.isEmpty()) {
+        ToastHost::instance()->show(tr("没有可导入的音频/视频文件"), ToastHost::Warn);
+        return;
+    }
+    m_repo->upsertBatch(items);
+    reload();
+    ToastHost::instance()->show(tr("已导入 %1 个文件").arg(items.size()), ToastHost::Success);
+}
+
+/* ====================== 右键菜单 ====================== */
+
+void LibraryPage::onContextMenu(const QPoint& pos) {
+    const QModelIndex idx = m_list->indexAt(pos);
+    if (!idx.isValid()) return;
+    const MediaItem m = m_model->at(idx.row());
+    if (!m.isValid()) return;
+
+    QMenu menu(this);
+    const bool fav = m_repo->isFavorite(m.id);
+    QAction* actFav = menu.addAction(fav ? tr("取消喜欢") : tr("❤ 喜欢"));
+    QAction* actNext = menu.addAction(tr("下一首播放"));
+    QAction* actAppend = menu.addAction(tr("添加到队列末尾"));
+    menu.addSeparator();
+    QAction* actLocate = menu.addAction(tr("打开所在文件夹"));
+
+    QAction* chosen = menu.exec(m_list->viewport()->mapToGlobal(pos));
+    if (chosen == actFav) {
+        toggleFavorite(m.id);
+    } else if (chosen == actNext) {
+        m_player->playNext(m);
+        ToastHost::instance()->show(tr("将在下一首播放「%1」").arg(m.title), ToastHost::Info);
+    } else if (chosen == actAppend) {
+        m_player->appendToQueue(m);
+        ToastHost::instance()->show(tr("已加入队列末尾"), ToastHost::Info);
+    } else if (chosen == actLocate) {
+        QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(m.filePath).absolutePath()));
+    }
+}
+
+void LibraryPage::toggleFavorite(const QString& id) {
+    const bool now = m_repo->toggleFavorite(id);
+    ToastHost::instance()->show(now ? tr("已加入我喜欢") : tr("已从我喜欢移除"),
+                                ToastHost::Success, 1200);
+    if (m_tabs->currentIndex() == TabFavorite) reload();
 }
 
 } // namespace mp

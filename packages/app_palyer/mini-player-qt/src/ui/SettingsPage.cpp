@@ -15,6 +15,7 @@
 #include <QMessageBox>
 #include <QButtonGroup>
 #include <QFrame>
+#include <QCheckBox>
 
 namespace mp {
 
@@ -55,7 +56,7 @@ SettingsPage::SettingsPage(PlayerService* player, MediaRepository* repo, QWidget
         if (pair.second == ThemeMode::Auto)  b->setChecked(ThemeManager::instance().mode() == ThemeMode::Auto);
         apRow->addWidget(b);
         group->addButton(b);
-        connect(b, &QPushButton::clicked, this, [this, m = pair.second]{
+        connect(b, &QPushButton::clicked, this, [m = pair.second]{
             ThemeManager::instance().setMode(m);
             ToastHost::instance()->show(tr("主题已切换"), ToastHost::Success, 1200);
         });
@@ -115,6 +116,16 @@ SettingsPage::SettingsPage(PlayerService* player, MediaRepository* repo, QWidget
     qobject_cast<QVBoxLayout*>(libCard->layout())->addLayout(libRow);
     connect(clearBtn, &QPushButton::clicked, this, &SettingsPage::onClearLibrary);
 
+    // ---- 播放 ----
+    auto playCard = makeCard(this, tr("播放"), QString());
+    m_restoreCheck = new QCheckBox(tr("启动时恢复上次播放队列与进度"), this);
+    m_restoreCheck->setChecked(m_repo->getSetting(QStringLiteral("restoreOnStart"), QStringLiteral("1"))
+                           == QLatin1String("1"));
+    qobject_cast<QVBoxLayout*>(playCard->layout())->addWidget(m_restoreCheck);
+    connect(m_restoreCheck, &QCheckBox::toggled, this, [this](bool on){
+        m_repo->setSetting(QStringLiteral("restoreOnStart"), on ? QStringLiteral("1") : QStringLiteral("0"));
+    });
+
     // ---- 关于 ----
     auto about = makeCard(this, tr("关于"), QString());
     auto aboutRow = qobject_cast<QVBoxLayout*>(about->layout());
@@ -137,6 +148,7 @@ SettingsPage::SettingsPage(PlayerService* player, MediaRepository* repo, QWidget
     outer->addWidget(title);
     outer->addWidget(appearance);
     outer->addWidget(sleepCard);
+    outer->addWidget(playCard);
     outer->addWidget(libCard);
     outer->addWidget(about);
     outer->addStretch();

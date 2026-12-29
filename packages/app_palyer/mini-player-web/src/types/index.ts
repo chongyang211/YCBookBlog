@@ -89,6 +89,13 @@ export interface LyricLine {
   text: string
 }
 
+/** 一条字幕（SRT / WebVTT 解析结果） */
+export interface SubtitleCue {
+  start: number  // 毫秒
+  end: number    // 毫秒
+  text: string
+}
+
 /** 架构篇 §1.4 PlayerState 的完整快照（Pinia store state 的类型） */
 export interface PlayerStateSnapshot {
   current: MediaItem | null

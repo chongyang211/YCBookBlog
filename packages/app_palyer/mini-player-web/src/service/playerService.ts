@@ -16,10 +16,13 @@
 
 import { defineStore } from 'pinia'
 import { shallowRef, markRaw, ref, computed, watch } from 'vue'
-import type { MediaItem, LoopMode, PlaybackStatus } from '@/types'
+import type { MediaItem, LoopMode, PlaybackStatus, SubtitleCue } from '@/types'
 import { repository } from '@/data/repository'
 import { fileCache } from './fileCache'
 import { toast } from './toast'
+import { pickNextIndex, pickPrevIndex, pickAfterRemove } from './queueLogic'
+import { sidecarCache } from './sidecar'
+import { findCueIndex, parseSubtitle } from './subtitleParser'
 
 const POSITION_RECORD_INTERVAL = 5000  // 每 5 秒持久化一次断点
 
@@ -40,6 +43,33 @@ export const usePlayerStore = defineStore('player', () => {
   const errorMessage = ref('')
   /** 首次需要用户手势时的提示标志（autoplay policy） */
   const needsUserGesture = ref(false)
+
+  // 附件：同名 .lrc / .srt / .vtt 在切歌时自动匹配（见 sidecar.ts）
+  /** 当前曲目的歌词原文（LRC），没有为空串 */
+  const lyricsText = ref('')
+  /** 当前曲目的字幕（已解析、按时间排序） */
+  const subtitles = ref<SubtitleCue[]>([])
+  const activeCue = computed<SubtitleCue | null>(() => {
+    const i = findCueIndex(subtitles.value, position.value)
+    return i < 0 ? null : subtitles.value[i]
+  })
+
+  /** 切歌时调用：按文件名找同名附件 */
+  function applySidecars(item: MediaItem) {
+    lyricsText.value = sidecarCache.lyricsFor(item) ?? ''
+    subtitles.value = sidecarCache.subtitlesFor(item)
+  }
+
+  /** 手动加载歌词（覆盖自动匹配的结果） */
+  function setLyricsText(text: string) {
+    lyricsText.value = text
+  }
+
+  /** 手动加载字幕文件（覆盖自动匹配的结果） */
+  async function loadSubtitleFile(file: File): Promise<number> {
+    subtitles.value = parseSubtitle(await file.text(), file.name)
+    return subtitles.value.length
+  }
 
   // 可见与否：用来做"视频页/音频页"的渲染层切换
   const mediaType = computed(() => current.value?.type ?? 'audio')
@@ -182,6 +212,7 @@ export const usePlayerStore = defineStore('player', () => {
 
   function loadIntoElement(item: MediaItem, autoplay: boolean, startMs = 0) {
     const el = item.type === 'video' ? videoEl.value : audioEl.value
+    applySidecars(item)
     if (!el) return
 
     // 释放上一次的 ObjectURL（防内存泄漏，§03 BUG 现场）
@@ -310,25 +341,13 @@ export const usePlayerStore = defineStore('player', () => {
     }
   }
 
-  /** 上一首 / 下一首：架构篇 §1.5 的决策树 */
+  /** 上一首 / 下一首：架构篇 §1.5 的决策树（纯决策在 queueLogic.ts） */
   function next(auto = false) {
     if (!current.value) return
     const idx = queue.value.findIndex(m => m.id === current.value!.id)
-    if (idx < 0 || queue.value.length === 0) return
-
-    let nextIdx: number
-    if (auto && loopMode.value === 'single') {
-      // 单曲循环：重放
-      nextIdx = idx
-    } else if (loopMode.value === 'random') {
-      if (queue.value.length === 1) nextIdx = 0
-      else {
-        do { nextIdx = Math.floor(Math.random() * queue.value.length) }
-        while (nextIdx === idx)
-      }
-    } else {
-      nextIdx = (idx + 1) % queue.value.length
-    }
+    if (idx < 0) return
+    const nextIdx = pickNextIndex(queue.value.length, idx, loopMode.value, auto)
+    if (nextIdx < 0) return
 
     const target = queue.value[nextIdx]
     current.value = target
@@ -340,13 +359,13 @@ export const usePlayerStore = defineStore('player', () => {
   function previous() {
     if (!current.value) return
     const idx = queue.value.findIndex(m => m.id === current.value!.id)
-    if (idx < 0) return
     // 大于 3 秒的时候，上一首变"回到开头"（音乐软件惯例）
     if (position.value > 3000) {
       seek(0)
       return
     }
-    const prevIdx = (idx - 1 + queue.value.length) % queue.value.length
+    const prevIdx = pickPrevIndex(queue.value.length, idx)
+    if (prevIdx < 0) return
     const target = queue.value[prevIdx]
     current.value = target
     position.value = 0
@@ -361,11 +380,12 @@ export const usePlayerStore = defineStore('player', () => {
     const isCurrent = current.value?.id === id
     queue.value.splice(idx, 1)
     if (isCurrent) {
-      if (queue.value.length === 0) {
+      // splice 之后的 length + 1 即移除前的长度
+      const nextIdx = pickAfterRemove(queue.value.length + 1, idx)
+      if (nextIdx < 0) {
         pause()
         current.value = null
       } else {
-        const nextIdx = Math.min(idx, queue.value.length - 1)
         const target = queue.value[nextIdx]
         current.value = target
         position.value = 0
@@ -418,6 +438,7 @@ export const usePlayerStore = defineStore('player', () => {
     current, queue, status, position, duration,
     playbackRate, volume, muted, loopMode, errorMessage,
     seeking, favoriteOf, needsUserGesture,
+    lyricsText, subtitles, activeCue,
     // getters
     mediaType, isPlaying,
     // actions
@@ -427,6 +448,7 @@ export const usePlayerStore = defineStore('player', () => {
     setPlaybackRate, setVolume, toggleMute, setLoopMode,
     next, previous, toggleFavorite,
     removeFromQueue, clearQueue,
+    setLyricsText, loadSubtitleFile,
   }
 })
 

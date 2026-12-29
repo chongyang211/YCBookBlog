@@ -11,7 +11,7 @@
 #include <QStackedWidget>
 #include <QFileDialog>
 #include <QFile>
-#include <QTextStream>
+#include <QStringDecoder>
 #include <QVideoWidget>
 #include <QMediaPlayer>
 #include <QGuiApplication>
@@ -119,7 +119,7 @@ PlayingPage::PlayingPage(PlayerService* player, QWidget* parent)
 
     // --- 信号 ---
     connect(m_loadLrcBtn, &QPushButton::clicked, this, &PlayingPage::onLoadLrc);
-    connect(m_fullscreenBtn, &QPushButton::clicked, this, &PlayingPage::onToggleFullscreen);
+    connect(m_fullscreenBtn, &QPushButton::clicked, this, &PlayingPage::toggleFullscreen);
     connect(m_lyrics, &LyricsWidget::lineClicked, player, &PlayerService::seek);
 
     connect(player, &PlayerService::currentChanged,   this, &PlayingPage::onCurrentChanged);
@@ -129,6 +129,10 @@ PlayingPage::PlayingPage(PlayerService* player, QWidget* parent)
     connect(player, &PlayerService::durationChanged,  this, [this](qint64 ms){
         m_durLbl->setText(timeStr(ms));
     });
+    // 歌词：切歌时自动匹配同名 .lrc / 内嵌歌词，没有则显示空状态
+    connect(player, &PlayerService::lyricsChanged, m_lyrics, &LyricsWidget::setLrcText);
+    // 视频区双击全屏
+    m_video->installEventFilter(this);
 
     onCurrentChanged();
 }
@@ -171,12 +175,22 @@ void PlayingPage::onLoadLrc() {
         QString(), QStringLiteral("LRC Files (*.lrc *.txt)"));
     if (file.isEmpty()) return;
     QFile f(file);
-    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) return;
-    QTextStream in(&f);
-    m_lyrics->setLrcText(in.readAll());
+    if (!f.open(QIODevice::ReadOnly)) return;
+    const QByteArray raw = f.readAll();
+    QStringDecoder utf8(QStringDecoder::Utf8);
+    const QString text = (utf8.isValid() && !utf8.hasError()) ? utf8(raw) : QString::fromLocal8Bit(raw);
+    m_player->setLyricsText(text);
 }
 
-void PlayingPage::onToggleFullscreen() {
+bool PlayingPage::eventFilter(QObject* watched, QEvent* ev) {
+    if (watched == m_video && ev->type() == QEvent::MouseButtonDblClick) {
+        toggleFullscreen();
+        return true;
+    }
+    return QWidget::eventFilter(watched, ev);
+}
+
+void PlayingPage::toggleFullscreen() {
     if (m_video->isFullScreen()) m_video->setFullScreen(false);
     else                          m_video->setFullScreen(true);
 }

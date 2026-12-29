@@ -3,8 +3,9 @@
 > 对应书中 `10.Apps/05.综合音视频案例/05.Qt桌面三端版.md` 的工程落地。
 >
 > **95% 代码三端共用（Linux / macOS / Windows），5% 平台特化放在 `src/platform/<os>/`。**
-> 当前版本：**v0.1.0 (2026-10-30)** · MVP → 核心播放 → SQLite 持久化 → LRC 歌词 → 主题 → 睡眠定时。
-> 平台特化（§09 MPRIS / SMTC / MPNowPlaying）保留抽象接口 + Stub 占位，接入见文档路线图。
+> 当前版本：**v0.2.0 (2026-12-29)** · 在 v0.1 基础上接入跨平台基础库 `yc_common`（标签/封面/内嵌歌词、LRC、日志），
+> 补齐队列面板与重启恢复、拖拽导入、倍速、喜欢、播放失败自动跳过，并落地三平台系统媒体控制。
+> 依赖同仓库 `packages/common_abi`（`yc_common`）：优先 `find_package(YcCommon)`，找不到时自动以子目录方式编入静态库。
 
 ## 快速上手
 
@@ -14,6 +15,8 @@
 - 支持 C++17 的编译器：GCC 10+ / Clang 13+ / MSVC 2019+
 - CMake **3.21+**
 - SQLite 由 Qt 自带的 QSQLITE 驱动承载，无需额外安装
+- `yc_common`：已安装（`find_package(YcCommon)`）或源码树位于 `../../common_abi`（默认自动编入静态库）
+- 可选：Qt6 Test 模块（有则编译并注册 `miniplayer_tests`，没有则跳过测试目标）
 
 ### 2. 构建命令
 
@@ -21,7 +24,10 @@
 cd code/App/mini-player-qt
 cmake -S . -B build -DCMAKE_PREFIX_PATH=<你的 Qt 安装路径>  # 例如 ~/Qt/6.6.3/gcc_64
 cmake --build build --config Release -j
+ctest --test-dir build --output-on-failure     # QtTest（需 Qt6Test；用 offscreen 平台，无需显示器）
 ```
+
+新增代码以 `-Werror` 编译，任何告警都会让构建失败。
 
 **Qt 路径示例**：
 
@@ -62,11 +68,12 @@ build\MiniPlayer.exe
 | ④ 核心播放 + 状态机 | ✅ | `PlayerService`（`QMediaPlayer`+`QAudioOutput`+200ms 节流 tick）+ `PlayerBar` + `ProgressSlider` |
 | ⑤ 视频播放 | ✅ 基础 | `PlayingPage` 内嵌 `QVideoWidget` + 全屏按钮 |
 | ⑥ 本地持久化 SQLite | ✅ | `DbManager`（WAL/foreign_keys）+ `MediaRepository`（预处理绑定，防注入）|
-| ⑦ LRC 歌词 | ✅ | `LyricsParser`（regex + 二分）+ `LyricsWidget`（QPainter + QPropertyAnimation）|
+| ⑦ LRC 歌词 | ✅ | `LyricsParser`（底层 `yc_lrc_*`：多时间戳 / `[offset]` / 双语行）+ `LyricsWidget`；同名 `.lrc` 与内嵌歌词自动匹配 |
 | ⑧ 搜索 + 主题 | ✅ | `LibraryPage` debounce 搜索 + `ThemeManager`（QStyleHints::colorScheme）|
-| ⑨ 平台特化（MPRIS/SMTC/MPNowPlaying）| 🟡 骨架 | `SystemMediaAdapter` 抽象 + `StubAdapter` 占位；三端真实实现见文档 §09 路线图 |
+| ⑨ 平台特化（MPRIS/SMTC/MPNowPlaying）| ✅ | `SystemMediaAdapter` 抽象 + `platform/macos/MacNowPlayingAdapter.mm`（已本机验证）/ `platform/linux/MprisAdapter`（仅编译检查）/ `platform/windows/SmtcAdapter`（仅 MSVC，**未验证**）；其余情况回退 `StubAdapter` |
 | ⑩ EQ + 睡眠定时 | 🟡 睡眠定时 ✅；EQ 保留 | `SleepTimer`（QTimer + 线性淡出）；EQ 需对接 QAudioSink/平台特化 |
 | ⑪ CMake 多平台构建 | ✅ | `CMakeLists.txt` 三端条件分支 + Bundle/Install |
+| ⑫ 发布质量补齐 | ✅ | `QueueLogic` 纯函数 + `QueuePanel`（查看/跳播/拖动排序/移除/清空）+ 队列重启恢复 + 拖拽导入 + 右键喜欢/下一首播放 + 倍速菜单 + 播放失败 Toast 与自动跳过 + QtTest 49 例 |
 
 ## 项目结构
 
@@ -83,10 +90,11 @@ mini-player-qt/
     ├── data/                 # ② Repository 层
     │   ├── DbManager.{h,cpp} # SQLite WAL；默认连接名；建表迁移幂等
     │   ├── MediaRepository.{h,cpp}  # 全部预处理 + 绑定（SQL 注入防线）
-    │   └── MediaScanner.{h,cpp}     # QDirIterator 后台扫描，分批 emit batchFound
+    │   └── MediaScanner.{h,cpp}     # QDirIterator 后台扫描；yc_media 读标签/时长/封面（封面落缓存目录）
     ├── service/              # ③ PlayerService 层
-    │   ├── PlayerService.{h,cpp}    # 心脏：QMediaPlayer + 事件翻译 + seek 标志位 + 200ms 节流
-    │   ├── LyricsParser.{h,cpp}     # LRC regex + sort + 二分
+    │   ├── PlayerService.{h,cpp}    # 心脏：QMediaPlayer + 事件翻译 + seek 标志位 + 200ms 节流；队列持久化/恢复、歌词匹配、失败自动跳过
+    │   ├── QueueLogic.{h,cpp}       # 队列推进纯函数（下一首/上一首/移除后落点/移动）
+    │   ├── LyricsParser.{h,cpp}     # yc_lrc 解析 + 二分定位（未链接 yc_common 时回退 regex）
     │   ├── SleepTimer.{h,cpp}       # QTimer + 最后 10 秒音量线性淡出
     │   └── ThemeManager.{h,cpp}     # Qt 6.5+ colorScheme 跟随 / 持久化至 QSettings
     ├── ui/                   # ⑤ UI 层
@@ -94,7 +102,8 @@ mini-player-qt/
     │   ├── LibraryPage.{h,cpp}      # 导入目录 + Tab + 搜索 + QListView(Model/Delegate)
     │   ├── PlayingPage.{h,cpp}      # 封面 + 元信息 + 歌词 + 视频页切换
     │   ├── SettingsPage.{h,cpp}     # 主题 + 睡眠定时 + 清空库 + 统计
-    │   ├── PlayerBar.{h,cpp}        # 三段式底部控制条 + 自绘进度条集成
+    │   ├── PlayerBar.{h,cpp}        # 三段式底部控制条 + 自绘进度条 + 倍速/喜欢/队列开关
+    │   ├── QueuePanel.{h,cpp}       # 播放队列面板（QDockWidget）
     │   ├── LyricsWidget.{h,cpp}     # QPainter 绘歌词 + QPropertyAnimation 滚动
     │   └── components/
     │       ├── ProgressSlider.{h,cpp}  # 自绘进度条：渐变 fill + hover 长高 + 光环 + 时间气泡 + ARIA 键盘
@@ -102,10 +111,16 @@ mini-player-qt/
     │       ├── MediaListModel.{h,cpp}  # QAbstractListModel + 9 roles
     │       ├── MediaListDelegate.{h,cpp} # 自绘：封面占位 + 两行文字 + 时长 + 正在播放态
     │       └── ToastHost.{h,cpp}       # 全局 Toast（顶部中央毛玻璃风）
-    └── platform/
-        ├── SystemMediaAdapter.{h,cpp}  # 抽象接口 + create() 工厂
-        └── stub/StubAdapter.{h,cpp}    # 空实现（§09 真实实现未上线前的占位）
+    ├── platform/
+    │   ├── SystemMediaAdapter.{h,cpp}  # 抽象接口 + create() 工厂（setFactory 由 main.cpp 按平台注入）
+    │   ├── macos/MacNowPlayingAdapter.{h,mm}  # MPNowPlayingInfoCenter + MPRemoteCommandCenter
+    │   ├── linux/MprisAdapter.{h,cpp} + MprisAdaptors.h  # MPRIS D-Bus（QtDBus）
+    │   ├── windows/SmtcAdapter.{h,cpp}  # SMTC（C++/WinRT，仅 MSVC；mingw 回退 Stub）
+    │   └── stub/StubAdapter.{h,cpp}    # 空实现（无平台实现时的回退）
+└── tests/                    # QtTest：QueueLogic / LyricsParser / MediaRepository / PlayerService
 ```
+
+日志：Qt 的 `qDebug/qWarning/qCritical` 经 `qInstallMessageHandler` 转发到 `yc_log`，写到数据目录下 `logs/miniplayer.log`（2MB 滚动、保留 5 份、异步落盘），控制台同时输出。
 
 ## 快捷键
 
@@ -116,6 +131,8 @@ mini-player-qt/
 | ↑ / ↓ | 音量 ±5% |
 | M | 静音切换 |
 | N / P | 下一首 / 上一首 |
+| F | 视频全屏切换（视频区双击同样生效） |
+| Ctrl/⌘ + F | 跳到媒体库并聚焦搜索框 |
 | Tab + ←→ | 聚焦进度条后微调 5% |
 
 ## 质量保证
@@ -161,26 +178,15 @@ QMetaObject::invokeMethod(worker, "scanDirectories", Qt::QueuedConnection, Q_ARG
 ### 4. SQL 注入防线
 `MediaRepository` 的**所有**查询都用 `QSqlQuery::prepare(":name")` + `bindValue()`，杜绝字符串拼接。见 `search()` 的 LIKE 用法：`q.bindValue(":kw", "%%%1%%".arg(kw.trimmed()))`。
 
-## 平台特化路线图（§09）
+## 平台特化：系统媒体控制（§09）
 
-当前 `SystemMediaAdapter::create()` 返回 `StubAdapter`。接入真实实现：
+`main.cpp` 按 CMake 给出的 `MINIPLAYER_MEDIA_ADAPTER` 注入工厂，`SystemMediaAdapter::create()` 取不到实现时回退 `StubAdapter`。
 
-### Linux (MPRIS via D-Bus)
-1. CMakeLists：`find_package(Qt6 REQUIRED COMPONENTS DBus)` + `Qt6::DBus`
-2. 新建 `src/platform/linux/MprisAdapter.{h,cpp}`：实现 `org.mpris.MediaPlayer2` 和 `org.mpris.MediaPlayer2.Player` 接口
-3. 工厂里加 `#if defined(Q_OS_LINUX) return new MprisAdapter(parent);`
-
-### macOS (MPNowPlayingInfoCenter via Obj-C++)
-1. 文件名改为 `.mm`（Objective-C++ 混合源文件），link `-framework MediaPlayer -framework AVFoundation`
-2. CMakeLists：`enable_language(OBJCXX)` 已启用；追加 `target_link_libraries(... "-framework MediaPlayer")`
-3. 实现 `MPNowPlayingInfoCenter` + `MPRemoteCommandCenter`
-
-### Windows (SMTC via C++/WinRT)
-1. CMakeLists：`cppwinrt.exe` 生成头 + `link WindowsApp.lib`
-2. 实现 `SystemMediaTransportControls` + `GetForCurrentView`
-3. 关键：SMTC 要求有一个 `IDesktopWindowXamlSourceNative` 关联 HWND
-
-详细代码片段见文档 §09。
+| 平台 | 实现 | 验证状态 |
+|------|------|----------|
+| macOS | `MPNowPlayingInfoCenter` 发布标题/艺人/专辑/时长/进度/封面；`MPRemoteCommandCenter` 接收播放/暂停/切换/上一首/下一首/拖动进度 | 本机 `-Werror` 编译通过，离屏冒烟启动不崩溃；控制中心实际显示与媒体键响应需在桌面环境人工确认 |
+| Linux | MPRIS：`org.mpris.MediaPlayer2.MiniPlayer`，根接口 + Player 接口（属性变更广播 `PropertiesChanged`） | 仅用 Qt6DBus 做了编译与 moc 检查，**未在 Linux 桌面运行** |
+| Windows | SMTC（C++/WinRT，`ISystemMediaTransportControlsInterop::GetForWindow` 绑定主窗口 HWND） | 仅 MSVC 构建；**未在 Windows 编译或运行**，mingw 自动回退 Stub |
 
 ## 常见问题
 
@@ -191,7 +197,10 @@ A：没传 `-DCMAKE_PREFIX_PATH=<Qt 安装目录>`。或者 Linux 下 `sudo apt 
 A：Qt Multimedia 在 Linux 依赖 GStreamer plugins（`gstreamer1.0-plugins-good/bad/ugly/libav`）；Windows/macOS 由系统解码器承载。
 
 **Q：扫描大目录很慢？**
-A：目前 scanner 对每个文件只取基础元数据（文件名、大小、mtime），不读 ID3 标签。真正的元数据在**首次播放时**由 `QMediaMetaData` 读取并 `upsertMetadata` 回库（§04 Step 4.6 的 lazy 策略）。
+A：scanner 在后台线程用 `yc_media_read_info` 读每个文件的标签、时长与封面（封面写缓存目录），所以列表直接就有标题/艺人/时长/封面。10 万级目录建议先导入子目录；引擎的 `QMediaMetaData` 只在播放时作为时长回填的补充。
+
+**Q：曲目播不了（文件被删、格式不支持、解码失败）？**
+A：界面弹错误 Toast，队列多于 1 首时自动跳到下一首；整队都失败时给出"已停止"提示，不会无限跳歌。
 
 **Q：Mac 窗口关闭 app 还在后台？**
 A：QApplication 默认 Mac 下 `quitOnLastWindowClosed = true`，关掉窗口即退出。如需 Dock 常驻改为 `false` 并处理 `aboutToQuit`。

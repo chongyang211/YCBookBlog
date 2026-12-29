@@ -21,6 +21,7 @@
 #include <QTimer>
 
 #include "types/MediaItem.h"
+#include "service/QueueLogic.h"
 
 namespace mp {
 
@@ -53,12 +54,28 @@ public:
     const QVector<MediaItem>& queue() const { return m_queue; }
     bool seeking() const { return m_seeking; }
     QString errorText() const { return m_errorText; }
+    /** 当前曲在队列中的下标，不在队列中返回 -1 */
+    int currentIndex() const { return QueueLogic::indexOf(m_queue, m_current.id); }
+    /** 当前歌词文本（LRC 格式）；没有歌词为空串 */
+    QString lyricsText() const { return m_lyricsText; }
+    /** 自动跳过播放失败的曲目（队列多于 1 首时生效），默认开启 */
+    void setAutoSkipOnError(bool enabled, int delayMs = 400);
 
 public slots:
     // ---- 队列 ----
     void loadQueue(const QVector<mp::MediaItem>& items, int startIndex = 0, bool autoplay = true);
     void clearQueue();
     void removeFromQueue(const QString& id);
+    /** 跳到队列中指定曲目并播放 */
+    void jumpTo(const QString& id);
+    /** 把曲目插到当前曲之后（"下一首播放"）；当前队列为空则直接作为队列播放 */
+    void playNext(const mp::MediaItem& item);
+    /** 追加到队列末尾；当前队列为空则直接作为队列播放 */
+    void appendToQueue(const mp::MediaItem& item);
+    /** 调整队列顺序：把 from 下标的曲目移到 to 下标 */
+    void moveQueueItem(int from, int to);
+    /** 重启后恢复上次的队列、当前曲与进度（受设置 restoreOnStart 控制）。返回是否恢复成功 */
+    bool restoreLastSession();
 
     // ---- 基础播放 ----
     void play();
@@ -74,6 +91,9 @@ public slots:
     void toggleMute();
     void setLoopMode(LoopMode mode);
     void setPlaybackRate(qreal rate);
+
+    /** 手动指定歌词（LRC 文本）；切歌后会被同名 .lrc / 内嵌歌词覆盖 */
+    void setLyricsText(const QString& text);
 
     // ---- 进度拖动标志位（§05 Step 5.4：四端同款坑） ----
     void setSeeking(bool v) { m_seeking = v; }
@@ -91,6 +111,8 @@ signals:
     void errorOccurred(const QString& text);
     /** 元数据到位（LoadedMedia 时触发），UI 可据此刷新标题/时长 */
     void metadataResolved(const mp::MediaItem& it);
+    /** 歌词变化（切歌自动匹配或手动加载） */
+    void lyricsChanged(const QString& text);
 
 private slots:
     void onMediaStatusChanged(QMediaPlayer::MediaStatus st);
@@ -105,6 +127,10 @@ private:
     void loadIntoEngine(const MediaItem& item, bool autoplay, qint64 startMs = 0);
     void applyVolume();
     void applyRate();
+    /** 同名 .lrc → 内嵌歌词；都没有则清空歌词 */
+    void applySidecars(const MediaItem& item);
+    /** 统一的播放失败处理：发错误信号、置 Error 态、按需自动跳下一首 */
+    void handlePlaybackError(const QString& text);
     void persistQueueAndPosition();
 
     MediaRepository* m_repo = nullptr;
@@ -121,6 +147,11 @@ private:
     qreal   m_rate = 1.0;
     bool    m_seeking = false;
     QString m_errorText;
+    QString m_lyricsText;
+
+    bool m_autoSkipOnError = true;
+    int  m_autoSkipDelayMs = 400;
+    int  m_errorStreak = 0;      // 连续失败计数，防止整队不可播时无限跳
 
     MediaItem m_current;
     QVector<MediaItem> m_queue;

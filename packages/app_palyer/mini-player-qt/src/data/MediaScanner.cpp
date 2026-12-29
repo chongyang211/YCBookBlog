@@ -4,7 +4,13 @@
 #include <QFileInfo>
 #include <QCryptographicHash>
 #include <QDateTime>
-#include <QDebug>
+#include <QDir>
+#include <QFile>
+#include <QStandardPaths>
+
+#if MINIPLAYER_WITH_YC_COMMON
+#include <yc/yc_common.hpp>
+#endif
 
 namespace mp {
 
@@ -53,7 +59,41 @@ MediaItem MediaScanner::itemFromFile(const QString& absolutePath) {
     m.sizeBytes   = fi.size();
     m.addedAt     = QDateTime::currentSecsSinceEpoch();
     m.exists      = true;
+    applyTags(m);
     return m;
+}
+
+void MediaScanner::applyTags(MediaItem& m) {
+#if MINIPLAYER_WITH_YC_COMMON
+    // 标签 / 时长 / 封面由 yc_media 读取：不依赖平台后端，三端结果一致
+    const QByteArray path = m.filePath.toUtf8();
+    yc::MediaInfo info(std::string(path.constData(), static_cast<size_t>(path.size())), true);
+    if (!info) return;
+
+    const QString title  = QString::fromStdString(info.title()).trimmed();
+    const QString artist = QString::fromStdString(info.artist()).trimmed();
+    const QString album  = QString::fromStdString(info.album()).trimmed();
+    if (!title.isEmpty())  m.title  = title;
+    if (!artist.isEmpty()) m.artist = artist;
+    if (!album.isEmpty())  m.album  = album;
+    if (info.duration_ms() > 0) m.durationMs = info.duration_ms();
+
+    const std::string cover = info.cover();
+    if (cover.empty()) return;
+    QString ext = QStringLiteral("jpg");
+    if (info.cover_mime() == "image/png") ext = QStringLiteral("png");
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
+                        + QStringLiteral("/covers");
+    QDir().mkpath(dir);
+    const QString coverPath = dir + QLatin1Char('/') + m.id + QLatin1Char('.') + ext;
+    QFile f(coverPath);
+    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        f.write(cover.data(), static_cast<qint64>(cover.size()));
+        m.coverPath = coverPath;
+    }
+#else
+    Q_UNUSED(m)
+#endif
 }
 
 void MediaScanner::cancel() { m_cancelled.storeRelaxed(1); }

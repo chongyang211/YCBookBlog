@@ -1,5 +1,8 @@
-// LyricsParser：LRC 歌词解析器 + 二分定位。
+// LyricsParser：LRC 歌词解析 + 二分定位。
 // 对应书中 §07 阶段⑥ Step 7.1。
+//
+// 解析底层走 yc_common 的 yc_lrc_*（多时间戳、[offset]、同时间戳双语行），
+// 未链接 yc_common 时回退到手写正则实现。
 //
 // LRC 格式：
 //   [00:12.34]歌词文本
@@ -16,12 +19,15 @@ namespace mp {
 struct LyricLine {
     qint64 timeMs = 0;
     QString text;
+    QString translation;   // 双语歌词的第二行，没有则空
 };
 
 struct LyricsDocument {
     QVector<LyricLine> lines;        // 按时间升序
     QHash<QString, QString> meta;    // ti/ar/al/by/offset...
-    qint64 offsetMs = 0;             // [offset:xxx] 全局偏移
+    // [offset:xxx] 全局偏移。注意：行时间已是偏移后的值时此字段为 0
+    //（yc 路径把它折算进 timeMs；回退路径把它记在这里，由 LyricsWidget 在定位时扣除）
+    qint64 offsetMs = 0;
 };
 
 class LyricsParser {

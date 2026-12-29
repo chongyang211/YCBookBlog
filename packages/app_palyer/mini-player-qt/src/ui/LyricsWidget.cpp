@@ -70,9 +70,14 @@ void LyricsWidget::paintEvent(QPaintEvent*) {
         f.setBold(isActive);
         p.setFont(f);
         p.setPen(color);
-        p.drawText(QRect(0, y - kRowH / 2, width(), kRowH),
-                   Qt::AlignCenter, m_doc.lines[i].text.isEmpty()
-                       ? QStringLiteral("♪") : m_doc.lines[i].text);
+        const QString& text = m_doc.lines[i].text;
+        const QString& translation = m_doc.lines[i].translation;
+        QString shown = text.isEmpty() ? QStringLiteral("♪") : text;
+        // 双语歌词：译文用小字接在原文后
+        if (!translation.isEmpty() && !text.isEmpty())
+            shown += QStringLiteral("  ") + translation;
+        p.drawText(QRect(0, y - kRowH / 2, width(), kRowH), Qt::AlignCenter,
+                   QFontMetrics(f).elidedText(shown, Qt::ElideRight, width() - 24));
     }
 }
 
