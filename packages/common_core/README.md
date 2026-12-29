@@ -64,3 +64,25 @@ target_link_libraries(我的目标 PRIVATE common::eventbus)
 - 日志宏 `CLOG_INFO("x=" << x)` 流式拼接，会先查级别避免白拼字符串；进程退出前或读日志文件断言前调 `Flush()` 等落盘完成。
 - 缓存回调里不要再调用缓存自身的公开方法（锁不可重入会死锁）；`Load` 已在内部处理了这个问题。
 - 事件总线派发在锁外执行，订阅者回调里可以安全地再订阅/发布；某个订阅者抛异常不会影响其他订阅者。
+
+## 新增基础模块（零第三方依赖，C ABI 层 `packages/common_abi` 直接调用）
+
+以上六个模块保持原样；以下模块为追加，统一用 `common::Status`（`base/status.h`）返回“错误码 + 详情”：
+
+| 目标 | 头文件 | 功能 |
+|------|--------|------|
+| `common::base` | `base/status.h` `base/platform.h` | `Status` / `Errc` 错误码；UTF-8 路径、时钟、线程名等平台差异 |
+| `common::codec` | `codec/codec.h` | base64（含 url-safe）/ hex / percent 编解码，严格 UTF-8 校验 |
+| `common::digest` | `digest/digest.h` | CRC32 / MD5 / SHA-1 / SHA-256，一次性与流式 |
+| `common::log_engine` | `log/log_engine.h` | `clog::LogEngine`：sink 回调、同步/异步、文件滚动、带超时 Flush（与 `clog::Logger` 并存，互不影响） |
+| `common::executor` | `executor/executor.h` | 串行 / 线程池 / 宿主驱动执行器，延时、取消、排队上限 |
+| `common::job_scheduler` | `scheduler/job_scheduler.h` | 多实例定时任务，投递到 `Executor` |
+| `common::topic_bus` | `eventbus/topic_bus.h` | `*` / `#` 通配的字节载荷事件总线 |
+| `common::byte_cache` | `cache/byte_cache.h` | LRU + TTL 字节缓存，带 CRC32 的二进制存盘 |
+| `common::kv` | `kv/kv_store.h` | 持久化键值存储（追加日志 + CRC32） |
+
+构建开关（独立构建默认全开，行为与原先一致）：`COMMON_WITH_THREADS`、`COMMON_WITH_JSON`、`COMMON_WITH_NETWORK`、`COMMON_BUILD_EXAMPLES`、`COMMON_OBJECT_LIBS`。只用新增模块时可关闭 json / network，免去 FetchContent：
+
+```bash
+cmake -S . -B build_min -DCOMMON_WITH_JSON=OFF -DCOMMON_WITH_NETWORK=OFF -DCOMMON_BUILD_EXAMPLES=OFF
+```

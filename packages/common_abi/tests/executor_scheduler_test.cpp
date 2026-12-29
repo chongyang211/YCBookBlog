@@ -24,6 +24,7 @@ yc_executor* make_exec(int32_t kind, int32_t threads = 0, int32_t max_queue = 0)
   return ex;
 }
 
+#ifndef YC_TEST_NO_THREADS  // 仅后台线程用例使用
 struct Order {
   std::mutex mu;
   std::vector<int> seq;
@@ -41,6 +42,7 @@ void YC_CALL push_order(void* u) {
   delete it;
 }
 void YC_CALL free_order(void* u) { delete static_cast<OrderItem*>(u); }
+#endif
 
 }  // namespace
 

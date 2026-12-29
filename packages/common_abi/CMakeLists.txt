@@ -1,12 +1,16 @@
 # yc_common —— 跨平台 C ABI 基础库
 #
+# 分层：本目录只有 C ABI 薄转换（src/*），业务逻辑全部来自 packages/common_core 的
+# C++ 基础模块（以 OBJECT 库编入，产物仍是单个 yc_common 动态库 / 静态库，
+# 只导出 yc_* 符号）。
+#
 # 独立构建并运行测试：
-#   cmake -S packages/common -B packages/common/build -DCMAKE_BUILD_TYPE=Debug
-#   cmake --build packages/common/build -j
-#   ctest --test-dir packages/common/build --output-on-failure
+#   cmake -S packages/common_abi -B packages/common_abi/build -DCMAKE_BUILD_TYPE=Debug
+#   cmake --build packages/common_abi/build -j
+#   ctest --test-dir packages/common_abi/build --output-on-failure
 #
 # 作为子项目使用：
-#   add_subdirectory(<path>/common yc_common)
+#   add_subdirectory(<path>/common_abi yc_common)
 #   target_link_libraries(app PRIVATE YcCommon::yc_common_static)   # 或 YcCommon::yc_common
 #
 # 安装后使用：
@@ -70,9 +74,32 @@ if(YC_SANITIZE)
   add_link_options(-fsanitize=${YC_SANITIZE})
 endif()
 
+# ---------------- C++ 核心（packages/common_core）----------------
+# 只取无第三方依赖的基础模块：关闭 json / network / 示例，线程开关跟随 YC_WITH_THREADS。
+# core 的 option() 遵循 CMP0077，此处的普通变量即可覆盖其默认值。
+set(YC_COMMON_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../common_core" CACHE PATH "Path to packages/common_core")
+if(NOT EXISTS "${YC_COMMON_CORE_DIR}/CMakeLists.txt")
+  message(FATAL_ERROR "common_core not found at ${YC_COMMON_CORE_DIR} (set YC_COMMON_CORE_DIR)")
+endif()
+set(COMMON_WITH_THREADS ${YC_WITH_THREADS})
+set(COMMON_WITH_JSON OFF)
+set(COMMON_WITH_NETWORK OFF)
+set(COMMON_BUILD_EXAMPLES OFF)
+set(COMMON_OBJECT_LIBS ON)
+add_subdirectory("${YC_COMMON_CORE_DIR}" common_core_build EXCLUDE_FROM_ALL)
+get_filename_component(_yc_core_abs "${YC_COMMON_CORE_DIR}" ABSOLUTE)
+foreach(_m ${COMMON_BASE_MODULES})
+  if(NOT MSVC)
+    # 与 yc_* 源码一致：不把构建机绝对路径写进产物；按 YC_WERROR 统一警告门槛
+    target_compile_options(${_m} PRIVATE "-ffile-prefix-map=${_yc_core_abs}=common_core")
+    if(YC_WERROR)
+      target_compile_options(${_m} PRIVATE -Werror)
+    endif()
+  endif()
+endforeach()
+
 # ---------------- 源码 ----------------
 set(YC_SOURCES
-  src/internal/platform.cpp
   src/base/base.cpp
   src/log/log.cpp
   src/codec/codec.cpp
@@ -104,7 +131,13 @@ function(yc_configure_target tgt)
       $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
       $<INSTALL_INTERFACE:include>
     PRIVATE
-      ${CMAKE_CURRENT_SOURCE_DIR}/src)
+      ${CMAKE_CURRENT_SOURCE_DIR}/src
+      ${_yc_core_abs})
+  # core 模块的目标文件直接并入本库（安装导出不依赖任何 core 目标）
+  foreach(_m ${COMMON_BASE_MODULES})
+    target_sources(${tgt} PRIVATE $<TARGET_OBJECTS:${_m}>)
+  endforeach()
+  target_compile_definitions(${tgt} PRIVATE COMMON_HAS_THREADS=$<BOOL:${YC_WITH_THREADS}>)
   set_target_properties(${tgt} PROPERTIES
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON
