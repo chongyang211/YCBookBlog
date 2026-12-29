@@ -83,6 +83,8 @@ target_link_libraries(我的目标 PRIVATE common::eventbus)
 | `common::net` | `net/http_client.h` | HTTP 请求编排（base_url、默认头、Bearer、幂等重试、超时、取消）；传输层由宿主注入，本库不含任何网络 I/O |
 | `common::media` | `media/media.h` | 媒体格式嗅探、标签 / 封面 / 时长读取（MP3 / FLAC / MP4 / Ogg / Opus / WAV / AAC 等，手写解析）、LRC 解析与定位（`COMMON_WITH_MEDIA`，默认 ON） |
 
+`base/status.h` 的 `COMMON_PRINTF_FMT` 在 mingw 下按 `gnu_printf` 做格式检查（需同时定义 `__USE_MINGW_ANSI_STDIO=1`），其余编译器仍为 `printf`。
+
 构建开关（独立构建默认全开，行为与原先一致）：`COMMON_WITH_THREADS`、`COMMON_WITH_JSON`、`COMMON_WITH_NETWORK`、`COMMON_WITH_MEDIA`、`COMMON_BUILD_EXAMPLES`、`COMMON_OBJECT_LIBS`。只用新增模块时可关闭 json / network，免去 FetchContent：
 
 ```bash

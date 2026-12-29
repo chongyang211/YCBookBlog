@@ -134,4 +134,26 @@ yc.media.parseLrc('[00:01.00]hello'); // [{ timeMs: 1000, text: 'hello', transla
 | 仅静态库 | `-DYC_BUILD_SHARED=OFF` |
 | 关闭媒体模块 | `-DYC_WITH_MEDIA=OFF`（媒体用例跳过，另验证关闭时返回 `YC_E_UNSUPPORTED`） |
 
+## 出包
+
+`scripts/build_package/` 提供与 palm_manager 同构的流水线（prepare → configure → build → test → verify → install → post_install → package）：
+
+```bash
+bash scripts/build_package/build_all.sh              # 当前主机原生目标
+bash scripts/build_package/build_all.sh all          # 主机上可构建的全部目标；缺工具的目标记为 SKIP（不算失败）
+bash scripts/build_package/build_all.sh win-x64      # 指定目标
+bash scripts/build_package/pack_sdk.sh               # 聚合 mac-arm64 mac-x64 win-x64 win-ia32 为统一 SDK 包
+```
+
+| 目标 | 脚本 | 形态 | 门禁 |
+|---|---|---|---|
+| `mac-arm64` / `mac-x64` | `build_mac_xxx.sh` | tar.gz（dylib + 静态库 + cmake 配置） | 导出符号精确比对；`otool -L` 只许 libc++ / libSystem；ctypes 加载自检（x64 经 Rosetta） |
+| `win-x64` / `win-ia32` | `build_win_xxx.sh`（mingw 交叉） | zip（dll + 导入库 + 静态库 + .def） | PE 导出表比对；只许系统 DLL |
+| `linux-x64` | `build_linux_x64.sh` | tar.gz | 原生 Linux，或 `YCP_LINUX_IMAGE=<镜像>` 经 Docker；`ldd` 闭包白名单 |
+| `android` | `build_android.sh`（NDK） | zip：`lib/<abi>/libyc_common.so` + 头文件 | 导出比对；只许 libc / libm / libdl / liblog |
+| `wasm` | `build_wasm.sh`（emsdk） | zip：`libyc_common_static.a`（无线程） | 用 `examples/c/quickstart.c` 链接并在 node 下运行 |
+
+产物在 `build/dist/`：`yc_common-<版本>-<目标>.tar.gz|zip`、`SHA256SUMS`、调试符号 `symbols/<版本>/<目标>/`、统一包 `yc_common-sdk-<版本>.zip`（含 `find_package` 冒烟）。
+版本：`CI_VERSION`（四段）优先，否则 `yc_version.h` 三段版本 + 当天 `MMdd`。统一流水线与钩子约定见 `scripts/build_package/common.sh` 文件头。
+
 变更记录见 `CHANGELOG.md`。

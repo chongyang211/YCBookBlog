@@ -15,6 +15,11 @@
 - `bindings/typescript/yc_common.ts`：Node / Electron 主进程的 koffi 绑定 `loadYcCommon`，加载时校验 ABI major。
 - 导出白名单由 83 个增至 103 个（`abi/yc_common.symbols`），既有符号签名与语义不变。
 - 构建选项 `YC_WITH_MEDIA`、`YC_WITH_CURL`（内置 libcurl 传输层，默认 OFF）。
+- `scripts/build_package/`：mac-arm64 / mac-x64 / win-x64 / win-ia32 / linux-x64 / android / wasm 的出包流水线与统一 SDK 聚合脚本 `pack_sdk.sh`。
+
+### 变更
+
+- mingw 可移植性：`yc_types.h` 的 `YC_PRINTF_FMT` 在 mingw 下按 `gnu_printf` 做格式检查（配套 `__USE_MINGW_ANSI_STDIO=1`，使 `%zu` / `%lld` 可用）；非 mingw 宿主不受影响。
 
 ### 变更
 

@@ -65,7 +65,12 @@
 #endif
 
 #if defined(__GNUC__) || defined(__clang__)
-#  define YC_PRINTF_FMT(fmt_idx, arg_idx) __attribute__((format(printf, fmt_idx, arg_idx)))
+#  if defined(__MINGW32__) || defined(__MINGW64__)
+   /* mingw 宿主若启用 __USE_MINGW_ANSI_STDIO，格式串按 gnu_printf 检查（接受 %zu / %lld） */
+#    define YC_PRINTF_FMT(fmt_idx, arg_idx) __attribute__((format(gnu_printf, fmt_idx, arg_idx)))
+#  else
+#    define YC_PRINTF_FMT(fmt_idx, arg_idx) __attribute__((format(printf, fmt_idx, arg_idx)))
+#  endif
 #else
 #  define YC_PRINTF_FMT(fmt_idx, arg_idx)
 #endif

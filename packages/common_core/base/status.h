@@ -15,7 +15,12 @@
 #include <utility>
 
 #if defined(__GNUC__) || defined(__clang__)
+// mingw 下 printf 被重定向到 ANSI 版（__USE_MINGW_ANSI_STDIO），格式检查要按 gnu_printf 做才能接受 %zu
+#if defined(__MINGW32__) || defined(__MINGW64__)
+#define COMMON_PRINTF_FMT(fmt_idx, arg_idx) __attribute__((format(gnu_printf, fmt_idx, arg_idx)))
+#else
 #define COMMON_PRINTF_FMT(fmt_idx, arg_idx) __attribute__((format(printf, fmt_idx, arg_idx)))
+#endif
 #else
 #define COMMON_PRINTF_FMT(fmt_idx, arg_idx)
 #endif

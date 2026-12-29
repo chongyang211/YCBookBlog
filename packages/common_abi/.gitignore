@@ -1,1 +1,2 @@
-build*/
+# 构建目录与出包产物（锚定根目录，避免误忽略 scripts/build_package/）
+/build*/

@@ -49,7 +49,12 @@ common::Executor* unwrap_executor(yc_executor* ex);
 // 写入本线程错误详情并返回 code，便于 `return set_error(YC_E_IO, "...")`
 int32_t set_error(int32_t code, const char* fmt, ...)
 #if defined(__GNUC__) || defined(__clang__)
+    // mingw 下 printf 为 ANSI 版（__USE_MINGW_ANSI_STDIO），格式检查按 gnu_printf 才接受 %zu
+#  if defined(__MINGW32__) || defined(__MINGW64__)
+    __attribute__((format(gnu_printf, 2, 3)))
+#  else
     __attribute__((format(printf, 2, 3)))
+#  endif
 #endif
     ;
 
