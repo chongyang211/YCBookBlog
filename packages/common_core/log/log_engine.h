@@ -20,6 +20,7 @@
 #ifndef COMMON_LOG_LOG_ENGINE_H_
 #define COMMON_LOG_LOG_ENGINE_H_
 
+#include <cstdarg>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -79,6 +80,7 @@ class LogEngine {
   void Write(LogLevel level, const char* tag, const char* file, int line, const char* message);
   void Writef(LogLevel level, const char* tag, const char* file, int line, const char* fmt, ...)
       COMMON_PRINTF_FMT(6, 7);
+  void Writev(LogLevel level, const char* tag, const char* file, int line, const char* fmt, va_list ap);
 
   // 等待此前写入的记录全部交给 console/文件/sink 并刷盘。
   // timeout_ms < 0 表示一直等；超时返回 kTimeout

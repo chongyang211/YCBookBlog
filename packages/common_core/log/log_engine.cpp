@@ -473,14 +473,18 @@ void LogEngine::Write(LogLevel level, const char* tag, const char* file, int lin
 }
 
 void LogEngine::Writef(LogLevel level, const char* tag, const char* file, int line, const char* fmt, ...) {
-  if (!fmt || !Enabled(level)) return;
-  char stack_buf[1024];
   va_list ap;
   va_start(ap, fmt);
+  Writev(level, tag, file, line, fmt, ap);
+  va_end(ap);
+}
+
+void LogEngine::Writev(LogLevel level, const char* tag, const char* file, int line, const char* fmt, va_list ap) {
+  if (!fmt || !Enabled(level)) return;
+  char stack_buf[1024];
   va_list ap2;
   va_copy(ap2, ap);
   const int need = std::vsnprintf(stack_buf, sizeof(stack_buf), fmt, ap);
-  va_end(ap);
   if (need < 0) {
     va_end(ap2);
     Write(level, tag, file, line, "(log format error)");

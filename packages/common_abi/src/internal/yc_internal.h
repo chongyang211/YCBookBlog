@@ -1,7 +1,13 @@
 // yc_internal.h —— 库内部公共设施（不对外安装）
 //
+// 分层：本库（common_abi）只做 C ABI 薄转换，全部业务逻辑在 packages/common_core
+// 的 C++ 模块里（common::codec / digest / Executor / KvStore / JobScheduler /
+// TopicBus / ByteCache、clog::LogEngine）。每个 yc_* 函数只负责：
+//   参数校验 → 结构体版本协商 → 调 core → Status 转错误码 → 输出拷贝到库分配的内存。
+//
 // 1. 错误边界：guarded() 把 C++ 异常转换为错误码，保证异常不穿出 C ABI；
 // 2. 线程局部错误详情：set_error() 写入，yc_last_error_message() 读取；
+//    from_status() 把 core 的 common::Status 转成 "<函数名>: <详情>"；
 // 3. 结构体版本协商：read_config() 按 struct_size 拷贝入参，缺失字段保留默认值；
 // 4. 输出缓冲：dup_out() 用库分配器复制数据并补一个 NUL。
 #ifndef YC_INTERNAL_H
@@ -15,6 +21,9 @@
 #include <cstring>
 #include <new>
 #include <string>
+#include <string_view>
+
+#include "base/status.h"
 
 #ifndef YC_HAS_THREADS
 #define YC_HAS_THREADS 1
@@ -26,7 +35,16 @@
 #define YC_HAS_CURL 0
 #endif
 
+namespace common {
+class Executor;
+}
+struct yc_executor;
+
 namespace yc {
+
+// yc_executor 句柄 → core 执行器（executor.cpp 定义；NULL 返回 nullptr）。
+// bus / scheduler 用它把 C 句柄交给 common::TopicBus / JobScheduler
+common::Executor* unwrap_executor(yc_executor* ex);
 
 // 写入本线程错误详情并返回 code，便于 `return set_error(YC_E_IO, "...")`
 int32_t set_error(int32_t code, const char* fmt, ...)
@@ -107,16 +125,18 @@ inline size_t resolve_len(const char* text, size_t len) {
   return len == YC_NUL_TERMINATED ? (text ? std::strlen(text) : 0) : len;
 }
 
-// 宿主回调保护：捕获宿主回调抛出的异常并记录日志
-void report_callback_exception(const char* where) noexcept;
+// (指针, 长度) → string_view；调用方已保证 text 非空或 len 为 0
+inline std::string_view as_view(const void* data, size_t len) {
+  return len ? std::string_view(static_cast<const char*>(data), len) : std::string_view();
+}
 
-template <typename F>
-void call_host(const char* where, F&& f) noexcept {
-  try {
-    f();
-  } catch (...) {
-    report_callback_exception(where);
-  }
+// core 的 Status 转错误码：成功返回 YC_OK；失败写入 "<where>: <详情>" 并返回对应 YC_E_*
+// （common::Errc 的数值与 YC_E_* 一一对应）
+inline int32_t from_status(const common::Status& st, const char* where) {
+  if (st.ok()) return YC_OK;
+  const int32_t code = static_cast<int32_t>(st.code());
+  if (st.message().empty()) return set_error(code, "%s: %s", where, common::ErrcName(st.code()));
+  return set_error(code, "%s: %s", where, st.message().c_str());
 }
 
 }  // namespace yc

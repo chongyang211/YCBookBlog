@@ -1,4 +1,4 @@
-# common — 基础设施库（线程 / 网络 / 调度器）
+# common — 基础设施库（线程 / 网络 / 调度器 / 日志 / 缓存 / 事件总线 + 跨平台基础模块）
 #
 # 独立构建 + 运行示例：
 #   cmake -S <common 绝对路径> -B <common>/build -DCMAKE_BUILD_TYPE=Release
@@ -11,7 +11,20 @@
 #   add_subdirectory(../common common_build)
 #   target_link_libraries(目标 PRIVATE common::thread / common::network / common::scheduler)
 #
+# 被 common_abi（C ABI 封装层）消费：
+#   set(COMMON_WITH_JSON OFF) / set(COMMON_WITH_NETWORK OFF) / set(COMMON_BUILD_EXAMPLES OFF)
+#   set(COMMON_OBJECT_LIBS ON)        # 新增基础模块编成 OBJECT 库，直接并入 yc_common
+#   add_subdirectory(../common_core common_core_build EXCLUDE_FROM_ALL)
+#
 # 目录即 include 根：源码内 include 形如 "thread/thread.h"、"network/http_client.h"
+#
+# 构建开关（独立构建时默认全开，行为与原先一致）：
+#   COMMON_WITH_THREADS   线程相关模块（thread / scheduler / log 的 Logger）；
+#                         关闭后新增模块退化为单线程（executor 只支持 kManual 等）
+#   COMMON_WITH_JSON      依赖 nlohmann/json 的模块（cache 的 LruTtlCache / eventbus 的 EventBus）
+#   COMMON_WITH_NETWORK   网络模块（cpr + json，需要 COMMON_WITH_JSON 与 COMMON_WITH_THREADS）
+#   COMMON_BUILD_EXAMPLES 可运行示例
+#   COMMON_OBJECT_LIBS    新增基础模块以 OBJECT 库形式提供（供 common_abi 并入动态/静态库）
 
 cmake_minimum_required(VERSION 3.16)
 project(box_common VERSION 0.1.0 LANGUAGES C CXX)
@@ -20,107 +33,212 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(Threads REQUIRED)
+option(COMMON_WITH_THREADS "Build thread-based modules" ON)
+option(COMMON_WITH_JSON "Build modules depending on nlohmann/json" ON)
+option(COMMON_WITH_NETWORK "Build network module (cpr + json)" ON)
+option(COMMON_BUILD_EXAMPLES "Build common runnable examples" ON)
+option(COMMON_OBJECT_LIBS "Build the base modules as OBJECT libraries" OFF)
 
-# ====== 第三方依赖（network 模块使用）======
-# nlohmann/json 版本与 core/third_party vendored 版本保持一致（v3.12.0）
+if(COMMON_WITH_NETWORK AND (NOT COMMON_WITH_JSON OR NOT COMMON_WITH_THREADS))
+    message(FATAL_ERROR "COMMON_WITH_NETWORK requires COMMON_WITH_JSON and COMMON_WITH_THREADS")
+endif()
+
+if(COMMON_WITH_THREADS)
+    find_package(Threads REQUIRED)
+endif()
+
+# ====== 第三方依赖（network / cache / eventbus 模块使用）======
 include(FetchContent)
 
-FetchContent_Declare(json
-    GIT_REPOSITORY https://github.com/nlohmann/json.git
-    GIT_TAG v3.12.0)
-FetchContent_MakeAvailable(json)
+if(COMMON_WITH_JSON)
+    # nlohmann/json 版本与 core/third_party vendored 版本保持一致（v3.12.0）
+    FetchContent_Declare(json
+        GIT_REPOSITORY https://github.com/nlohmann/json.git
+        GIT_TAG v3.12.0)
+    FetchContent_MakeAvailable(json)
+endif()
 
-# cpr：libcurl 的现代 C++ 封装（HttpHttpClient 底层实现）
-FetchContent_Declare(cpr
-    GIT_REPOSITORY https://github.com/libcpr/cpr.git
-    GIT_TAG 1.10.5)
-FetchContent_MakeAvailable(cpr)
+if(COMMON_WITH_NETWORK)
+    # cpr：libcurl 的现代 C++ 封装（HttpHttpClient 底层实现）
+    FetchContent_Declare(cpr
+        GIT_REPOSITORY https://github.com/libcpr/cpr.git
+        GIT_TAG 1.10.5)
+    FetchContent_MakeAvailable(cpr)
+endif()
 
-# ====== 通用线程设施库 ======
-# 命名线程（Thread/ThreadManager）+ 线程池 + 可扩展线程
-# 示例见 examples/thread_example.cpp：ThreadManager::IotThread()->Post(...)
-add_library(common_thread STATIC
-    thread/thread.cpp
-    thread/thread_pool.cpp
-    thread/thread_manager.cpp
-    thread/extensible_thread.cpp)
-add_library(common::thread ALIAS common_thread)
-target_include_directories(common_thread PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(common_thread PUBLIC Threads::Threads)
+set(_common_legacy_libs "")
 
-# ====== 通用网络库 ======
-# HttpClient（链式 + 拦截器链）+ ApiClient（Response<T>）+ 内置测试服务器
-# 示例见 examples/network_example.cpp：client.Get("/x").Query(...).Send()
-add_library(common_network STATIC
-    network/http_client.cpp
-    network/api_client.cpp
-    network/interceptor.cpp
-    network/mini_test_server.cpp)
-add_library(common::network ALIAS common_network)
-target_include_directories(common_network PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(common_network PUBLIC cpr::cpr nlohmann_json::nlohmann_json Threads::Threads)
+if(COMMON_WITH_THREADS)
+    # ====== 通用线程设施库 ======
+    # 命名线程（Thread/ThreadManager）+ 线程池 + 可扩展线程
+    # 示例见 examples/thread_example.cpp：ThreadManager::IotThread()->Post(...)
+    add_library(common_thread STATIC
+        thread/thread.cpp
+        thread/thread_pool.cpp
+        thread/thread_manager.cpp
+        thread/extensible_thread.cpp)
+    add_library(common::thread ALIAS common_thread)
+    target_include_directories(common_thread PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(common_thread PUBLIC Threads::Threads)
+    list(APPEND _common_legacy_libs common_thread)
+endif()
 
-# ====== 周期任务调度器 ======
-# 基准 tick + 倍频触发 + 错峰 + 优先级 + 同步/异步模式 + 统计
-# 示例见 examples/scheduler_example.cpp
-add_library(common_scheduler STATIC
-    scheduler/periodic_task_scheduler.cpp)
-add_library(common::scheduler ALIAS common_scheduler)
-target_include_directories(common_scheduler PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(common_scheduler PUBLIC Threads::Threads)
+if(COMMON_WITH_NETWORK)
+    # ====== 通用网络库 ======
+    # HttpClient（链式 + 拦截器链）+ ApiClient（Response<T>）+ 内置测试服务器
+    # 示例见 examples/network_example.cpp：client.Get("/x").Query(...).Send()
+    add_library(common_network STATIC
+        network/http_client.cpp
+        network/api_client.cpp
+        network/interceptor.cpp
+        network/mini_test_server.cpp)
+    add_library(common::network ALIAS common_network)
+    target_include_directories(common_network PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(common_network PUBLIC cpr::cpr nlohmann_json::nlohmann_json Threads::Threads)
+    list(APPEND _common_legacy_libs common_network)
+endif()
 
-# ====== 日志库 ======
-# 分级 + 控制台/文件双输出 + 按大小滚动 + 后台线程异步落盘
-# 示例见 examples/log_example.cpp：CLOG_INFO("x=" << x)
-add_library(common_log STATIC
-    log/log.cpp)
-add_library(common::log ALIAS common_log)
-target_include_directories(common_log PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(common_log PUBLIC Threads::Threads)
+if(COMMON_WITH_THREADS)
+    # ====== 周期任务调度器 ======
+    # 基准 tick + 倍频触发 + 错峰 + 优先级 + 同步/异步模式 + 统计
+    # 示例见 examples/scheduler_example.cpp
+    add_library(common_scheduler STATIC
+        scheduler/periodic_task_scheduler.cpp)
+    add_library(common::scheduler ALIAS common_scheduler)
+    target_include_directories(common_scheduler PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(common_scheduler PUBLIC Threads::Threads)
+    list(APPEND _common_legacy_libs common_scheduler)
+endif()
 
-# ====== 数据缓存（header-only 模板，无 .cpp）======
-# LRU 淘汰 + TTL 过期 + JSON 落盘恢复
-# 示例见 examples/cache_example.cpp：cache::LruTtlCache<std::string, int>
-add_library(common_cache INTERFACE)
-add_library(common::cache ALIAS common_cache)
-target_include_directories(common_cache INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(common_cache INTERFACE nlohmann_json::nlohmann_json)
+# ====== 新增基础模块（无第三方依赖，可裁掉线程）======
+# base          : Status / Errc 错误码 + 平台差异（UTF-8 路径、时钟、线程名）
+# codec         : base64 / hex / percent 编解码 + UTF-8 校验
+# digest        : CRC32 / MD5 / SHA-1 / SHA-256
+# log_engine    : 进程级结构化日志引擎（sink / 同步异步 / 文件滚动），clog::LogEngine
+# executor      : 串行 / 线程池 / 宿主驱动执行器，common::Executor
+# kv            : 持久化键值存储（追加日志 + CRC），common::KvStore
+# job_scheduler : 多实例定时任务（投递到 Executor），common::JobScheduler
+# topic_bus     : '*' / '#' 通配的字节载荷事件总线，common::TopicBus
+# byte_cache    : LRU + TTL 字节缓存（二进制存盘），common::ByteCache
+if(COMMON_OBJECT_LIBS)
+    set(_common_base_type OBJECT)
+else()
+    set(_common_base_type STATIC)
+endif()
 
-# ====== 事件总线 ======
-# 发布/订阅（观察者模式）+ 通配主题 + 同步/异步派发
-# 示例见 examples/eventbus_example.cpp：bus.Subscribe("sensor.*", handler)
-add_library(common_eventbus STATIC
-    eventbus/event_bus.cpp)
-add_library(common::eventbus ALIAS common_eventbus)
-target_include_directories(common_eventbus PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(common_eventbus PUBLIC nlohmann_json::nlohmann_json Threads::Threads)
+function(common_add_base_module name)
+    cmake_parse_arguments(ARG "" "" "SOURCES;DEPS" ${ARGN})
+    add_library(common_${name} ${_common_base_type} ${ARG_SOURCES})
+    add_library(common::${name} ALIAS common_${name})
+    target_include_directories(common_${name} PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>)
+    set_target_properties(common_${name} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    if(ARG_DEPS)
+        target_link_libraries(common_${name} PUBLIC ${ARG_DEPS})
+    endif()
+    if(MSVC)
+        target_compile_options(common_${name} PRIVATE /W4 /utf-8 /EHsc)
+    else()
+        target_compile_options(common_${name} PRIVATE -Wall -Wextra -Wpedantic -Wshadow)
+    endif()
+endfunction()
+
+common_add_base_module(base SOURCES base/status.cpp base/platform.cpp)
+target_compile_definitions(common_base PUBLIC COMMON_HAS_THREADS=$<BOOL:${COMMON_WITH_THREADS}>)
+if(COMMON_WITH_THREADS)
+    target_link_libraries(common_base PUBLIC Threads::Threads)
+endif()
+if(ANDROID)
+    target_link_libraries(common_base PUBLIC log)
+endif()
+
+common_add_base_module(codec SOURCES codec/codec.cpp DEPS common_base)
+common_add_base_module(digest SOURCES digest/digest.cpp DEPS common_codec)
+common_add_base_module(log_engine SOURCES log/log_engine.cpp DEPS common_base)
+common_add_base_module(executor SOURCES executor/executor.cpp DEPS common_log_engine)
+common_add_base_module(kv SOURCES kv/kv_store.cpp DEPS common_digest common_log_engine)
+common_add_base_module(job_scheduler SOURCES scheduler/job_scheduler.cpp DEPS common_executor)
+common_add_base_module(topic_bus SOURCES eventbus/topic_bus.cpp DEPS common_executor)
+common_add_base_module(byte_cache SOURCES cache/byte_cache.cpp DEPS common_digest common_log_engine)
+
+# 供上层（如 common_abi）一次性引用全部新增基础模块
+set(COMMON_BASE_MODULES
+    common_base common_codec common_digest common_log_engine common_executor
+    common_kv common_job_scheduler common_topic_bus common_byte_cache)
+if(NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    set(COMMON_BASE_MODULES ${COMMON_BASE_MODULES} PARENT_SCOPE)
+endif()
+
+if(COMMON_WITH_THREADS)
+    # ====== 日志库 ======
+    # 分级 + 控制台/文件双输出 + 按大小滚动 + 后台线程异步落盘
+    # 示例见 examples/log_example.cpp：CLOG_INFO("x=" << x)
+    # 同模块的结构化日志引擎 clog::LogEngine（log/log_engine.h）随 common::log 一并提供
+    add_library(common_log STATIC
+        log/log.cpp)
+    add_library(common::log ALIAS common_log)
+    target_include_directories(common_log PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(common_log PUBLIC Threads::Threads common_log_engine)
+    list(APPEND _common_legacy_libs common_log)
+endif()
+
+if(COMMON_WITH_JSON)
+    # ====== 数据缓存（header-only 模板，无 .cpp）======
+    # LRU 淘汰 + TTL 过期 + JSON 落盘恢复
+    # 示例见 examples/cache_example.cpp：cache::LruTtlCache<std::string, int>
+    add_library(common_cache INTERFACE)
+    add_library(common::cache ALIAS common_cache)
+    target_include_directories(common_cache INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(common_cache INTERFACE nlohmann_json::nlohmann_json)
+
+    # ====== 事件总线 ======
+    # 发布/订阅（观察者模式）+ 通配主题 + 同步/异步派发
+    # 示例见 examples/eventbus_example.cpp：bus.Subscribe("sensor.*", handler)
+    add_library(common_eventbus STATIC
+        eventbus/event_bus.cpp)
+    add_library(common::eventbus ALIAS common_eventbus)
+    target_include_directories(common_eventbus PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(common_eventbus PUBLIC nlohmann_json::nlohmann_json)
+    if(COMMON_WITH_THREADS)
+        target_link_libraries(common_eventbus PUBLIC Threads::Threads)
+    endif()
+    list(APPEND _common_legacy_libs common_eventbus)
+endif()
 
 # ====== 可运行示例（每个模块一个独立可执行程序）======
 # 被 core add_subdirectory 引入时由调用方置 COMMON_BUILD_EXAMPLES=OFF 跳过
-option(COMMON_BUILD_EXAMPLES "Build common runnable examples" ON)
-
 if(COMMON_BUILD_EXAMPLES)
-    add_executable(common_example_thread examples/thread_example.cpp)
-    target_link_libraries(common_example_thread PRIVATE common::thread)
+    set(_common_examples "")
+    if(COMMON_WITH_THREADS)
+        add_executable(common_example_thread examples/thread_example.cpp)
+        target_link_libraries(common_example_thread PRIVATE common::thread)
+        list(APPEND _common_examples common_example_thread)
+    endif()
 
-    add_executable(common_example_network examples/network_example.cpp)
-    target_link_libraries(common_example_network PRIVATE common::network)
+    if(COMMON_WITH_NETWORK)
+        add_executable(common_example_network examples/network_example.cpp)
+        target_link_libraries(common_example_network PRIVATE common::network)
+        list(APPEND _common_examples common_example_network)
+    endif()
 
-    add_executable(common_example_scheduler examples/scheduler_example.cpp)
-    target_link_libraries(common_example_scheduler PRIVATE common::scheduler)
+    if(COMMON_WITH_THREADS)
+        add_executable(common_example_scheduler examples/scheduler_example.cpp)
+        target_link_libraries(common_example_scheduler PRIVATE common::scheduler)
 
-    add_executable(common_example_log examples/log_example.cpp)
-    target_link_libraries(common_example_log PRIVATE common::log)
+        add_executable(common_example_log examples/log_example.cpp)
+        target_link_libraries(common_example_log PRIVATE common::log)
+        list(APPEND _common_examples common_example_scheduler common_example_log)
+    endif()
 
-    add_executable(common_example_cache examples/cache_example.cpp)
-    target_link_libraries(common_example_cache PRIVATE common::cache)
+    if(COMMON_WITH_JSON)
+        add_executable(common_example_cache examples/cache_example.cpp)
+        target_link_libraries(common_example_cache PRIVATE common::cache)
 
-    add_executable(common_example_eventbus examples/eventbus_example.cpp)
-    target_link_libraries(common_example_eventbus PRIVATE common::eventbus)
+        add_executable(common_example_eventbus examples/eventbus_example.cpp)
+        target_link_libraries(common_example_eventbus PRIVATE common::eventbus)
+        list(APPEND _common_examples common_example_cache common_example_eventbus)
+    endif()
 
-    foreach(ex common_example_thread common_example_network common_example_scheduler
-               common_example_log common_example_cache common_example_eventbus)
+    foreach(ex ${_common_examples})
         set_target_properties(${ex} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/examples)
         if(MSVC)
             target_compile_options(${ex} PRIVATE /W4)
@@ -130,10 +248,13 @@ if(COMMON_BUILD_EXAMPLES)
     endforeach()
 endif()
 
-foreach(lib common_thread common_network common_scheduler common_log common_eventbus)
+foreach(lib ${_common_legacy_libs})
     if(MSVC)
         target_compile_options(${lib} PRIVATE /W4)
     else()
         target_compile_options(${lib} PRIVATE -Wall -Wextra -Wpedantic)
     endif()
 endforeach()
+
+message(STATUS "common: threads=${COMMON_WITH_THREADS} json=${COMMON_WITH_JSON} "
+               "network=${COMMON_WITH_NETWORK} examples=${COMMON_BUILD_EXAMPLES} object_libs=${COMMON_OBJECT_LIBS}")
