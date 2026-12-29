@@ -22,7 +22,7 @@ CMAKE_AR:FILEPATH=/usr/bin/ar
 
 //Choose the type of build, options are: None Debug Release RelWithDebInfo
 // MinSizeRel ...
-CMAKE_BUILD_TYPE:STRING=Debug
+CMAKE_BUILD_TYPE:STRING=Release
 
 //CXX compiler
 CMAKE_CXX_COMPILER:FILEPATH=/usr/bin/c++
@@ -235,13 +235,16 @@ CMAKE_TAPI:FILEPATH=/Library/Developer/CommandLineTools/usr/bin/tapi
 CMAKE_VERBOSE_MAKEFILE:BOOL=FALSE
 
 //Build common runnable examples
-COMMON_BUILD_EXAMPLES:BOOL=OFF
+COMMON_BUILD_EXAMPLES:BOOL=ON
 
 //Build the base modules as OBJECT libraries
 COMMON_OBJECT_LIBS:BOOL=OFF
 
 //Build modules depending on nlohmann/json
 COMMON_WITH_JSON:BOOL=OFF
+
+//Build media module (probe / tags / lrc)
+COMMON_WITH_MEDIA:BOOL=ON
 
 //Build network module (cpr + json)
 COMMON_WITH_NETWORK:BOOL=OFF

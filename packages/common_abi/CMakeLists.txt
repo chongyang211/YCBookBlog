@@ -53,7 +53,7 @@ endif()
 option(YC_BUILD_SHARED "Build shared library yc_common" ${_yc_shared_default})
 option(YC_BUILD_STATIC "Build static library yc_common_static" ON)
 option(YC_WITH_THREADS "Enable thread-based executors, scheduler and async log" ${_yc_threads_default})
-option(YC_WITH_MEDIA "Enable media module (probe / tags / lrc; P2)" OFF)
+option(YC_WITH_MEDIA "Enable media module (probe / tags / lrc)" ON)
 option(YC_WITH_CURL "Enable built-in libcurl HTTP transport" OFF)
 option(YC_BUILD_TESTS "Build tests" ${YC_TOP_LEVEL})
 option(YC_BUILD_EXAMPLES "Build C examples" ${YC_TOP_LEVEL})
@@ -84,6 +84,7 @@ endif()
 set(COMMON_WITH_THREADS ${YC_WITH_THREADS})
 set(COMMON_WITH_JSON OFF)
 set(COMMON_WITH_NETWORK OFF)
+set(COMMON_WITH_MEDIA ${YC_WITH_MEDIA})
 set(COMMON_BUILD_EXAMPLES OFF)
 set(COMMON_OBJECT_LIBS ON)
 add_subdirectory("${YC_COMMON_CORE_DIR}" common_core_build EXCLUDE_FROM_ALL)
@@ -109,6 +110,8 @@ set(YC_SOURCES
   src/bus/bus.cpp
   src/cache/cache.cpp
   src/kv/kv.cpp
+  src/net/net.cpp
+  src/media/media.cpp
 )
 file(GLOB YC_PUBLIC_HEADERS CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/include/yc/*.h"

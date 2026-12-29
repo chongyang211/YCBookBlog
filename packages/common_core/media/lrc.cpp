@@ -35,7 +35,7 @@ size_t ParseTimestamp(std::string_view line, int64_t* ms) {
   if (p < line.size() && (line[p] == '.' || line[p] == ':')) {
     ++p;
     int64_t scale = 100;
-    for (int digits = 0; p < line.size() && digits < 3 && std::isdigit(static_cast<unsigned char>(line[p])); ++digits) {
+    for (int n = 0; p < line.size() && n < 3 && std::isdigit(static_cast<unsigned char>(line[p])); ++n) {
       fraction += (line[p] - '0') * scale;
       scale /= 10;
       ++p;
@@ -85,9 +85,11 @@ Status Lrc::Parse(std::string_view text, Lrc* out) {
       if (stamps.empty() && colon != std::string_view::npos && colon > 0) {
         std::string name = Lower(inner.substr(0, colon));
         std::string value(inner.substr(colon + 1));
-        Trim(&value);
+        detail::Trim(&value);
         if (name == "offset") {
-          offset_ms = ParseNumber(value);
+          const bool negative = !value.empty() && value.front() == '-';
+          offset_ms = detail::ParseNumber(value.substr(value.find_first_of("0123456789")));
+          if (negative) offset_ms = -offset_ms;
         } else if (!value.empty()) {
           out->tags_[name] = value;
         }
@@ -96,7 +98,7 @@ Status Lrc::Parse(std::string_view text, Lrc* out) {
     }
     if (stamps.empty()) continue;
     std::string txt(line.substr(p));
-    Trim(&txt);
+    detail::Trim(&txt);
     for (int64_t ms : stamps) {
       Line item;
       item.time_ms = ms - offset_ms;  // 正值表示整体提前

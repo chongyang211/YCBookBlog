@@ -84,3 +84,23 @@ EXPORTS
     yc_kv_compact
     yc_kv_sync
     yc_kv_close
+    yc_http_request_init
+    yc_http_client_config_init
+    yc_http_client_create
+    yc_http_client_set_header
+    yc_http_client_set_bearer
+    yc_http_client_send
+    yc_http_client_cancel
+    yc_http_client_destroy
+    yc_media_probe_file
+    yc_media_probe_bytes
+    yc_media_format_name
+    yc_media_is_video
+    yc_media_read_info
+    yc_media_info_free
+    yc_lrc_parse
+    yc_lrc_count
+    yc_lrc_line_at
+    yc_lrc_index_at
+    yc_lrc_tag
+    yc_lrc_free

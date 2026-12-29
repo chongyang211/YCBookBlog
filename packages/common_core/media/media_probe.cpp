@@ -48,7 +48,8 @@ bool Contains(const uint8_t* data, size_t n, const char* needle) {
 
 // MPEG 音频帧同步字：区分 Layer 为 0 的 ADTS AAC 与 MP3
 Format SniffMpegAudio(const uint8_t* p) {
-  return (p[1] & 0x18) == 0 ? Format::kAac : Format::kMp3;
+  // 同步字之后的 layer 两位为 00 是 ADTS AAC；MPEG 音频的 layer 00 是保留值
+  return (p[1] & 0x06) == 0 ? Format::kAac : Format::kMp3;
 }
 
 }  // namespace

@@ -363,7 +363,7 @@ Status ReadAac(FileReader& reader, MediaInfo* out) {
     const std::vector<uint8_t> fh = reader.Read(pos, 8);
     if (fh.size() < 8) break;
     const int len = ((fh[3] & 0x03) << 11) | (fh[4] << 3) | ((fh[5] >> 5) & 0x07);
-    if (fh[0] != 0xFF || (fh[1] & 0xF6) != 0xF0 || len < 7) break;
+    if (fh[0] != 0xFF || (fh[1] & 0xE0) != 0xE0 || (fh[1] & 0x06) != 0 || len < 7) break;
     total += len;
     ++frames;
     pos += len;

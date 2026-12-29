@@ -25,6 +25,7 @@
 #   COMMON_WITH_NETWORK   网络模块（cpr + json，需要 COMMON_WITH_JSON 与 COMMON_WITH_THREADS）
 #   COMMON_BUILD_EXAMPLES 可运行示例
 #   COMMON_OBJECT_LIBS    新增基础模块以 OBJECT 库形式提供（供 common_abi 并入动态/静态库）
+#   COMMON_WITH_MEDIA     媒体模块（格式嗅探 / 标签 / 时长 / LRC），无第三方依赖
 
 cmake_minimum_required(VERSION 3.16)
 project(box_common VERSION 0.1.0 LANGUAGES C CXX)
@@ -38,6 +39,7 @@ option(COMMON_WITH_JSON "Build modules depending on nlohmann/json" ON)
 option(COMMON_WITH_NETWORK "Build network module (cpr + json)" ON)
 option(COMMON_BUILD_EXAMPLES "Build common runnable examples" ON)
 option(COMMON_OBJECT_LIBS "Build the base modules as OBJECT libraries" OFF)
+option(COMMON_WITH_MEDIA "Build media module (probe / tags / lrc)" ON)
 
 if(COMMON_WITH_NETWORK AND (NOT COMMON_WITH_JSON OR NOT COMMON_WITH_THREADS))
     message(FATAL_ERROR "COMMON_WITH_NETWORK requires COMMON_WITH_JSON and COMMON_WITH_THREADS")
@@ -120,6 +122,8 @@ endif()
 # job_scheduler : 多实例定时任务（投递到 Executor），common::JobScheduler
 # topic_bus     : '*' / '#' 通配的字节载荷事件总线，common::TopicBus
 # byte_cache    : LRU + TTL 字节缓存（二进制存盘），common::ByteCache
+# net           : HTTP 请求编排（宿主注入传输层、重试、超时、取消），common::net::HttpClient
+# media         : 格式嗅探 / 标签 / 时长 / LRC 歌词，common::media（COMMON_WITH_MEDIA）
 if(COMMON_OBJECT_LIBS)
     set(_common_base_type OBJECT)
 else()
@@ -159,11 +163,27 @@ common_add_base_module(kv SOURCES kv/kv_store.cpp DEPS common_digest common_log_
 common_add_base_module(job_scheduler SOURCES scheduler/job_scheduler.cpp DEPS common_executor)
 common_add_base_module(topic_bus SOURCES eventbus/topic_bus.cpp DEPS common_executor)
 common_add_base_module(byte_cache SOURCES cache/byte_cache.cpp DEPS common_digest common_log_engine)
+common_add_base_module(net SOURCES net/http_client.cpp DEPS common_executor)
+if(COMMON_WITH_MEDIA)
+    common_add_base_module(media SOURCES
+        media/media_probe.cpp
+        media/media_info.cpp
+        media/lrc.cpp
+        media/id3.cpp
+        media/flac.cpp
+        media/mp4.cpp
+        media/ogg.cpp
+        media/wav.cpp
+        DEPS common_base)
+endif()
 
 # 供上层（如 common_abi）一次性引用全部新增基础模块
 set(COMMON_BASE_MODULES
     common_base common_codec common_digest common_log_engine common_executor
-    common_kv common_job_scheduler common_topic_bus common_byte_cache)
+    common_kv common_job_scheduler common_topic_bus common_byte_cache common_net)
+if(COMMON_WITH_MEDIA)
+    list(APPEND COMMON_BASE_MODULES common_media)
+endif()
 if(NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     set(COMMON_BASE_MODULES ${COMMON_BASE_MODULES} PARENT_SCOPE)
 endif()
@@ -238,6 +258,13 @@ if(COMMON_BUILD_EXAMPLES)
         list(APPEND _common_examples common_example_cache common_example_eventbus)
     endif()
 
+    if(COMMON_WITH_MEDIA)
+        # 格式嗅探、标签与时长、LRC 解析，见 examples/media_example.cpp
+        add_executable(common_example_media examples/media_example.cpp)
+        target_link_libraries(common_example_media PRIVATE common::media)
+        list(APPEND _common_examples common_example_media)
+    endif()
+
     foreach(ex ${_common_examples})
         set_target_properties(${ex} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/examples)
         if(MSVC)
@@ -257,4 +284,5 @@ foreach(lib ${_common_legacy_libs})
 endforeach()
 
 message(STATUS "common: threads=${COMMON_WITH_THREADS} json=${COMMON_WITH_JSON} "
-               "network=${COMMON_WITH_NETWORK} examples=${COMMON_BUILD_EXAMPLES} object_libs=${COMMON_OBJECT_LIBS}")
+               "network=${COMMON_WITH_NETWORK} media=${COMMON_WITH_MEDIA} examples=${COMMON_BUILD_EXAMPLES} "
+               "object_libs=${COMMON_OBJECT_LIBS}")

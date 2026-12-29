@@ -18,5 +18,7 @@
 #include "yc_bus.h"
 #include "yc_cache.h"
 #include "yc_kv.h"
+#include "yc_net.h"
+#include "yc_media.h"
 
 #endif /* YC_COMMON_H */

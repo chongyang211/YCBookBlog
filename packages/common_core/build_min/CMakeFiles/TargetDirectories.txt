@@ -9,6 +9,12 @@
 /Users/ugit/CoSpec/src/YCBookBlog/packages/common_core/build_min/CMakeFiles/common_job_scheduler.dir
 /Users/ugit/CoSpec/src/YCBookBlog/packages/common_core/build_min/CMakeFiles/common_topic_bus.dir
 /Users/ugit/CoSpec/src/YCBookBlog/packages/common_core/build_min/CMakeFiles/common_byte_cache.dir
+/Users/ugit/CoSpec/src/YCBookBlog/packages/common_core/build_min/CMakeFiles/common_net.dir
+/Users/ugit/CoSpec/src/YCBookBlog/packages/common_core/build_min/CMakeFiles/common_media.dir
 /Users/ugit/CoSpec/src/YCBookBlog/packages/common_core/build_min/CMakeFiles/common_log.dir
+/Users/ugit/CoSpec/src/YCBookBlog/packages/common_core/build_min/CMakeFiles/common_example_thread.dir
+/Users/ugit/CoSpec/src/YCBookBlog/packages/common_core/build_min/CMakeFiles/common_example_scheduler.dir
+/Users/ugit/CoSpec/src/YCBookBlog/packages/common_core/build_min/CMakeFiles/common_example_log.dir
+/Users/ugit/CoSpec/src/YCBookBlog/packages/common_core/build_min/CMakeFiles/common_example_media.dir
 /Users/ugit/CoSpec/src/YCBookBlog/packages/common_core/build_min/CMakeFiles/edit_cache.dir
 /Users/ugit/CoSpec/src/YCBookBlog/packages/common_core/build_min/CMakeFiles/rebuild_cache.dir
