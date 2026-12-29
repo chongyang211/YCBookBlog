@@ -203,6 +203,14 @@ YC_TEST(bus, concurrent_publish_and_subscribe) {
   YC_EXPECT_EQ(yc_bus_subscriber_count(b, "c.x"), 0);
   yc_bus_destroy(b);
 }
+#else
+YC_TEST(bus, post_without_delivery_executor_is_unsupported) {
+  yc_bus* b = make_bus();
+  YC_ASSERT_TRUE(b != nullptr);
+  YC_EXPECT_EQ(yc_bus_post(b, "x", nullptr, 0), YC_E_UNSUPPORTED);
+  YC_EXPECT_EQ(yc_bus_publish(b, "x", nullptr, 0), 0);
+  yc_bus_destroy(b);
+}
 #endif
 
 YC_TEST(bus, cleanup_called_once_on_unsubscribe_and_destroy) {

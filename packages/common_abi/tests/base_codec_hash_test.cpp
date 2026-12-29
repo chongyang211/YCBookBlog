@@ -44,7 +44,11 @@ std::string digest_hex(int algo, const std::string& s) {
 YC_TEST(base, version) {
   YC_EXPECT_EQ(yc_abi_version() >> 16, static_cast<uint32_t>(YC_ABI_VERSION_MAJOR));
   YC_EXPECT_TRUE(std::strstr(yc_version_string(), "yc_common ") != nullptr);
+#ifdef YC_TEST_NO_THREADS
+  YC_EXPECT_EQ(yc_has_feature("threads"), 0);
+#else
   YC_EXPECT_EQ(yc_has_feature("threads"), 1);
+#endif
   YC_EXPECT_EQ(yc_has_feature("nope"), 0);
   YC_EXPECT_EQ(yc_has_feature(nullptr), 0);
 }

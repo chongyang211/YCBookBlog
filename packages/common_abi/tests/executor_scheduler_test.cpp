@@ -44,6 +44,7 @@ void YC_CALL free_order(void* u) { delete static_cast<OrderItem*>(u); }
 
 }  // namespace
 
+#ifndef YC_TEST_NO_THREADS  // 依赖后台线程的执行器用例
 YC_TEST(executor, serial_preserves_order) {
   yc_executor* ex = make_exec(YC_EXECUTOR_SERIAL);
   YC_ASSERT_TRUE(ex != nullptr);
@@ -168,6 +169,8 @@ YC_TEST(executor, destroy_from_own_task_is_safe) {
   YC_EXPECT_TRUE(wait_until([&] { return state.load() == 1; }));
 }
 
+#endif  // YC_TEST_NO_THREADS
+
 YC_TEST(executor, max_queue_and_invalid) {
   yc_executor* ex = make_exec(YC_EXECUTOR_MANUAL, 0, 2);
   Counter c;
@@ -205,12 +208,36 @@ YC_TEST(executor, manual_driven_by_host) {
   std::this_thread::sleep_for(std::chrono::milliseconds(due + 5));
   YC_EXPECT_EQ(yc_executor_run_pending(ex, 0), 1);
   YC_EXPECT_EQ(c.n.load(), 2);
+#ifndef YC_TEST_NO_THREADS
   yc_executor* serial = make_exec(YC_EXECUTOR_SERIAL);
   YC_EXPECT_EQ(yc_executor_run_pending(serial, 0), YC_E_STATE);
   yc_executor_destroy(serial, 1);
+#endif
   yc_executor_destroy(ex, 1);
 }
 
+#ifdef YC_TEST_NO_THREADS
+// 无线程构建：线程型执行器与调度器返回 UNSUPPORTED，MANUAL 照常可用
+YC_TEST(executor, threads_disabled_returns_unsupported) {
+  yc_executor_config cfg;
+  yc_executor_config_init(&cfg);
+  yc_executor* ex = nullptr;
+  cfg.kind = YC_EXECUTOR_SERIAL;
+  YC_EXPECT_EQ(yc_executor_create(&cfg, &ex), YC_E_UNSUPPORTED);
+  cfg.kind = YC_EXECUTOR_POOL;
+  YC_EXPECT_EQ(yc_executor_create(&cfg, &ex), YC_E_UNSUPPORTED);
+  YC_EXPECT_TRUE(ex == nullptr);
+  cfg.kind = YC_EXECUTOR_MANUAL;
+  YC_EXPECT_EQ(yc_executor_create(&cfg, &ex), YC_OK);
+  yc_executor_destroy(ex, 1);
+}
+
+YC_TEST(scheduler, threads_disabled_returns_unsupported) {
+  yc_scheduler* s = nullptr;
+  YC_EXPECT_EQ(yc_scheduler_create(&s), YC_E_UNSUPPORTED);
+  YC_EXPECT_TRUE(s == nullptr);
+}
+#else
 YC_TEST(scheduler, periodic_runs_and_stats) {
   yc_scheduler* s = nullptr;
   YC_ASSERT_EQ(yc_scheduler_create(&s), YC_OK);
@@ -367,3 +394,4 @@ YC_TEST(scheduler, on_external_executor) {
   yc_scheduler_destroy(s);
   yc_executor_destroy(ex, 0);  // 丢弃排队中的执行，不能访问已销毁的调度器
 }
+#endif  // YC_TEST_NO_THREADS
