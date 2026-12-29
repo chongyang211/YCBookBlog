@@ -9,7 +9,6 @@ import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getNative } from './native/bindings';
-import { MpFormatName, MpFormat } from '@shared/types';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -68,11 +67,10 @@ ipcMain.handle('app:getVersion', () => {
 
 ipcMain.handle('native:probe', (_e, filePath: string) => {
   try {
-    const code = getNative().probe(filePath);
-    const key = (code in MpFormatName ? code : MpFormat.Unknown) as MpFormat;
-    return { code, format: MpFormatName[key] };
+    // 格式名由库给出（yc_media_format_name），应用侧不再维护枚举表
+    return { format: getNative().probe(filePath) ?? 'unknown' };
   } catch (e: any) {
-    return { code: 0, format: 'error', error: e.message };
+    return { format: 'error', error: e.message };
   }
 });
 
@@ -80,15 +78,15 @@ ipcMain.handle('native:readMetadata', (_e, filePath: string) => {
   try {
     const m = getNative().readMetadata(filePath);
     if (!m) {
-      return { ok: false, reason: 'metadata_read failed（可能未启用 TagLib，见 README）' };
+      return { ok: false, reason: `metadata_read failed: ${getNative().lastError()}` };
     }
     return {
       ok: true,
       title:        m.title  ?? path.basename(filePath),
       artist:       m.artist ?? undefined,
       album:        m.album  ?? undefined,
-      durationMs:   m.duration_ms,
-      bitrateKbps:  m.bitrate_kbps,
+      durationMs:   m.durationMs,
+      bitrateKbps:  m.bitrateKbps,
     };
   } catch (e: any) {
     return { ok: false, reason: e.message };

@@ -211,6 +211,26 @@ static void case_8_1_7() {
 static void case_8_1_9() {
     std::cout << "\n===== 8.1.9 综合案例：指针声明初始化与基本操作 =====\n";
     using namespace std;
+    // 1.指针初始化
+    int a = 42;
+    int *p1 = &a;    // 指针变量，p1 存储的是 a 的地址
+    int *p2 = nullptr;    // 空指针
+    cout << "=== 指针基础 ===" << endl;
+    cout << "a的值: " << a << endl;
+    cout << "a的地址: " << &a << endl;
+    cout << "p1存储的地址: " << p1 << endl;
+    cout << "p1指向的值: " << *p1 << endl;
+    cout << "p2存储的地址: " << p2 << endl;          // 空指针 这里地址是0
+    // cout << "p2指向的值: " << *p2 << endl;       // zsh: segmentation fault
+
+    //2.通过指针修改值
+
+}
+
+// ---------- 8.1.9 综合案例：指针的声明、初始化与基本操作 ----------
+void case_8_1_91() {
+    std::cout << "\n===== 8.1.9 综合案例：指针声明初始化与基本操作 =====\n";
+    using namespace std;
     // 1. 指针的声明和初始化
     int a = 42;        // 普通 int 变量：存的是值
     int* p1 = &a;      // 指针变量：存的是 a 的地址

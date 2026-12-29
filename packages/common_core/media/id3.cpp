@@ -93,7 +93,7 @@ void HandleApic(const uint8_t* body, size_t len, bool v22, bool with_cover, Medi
     // PIC：enc fmt(3) type desc<term>
     const uint8_t* fmt = body + 1;
     info->cover_mime = std::memcmp(fmt, "PNG", 3) == 0 ? "image/png" : "image/jpeg";
-    p = 5;
+    p = 4;  // 图片类型占一字节
   } else {
     size_t e = p;
     while (e < len && body[e] != 0) ++e;
@@ -351,7 +351,7 @@ Status ReadAac(FileReader& reader, MediaInfo* out) {
   // ADTS 固定头：采样率索引 4 位、声道配置 3 位
   static const int kRates[] = {96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050,
                                16000, 12000, 11025, 8000, 7350};
-  const int sri = ((h[2] >> 3) & 0x0F);
+  const int sri = (h[2] >> 2) & 0x0F;
   const int channel_cfg = ((h[2] & 0x01) << 2) | ((h[3] >> 6) & 0x03);
   if (sri < 13) out->sample_rate = kRates[sri];
   if (channel_cfg >= 1 && channel_cfg <= 7) out->channels = channel_cfg;

@@ -203,9 +203,9 @@ inline int32_t ParseNumber(const std::string& s) {
   return i == 0 ? 0 : v;
 }
 
-// 把目标字符串赋值（仅当来源非空）
+// 目标为空时才补上来源（优先级靠调用顺序保证：先读的来源优先）
 inline void SetIfNotEmpty(std::string* dst, const std::string& src) {
-  if (!src.empty()) *dst = src;
+  if (dst->empty()) *dst = src;
 }
 
 // 标准流派（ID3v1 / MP4 gnre 共用），序号 0–191

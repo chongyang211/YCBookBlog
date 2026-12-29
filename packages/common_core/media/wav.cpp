@@ -1,4 +1,5 @@
 // media/wav.cpp —— WAV：fmt（采样率 / 声道 / 码率）、data 时长、LIST/INFO 标签
+// 块结构：id(4) size(4 LE，只含数据本身) payload
 #include <algorithm>
 #include <cstring>
 #include <string>
@@ -11,6 +12,22 @@ namespace media {
 namespace detail {
 
 namespace {
+
+// 四个可打印 ASCII 字符：像是一个块标识而不是填充字节
+bool LooksLikeId(const uint8_t* p) {
+  for (int i = 0; i < 4; ++i) {
+    const uint8_t c = p[i];
+    if (!(c == ' ' || (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))) return false;
+  }
+  return true;
+}
+
+// 块的下一位置：奇数长度按规范补一个字节，个别写入器不补，按实际内容判断
+size_t NextChunk(size_t pos, size_t size, const uint8_t* p, size_t n) {  // 用于 LIST/INFO 子块
+  size_t next = pos + 8 + size;
+  if ((size & 1) && next < n && !LooksLikeId(p + next)) ++next;
+  return next;
+}
 
 void HandleInfo(const uint8_t* p, size_t n, MediaInfo* out) {
   size_t pos = 0;
@@ -26,7 +43,7 @@ void HandleInfo(const uint8_t* p, size_t n, MediaInfo* out) {
     else if (HasTag(p + pos, "IGNR")) SetIfNotEmpty(&out->genre, s);
     else if (HasTag(p + pos, "ICRD")) out->year = ParseYear(s);
     else if (HasTag(p + pos, "ITRK") || HasTag(p + pos, "ITRN")) out->track = ParseNumber(s);
-    pos += 8 + size + (size & 1);  // 奇数长度补一个填充字节
+    pos = NextChunk(pos, size, p, n);
   }
 }
 
@@ -54,7 +71,12 @@ Status ReadWav(FileReader& reader, MediaInfo* out) {
       const std::vector<uint8_t> b = reader.Read(body, static_cast<size_t>(std::min<size_t>(size, 1024 * 1024)));
       if (b.size() > 4 && HasTag(b.data(), "INFO")) HandleInfo(b.data() + 4, b.size() - 4, out);
     }
-    pos = body + size + (size & 1);
+    int64_t next = body + size;
+    if (size & 1) {
+      const std::vector<uint8_t> peek = reader.Read(next, 4);
+      if (peek.size() == 4 && !LooksLikeId(peek.data())) ++next;  // 填充字节
+    }
+    pos = next;
   }
   if (data_bytes >= 0 && byte_rate > 0) out->duration_ms = data_bytes * 1000 / byte_rate;
   return Status::Ok();

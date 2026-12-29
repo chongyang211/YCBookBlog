@@ -5,13 +5,13 @@
 
 ```text
 宿主（任意语言）
-   │  只依赖 include/yc/*.h（C11）与 83 个导出符号
+   │  只依赖 include/yc/*.h（C11）与 103 个导出符号
    ▼
 packages/common_abi   C ABI 薄转换：参数校验 → struct_size 协商 → 调 core → Status 转错误码 → 输出拷贝
    │  以 OBJECT 库方式编入，产物仍是单个 yc_common 动态库 / 静态库
    ▼
 packages/common_core  C++17 实现：common::codec / digest / Executor / KvStore / JobScheduler /
-                      TopicBus / ByteCache、clog::LogEngine（原有 thread / network / Logger 等模块不变）
+                      TopicBus / ByteCache、clog::LogEngine、common::net::HttpClient、common::media
 ```
 
 ## 模块一览
@@ -27,8 +27,14 @@ packages/common_core  C++17 实现：common::codec / digest / Executor / KvStore
 | `yc_bus.h` | 主题事件总线，`*` 一段 / `#` 多段通配，同步 publish、异步 post | `common::TopicBus` |
 | `yc_cache.h` | LRU + TTL 字节缓存，淘汰回调，带 CRC32 的二进制存盘 | `common::ByteCache` |
 | `yc_kv.h` | 持久化键值存储（追加日志 + CRC32、崩溃尾部截断、自动整理） | `common::KvStore` |
+| `yc_net.h` | HTTP 请求编排：base_url、默认头、Bearer、幂等重试（指数退避 + 抖动）、超时、取消；传输层由宿主注入，库本身不做网络 I/O | `common::net::HttpClient` |
+| `yc_media.h` | 格式嗅探（MP3 / FLAC / MP4 / Ogg / Opus / WAV / AAC / 常见视频容器）、标签与封面、时长，LRC 解析与定位；全部手写解析，不依赖 TagLib | `common::media` |
 | `yc_common.h` | 总头：包含以上全部 | — |
 | `yc_common.hpp` | 可选 header-only C++17 包装（RAII、`std::function` 回调、`yc::Status`），不进入导出面 | — |
+| `bindings/typescript/yc_common.ts` | Node / Electron 主进程的 koffi 绑定（`loadYcCommon(koffi, lib)`），不依赖本目录的 node_modules | — |
+
+`yc_net.h` / `yc_media.h` 为 P2 追加，对应导出 20 个（net 8、media 12），合计 103 个。
+media 由 `YC_WITH_MEDIA` 控制，关闭后函数仍可链接但返回 `YC_E_UNSUPPORTED`，可先用 `yc_has_feature("media")` 判断。
 
 接口约定（返回值、结构体演进、内存所有权、字符串、线程、异常、构建裁剪）集中写在
 `include/yc/yc_types.h` 文件头的「ABI 总则」，各模块头文件只写例外。
@@ -41,12 +47,14 @@ cmake --build packages/common_abi/build -j
 ctest --test-dir packages/common_abi/build --output-on-failure
 ```
 
-只引入 core 的无第三方依赖模块（json / network / 示例自动关闭），无需联网下载依赖。
+只引入 core 的无第三方依赖模块（json / network / 示例自动关闭），无需联网下载依赖；media 默认开启。
 
 | 选项 | 默认 | 说明 |
 |---|---|---|
 | `YC_BUILD_SHARED` / `YC_BUILD_STATIC` | ON / ON（wasm 下 shared 默认 OFF） | 动态库 `yc_common` / 静态库 `yc_common_static` |
 | `YC_WITH_THREADS` | ON（wasm 下 OFF） | 同步传给 core 的 `COMMON_WITH_THREADS`；关闭后执行器只支持 MANUAL，调度器返回 `YC_E_UNSUPPORTED`，日志强制同步 |
+| `YC_WITH_MEDIA` | ON | 同步传给 core 的 `COMMON_WITH_MEDIA`；关闭后 `yc_media_*` / `yc_lrc_*` 返回 `YC_E_UNSUPPORTED` |
+| `YC_WITH_CURL` | OFF | 用 libcurl 提供内置 HTTP 传输层（否则传输层全部由宿主注入） |
 | `YC_SANITIZE` | 空 | `address` / `thread` / `undefined`，同时作用于 core 模块 |
 | `YC_WERROR` | 顶层构建 ON | 警告即错误（同时作用于 core 模块） |
 | `YC_BUILD_TESTS` / `YC_BUILD_EXAMPLES` / `YC_INSTALL` | 顶层构建 ON | 测试、C 示例、安装规则 |
@@ -89,9 +97,24 @@ int main(void) {
 }
 ```
 
+Node / Electron 主进程（koffi FFI，无需编译）：
+
+```ts
+import koffi from 'koffi';
+import { loadYcCommon } from '<packages/common_abi>/bindings/typescript/yc_common';
+
+const yc = loadYcCommon(koffi, koffi.load('/abs/path/libyc_common.dylib'));  // 加载时即校验 ABI major
+yc.media.probeFile('/music/a.mp3');   // 'mp3'
+yc.media.readInfo('/music/a.mp3');    // { title, artist, album, durationMs, cover, ... }
+yc.media.parseLrc('[00:01.00]hello'); // [{ timeMs: 1000, text: 'hello', translation: null }]
+```
+
+字符串与内存的释放在绑定内部闭合，调用方拿到的都是普通 JS 值。Electron 工程的接入脚本见
+`packages/app_palyer/mini-player-electron/scripts/fetch-native.cjs`。
+
 ## ABI 稳定性
 
-- 导出白名单唯一来源：`abi/yc_common.symbols`（当前 83 个）。`abi/gen_exports.py` 生成
+- 导出白名单唯一来源：`abi/yc_common.symbols`（当前 103 个）。`abi/gen_exports.py` 生成
   `.exp`（macOS）/ `.ld`（Linux、Android）/ `.def`（Windows），`--check` 校验四者一致；
   core 的 C++ 符号不导出。
 - 动态库 `SOVERSION` = ABI 主版本；产物不含构建机绝对路径（`-ffile-prefix-map`）。
@@ -100,7 +123,7 @@ int main(void) {
 
 ## 测试矩阵
 
-`tests/` 为单一可执行文件（按模块注册为 10 个 ctest 套件）+ 纯 C11 严格模式编译烟雾。
+`tests/` 为单一可执行文件（按模块注册为 13 个 ctest 套件）+ 纯 C11 严格模式编译烟雾。
 测试优先链接动态库，同时验证导出白名单没有遗漏。发布前跑：
 
 | 构建 | 命令要点 |
@@ -109,5 +132,6 @@ int main(void) {
 | Release | `-DCMAKE_BUILD_TYPE=Release` |
 | 无线程 | `-DYC_WITH_THREADS=OFF`（依赖后台线程的用例由 `YC_TEST_NO_THREADS` 跳过） |
 | 仅静态库 | `-DYC_BUILD_SHARED=OFF` |
+| 关闭媒体模块 | `-DYC_WITH_MEDIA=OFF`（媒体用例跳过，另验证关闭时返回 `YC_E_UNSUPPORTED`） |
 
 变更记录见 `CHANGELOG.md`。

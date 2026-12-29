@@ -40,30 +40,11 @@ export interface PlayerState {
   rotationDeg: 0 | 90 | 180 | 270;
 }
 
-// native 层探测到的格式（对应 mp_native.h MpFormat enum）
-export enum MpFormat {
-  Unknown = 0,
-  Mp3, Flac, M4a, Wav, Ogg,
-  Mp4, Mkv, Mov, Webm,
-}
-
-export const MpFormatName: Record<MpFormat, string> = {
-  [MpFormat.Unknown]: 'unknown',
-  [MpFormat.Mp3]: 'mp3',
-  [MpFormat.Flac]: 'flac',
-  [MpFormat.M4a]: 'm4a',
-  [MpFormat.Wav]: 'wav',
-  [MpFormat.Ogg]: 'ogg',
-  [MpFormat.Mp4]: 'mp4',
-  [MpFormat.Mkv]: 'mkv',
-  [MpFormat.Mov]: 'mov',
-  [MpFormat.Webm]: 'webm',
-};
-
 // IPC 通道契约（main ↔ renderer）
 export interface Api {
   getVersion(): Promise<{ app: string; electron: string; node: string; native: string }>;
-  probeFile(path: string): Promise<{ format: string; code: number }>;
+  /** format 为库给出的格式短名（如 'mp3'），不认识为 'unknown' */
+  probeFile(path: string): Promise<{ format: string }>;
   readMetadata(path: string): Promise<{
     ok: boolean;
     reason?: string;

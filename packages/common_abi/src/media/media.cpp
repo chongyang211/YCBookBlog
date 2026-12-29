@@ -81,6 +81,8 @@ YC_API int32_t YC_CALL yc_media_probe_bytes(const void* head, size_t size, int32
   return guarded("yc_media_probe_bytes", [&]() -> int32_t {
     if (!out_format) return set_error(YC_E_INVALID_ARG, "yc_media_probe_bytes: out_format is NULL");
     *out_format = YC_MEDIA_UNKNOWN;
+    (void)head;
+    (void)size;
 #if YC_HAS_MEDIA
     const auto* p = static_cast<const uint8_t*>(head);
     *out_format = static_cast<int32_t>(common::media::Sniff(p, size));
@@ -114,6 +116,7 @@ YC_API int32_t YC_CALL yc_media_read_info(const char* path, int32_t with_cover, 
     if (!out) return set_error(YC_E_INVALID_ARG, "yc_media_read_info: out is NULL");
     *out = nullptr;
     if (!path) return set_error(YC_E_INVALID_ARG, "yc_media_read_info: path is NULL");
+    (void)with_cover;
 #if YC_HAS_MEDIA
     MediaInfo info;
     const int32_t rc = from_status(common::media::ReadMediaInfo(path, with_cover != 0, &info), "yc_media_read_info");
@@ -165,6 +168,8 @@ YC_API int32_t YC_CALL yc_lrc_parse(const char* text, size_t len, yc_lrc** out) 
   return guarded("yc_lrc_parse", [&]() -> int32_t {
     if (!out) return set_error(YC_E_INVALID_ARG, "yc_lrc_parse: out is NULL");
     *out = nullptr;
+    (void)text;
+    (void)len;
 #if YC_HAS_MEDIA
     auto h = std::make_unique<yc_lrc>();
     const int32_t rc = from_status(Lrc::Parse(as_view(text, resolve_len(text, len)), &h->lrc), "yc_lrc_parse");

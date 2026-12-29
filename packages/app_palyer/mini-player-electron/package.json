@@ -1,7 +1,7 @@
 {
   "name": "mini-player-electron",
   "version": "0.1.0",
-  "description": "MiniPlayer Electron desktop · React + TypeScript + 自写 C++ 共享库（koffi FFI） · Linux/macOS/Windows 三端一体",
+  "description": "MiniPlayer Electron desktop · React + TypeScript + yc_common 共享库（koffi FFI） · Linux/macOS/Windows 三端一体",
   "author": {
     "name": "杨充",
     "url": "https://yccoding.com/"
@@ -24,9 +24,8 @@
     "prepare:native:universal": "node scripts/fetch-native.cjs --universal",
     "prepare:native:all": "node scripts/fetch-native.cjs --all",
     "native:build": "node scripts/build-native.cjs",
-    "native:multi": "node ../mp-native/scripts/build.cjs multi",
     "native:clean": "node scripts/build-native.cjs --clean",
-    "smoke": "node scripts/smoke-test.cjs",
+    "smoke": "node scripts/smoke-test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "dist": "node scripts/fetch-native.cjs && pnpm build && electron-builder",
     "dist:linux": "node scripts/fetch-native.cjs && pnpm build && electron-builder --linux",

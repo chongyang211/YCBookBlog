@@ -8,7 +8,7 @@ out/
 dist/
 
 # 平台原生库最终存放位置（由 scripts/fetch-native.cjs / build-native.cjs 填充；
-# mp-native 库工程已拆分至同级 ../mp-native，其产物经 fetch-native 接入）
+# 库源码在 packages/common_abi，经 fetch-native 构建或复制接入）
 resources/native/*.so
 resources/native/*.dylib
 resources/native/*.dll

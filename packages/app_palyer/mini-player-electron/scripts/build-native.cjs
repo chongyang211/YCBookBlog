@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 /*
- * scripts/build-native.cjs —— 跨平台 CMake 构建脚本
+ * scripts/build-native.cjs —— 构建 yc_common 共享库（供本应用使用）
  *
  * 用法：
- *   node scripts/build-native.cjs            # 构建
- *   node scripts/build-native.cjs --clean    # 清理
- *   node scripts/build-native.cjs --taglib   # 启用 TagLib（需系统已装）
- *   node scripts/build-native.cjs --sysmedia # 启用系统媒体控制
+ *   node scripts/build-native.cjs               # 构建当前平台
+ *   node scripts/build-native.cjs --universal   # darwin：构建 arm64 + x86_64 合并的 fat dylib
+ *   node scripts/build-native.cjs --clean       # 清理构建目录与 resources/native 下的产物
  *
- * 产物位置：resources/native/{libmp_native.so | libmp_native.dylib | mp_native.dll}
+ * 产物位置：resources/native/{libyc_common.so | libyc_common.dylib | yc_common.dll}
+ *
+ * 环境变量：
+ *   YC_COMMON_DIR        common_abi 工程根目录（默认 ../../common_abi，即 packages/common_abi）
+ *   YC_COMMON_BUILD_DIR  构建目录（默认 <YC_COMMON_DIR>/build/electron，universal 用 build/electron-universal）
  */
 
 const { spawnSync } = require('node:child_process');
@@ -16,41 +19,43 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 
-const ROOT       = path.resolve(__dirname, '..');
-// 独立库工程位置：默认取同级 ../mp-native，可用环境变量 MP_NATIVE_DIR 覆盖
-// （库将来迁去独立仓库时，只需设置该变量，应用侧零改动）
-const NATIVE_DIR = process.env.MP_NATIVE_DIR || path.resolve(ROOT, '..', 'mp-native');
-const BUILD_DIR  = path.join(NATIVE_DIR, 'out', 'build');
-const OUT_DIR    = path.join(ROOT, 'resources', 'native');
+const ROOT     = path.resolve(__dirname, '..');
+const ABI_DIR  = process.env.YC_COMMON_DIR || path.resolve(ROOT, '..', '..', 'common_abi');
+const OUT_DIR  = path.join(ROOT, 'resources', 'native');
+const LIBNAME =
+  process.platform === 'win32'  ? 'yc_common.dll'
+  : process.platform === 'darwin' ? 'libyc_common.dylib'
+  : 'libyc_common.so';
 
-if (!fs.existsSync(path.join(NATIVE_DIR, 'CMakeLists.txt'))) {
-  console.error(`[build-native] 未找到库工程: ${NATIVE_DIR}`);
-  console.error(`  默认约定与 Electron 工程同级（code/App/mp-native），`);
-  console.error(`  或设置环境变量 MP_NATIVE_DIR 指向 mp-native 工程根。`);
+if (!fs.existsSync(path.join(ABI_DIR, 'CMakeLists.txt'))) {
+  console.error(`[build-native] 未找到 common_abi 工程: ${ABI_DIR}`);
+  console.error('  默认约定为 packages/common_abi，或设置环境变量 YC_COMMON_DIR 指向工程根。');
   process.exit(1);
 }
 
 const argv = process.argv.slice(2);
-const WANT_CLEAN    = argv.includes('--clean');
-const WANT_TAGLIB   = argv.includes('--taglib');
-const WANT_SYSMEDIA = argv.includes('--sysmedia');
+const WANT_CLEAN     = argv.includes('--clean');
+const WANT_UNIVERSAL = argv.includes('--universal');
+const isWin = process.platform === 'win32';
 
-function run(cmd, args, opts = {}) {
+function buildDir(universal) {
+  if (process.env.YC_COMMON_BUILD_DIR) return process.env.YC_COMMON_BUILD_DIR;
+  return path.join(ABI_DIR, 'build', universal ? 'electron-universal' : 'electron');
+}
+
+function run(cmd, args, cwd) {
   console.log(`\n$ ${cmd} ${args.join(' ')}`);
-  const r = spawnSync(cmd, args, { stdio: 'inherit', cwd: NATIVE_DIR, ...opts });
+  const r = spawnSync(cmd, args, { stdio: 'inherit', cwd });
   if (r.status !== 0) {
     console.error(`\n✗ Command failed with exit code ${r.status}`);
     process.exit(r.status ?? 1);
   }
 }
 
-function ensureDir(p) {
-  fs.mkdirSync(p, { recursive: true });
-}
-
 if (WANT_CLEAN) {
-  console.log('[clean] 删除 native/build 与 resources/native 产物');
-  fs.rmSync(BUILD_DIR, { recursive: true, force: true });
+  for (const d of [buildDir(false), buildDir(true)]) {
+    if (fs.existsSync(d)) fs.rmSync(d, { recursive: true, force: true });
+  }
   if (fs.existsSync(OUT_DIR)) {
     for (const f of fs.readdirSync(OUT_DIR)) {
       if (/\.(so|dylib|dll|lib|exp|pdb)$/.test(f)) {
@@ -58,25 +63,30 @@ if (WANT_CLEAN) {
       }
     }
   }
-  console.log('✓ cleaned');
+  console.log('[build-native] ✓ cleaned');
   process.exit(0);
 }
 
-ensureDir(OUT_DIR);
-ensureDir(BUILD_DIR);
+if (WANT_UNIVERSAL && process.platform !== 'darwin') {
+  console.error('[build-native] --universal 仅 darwin 支持');
+  process.exit(1);
+}
 
-const isWin = process.platform === 'win32';
+const BUILD_DIR = buildDir(WANT_UNIVERSAL);
+fs.mkdirSync(BUILD_DIR, { recursive: true });
 
 // --- Configure ---
+// 只构建应用需要的共享库：关掉静态库 / 测试 / 示例 / 安装规则，媒体模块必须开启。
 const cmakeArgs = [
-  '-B', BUILD_DIR, '-S', '.',
-  // 嵌入模式：产物直出本工程 resources/native（路径由库工程的 CMakeLists 接收）
-  `-DMP_EMBED_OUTPUT_DIR=${OUT_DIR}`,
+  '-S', ABI_DIR, '-B', BUILD_DIR,
+  '-DYC_BUILD_SHARED=ON',
+  '-DYC_BUILD_STATIC=OFF',
+  '-DYC_BUILD_TESTS=OFF',
+  '-DYC_BUILD_EXAMPLES=OFF',
+  '-DYC_INSTALL=OFF',
+  '-DYC_WITH_MEDIA=ON',
 ];
-
-if (WANT_TAGLIB)   cmakeArgs.push('-DMP_WITH_TAGLIB=ON');
-if (WANT_SYSMEDIA) cmakeArgs.push('-DMP_WITH_SYSMEDIA=ON');
-
+if (WANT_UNIVERSAL) cmakeArgs.push('-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64');
 if (isWin) {
   // 允许通过环境变量注入 vcpkg
   const toolchain = process.env.VCPKG_ROOT
@@ -89,30 +99,21 @@ if (isWin) {
 } else {
   cmakeArgs.push('-DCMAKE_BUILD_TYPE=Release');
 }
-
-run('cmake', cmakeArgs);
+run('cmake', cmakeArgs, ABI_DIR);
 
 // --- Build ---
 const buildArgs = ['--build', BUILD_DIR, '-j', String(os.cpus().length)];
 if (isWin) buildArgs.push('--config', 'Release');
-run('cmake', buildArgs);
+run('cmake', buildArgs, ABI_DIR);
 
 // --- Verify output ---
-const expected = isWin
-  ? 'mp_native.dll'
-  : process.platform === 'darwin'
-    ? 'libmp_native.dylib'
-    : 'libmp_native.so';
-
-const outPath = path.join(OUT_DIR, expected);
-if (!fs.existsSync(outPath)) {
-  console.error(`\n✗ 预期产物未生成: ${outPath}`);
-  console.error('  请检查 CMake 输出；若产物在其他位置可能需要调整 CMakeLists.txt 的 LIBRARY_OUTPUT_DIRECTORY');
+const built = path.join(BUILD_DIR, LIBNAME);
+if (!fs.existsSync(built)) {
+  console.error(`\n✗ 预期产物未生成: ${built}`);
   process.exit(1);
 }
-
-const stat = fs.statSync(outPath);
-console.log(`\n✓ Native library built successfully`);
-console.log(`  Path: ${outPath}`);
+const stat = fs.statSync(built);
+console.log(`\n✓ yc_common built`);
+console.log(`  Path: ${built}`);
 console.log(`  Size: ${(stat.size / 1024).toFixed(1)} KB`);
-console.log(`\n下一步：pnpm smoke   # 加载并调用 mp_version() 验证`);
+console.log(`\n下一步：node scripts/fetch-native.cjs   # 复制到 resources/native/`);

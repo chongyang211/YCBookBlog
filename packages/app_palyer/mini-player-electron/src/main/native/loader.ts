@@ -1,4 +1,4 @@
-// src/main/native/loader.ts —— 按平台解析 mp_native 共享库路径
+// src/main/native/loader.ts —— 按平台解析 yc_common 共享库路径
 //
 // 查找优先级（两处命中任意一个即可）：
 //   1. resources/native/<platform-arch>/<lib>   ← multi/ 多平台布局
@@ -27,9 +27,9 @@ export function nativeLibDir(): string {
 
 export function nativeLibName(): string {
   switch (process.platform) {
-    case 'win32':  return 'mp_native.dll';
-    case 'darwin': return 'libmp_native.dylib';
-    default:       return 'libmp_native.so';   // linux / freebsd 等
+    case 'win32':  return 'yc_common.dll';
+    case 'darwin': return 'libyc_common.dylib';
+    default:       return 'libyc_common.so';   // linux / freebsd 等
   }
 }
 
@@ -61,7 +61,7 @@ export function ensureNativeLibExists(): string {
     if (fs.existsSync(p)) return p;
   }
   throw new Error(
-    `[mp_native] Shared library not found. 查找过:\n` +
+    `[yc_common] Shared library not found. 查找过:\n` +
     candidates.map((c) => `  - ${c}`).join('\n') +
     `\n请先运行 'pnpm prepare:native'（优先取 native/multi/ 产物，缺失时回退源码构建）。`
   );

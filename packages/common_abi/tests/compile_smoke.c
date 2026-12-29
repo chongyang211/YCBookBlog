@@ -27,6 +27,32 @@ int main(void) {
   if (yc_bus_publish(bus, "smoke.c", NULL, 0) != 1 || hits != 1) return 4;
   yc_bus_destroy(bus);
 
+  /* net：C 宿主也能声明传输层并创建客户端 */
+  yc_http_transport transport;
+  memset(&transport, 0, sizeof(transport));
+  transport.struct_size = (uint32_t)sizeof(transport);
+  yc_http_client_config hcfg;
+  yc_http_client_config_init(&hcfg);
+  yc_http_request hreq;
+  yc_http_request_init(&hreq);
+  hcfg.transport = &transport;
+  yc_http_client* hc = NULL;
+  if (yc_http_client_create(&hcfg, &hc) != YC_E_INVALID_ARG) return 5; /* 缺 send/cancel */
+
+  /* media：嗅探与歌词 */
+  if (yc_has_feature("media")) {
+    int32_t fmt = -1;
+    const unsigned char flac[] = {'f', 'L', 'a', 'C', 0, 0, 0, 0};
+    if (yc_media_probe_bytes(flac, sizeof(flac), &fmt) != YC_OK || fmt != YC_MEDIA_FLAC) return 6;
+    yc_lrc* lrc = NULL;
+    if (yc_lrc_parse("[00:01.00]hi", YC_NUL_TERMINATED, &lrc) != YC_OK) return 7;
+    if (yc_lrc_count(lrc) != 1 || yc_lrc_index_at(lrc, 1000) != 0) return 8;
+    yc_lrc_free(lrc);
+  } else {
+    int32_t fmt = -1;
+    if (yc_media_probe_bytes("fLaC", 4, &fmt) != YC_E_UNSUPPORTED || fmt != YC_MEDIA_UNKNOWN) return 9;
+  }
+
   printf("%s c11 smoke ok\n", yc_version_string());
   return 0;
 }

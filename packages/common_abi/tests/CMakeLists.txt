@@ -18,6 +18,8 @@ set(YC_TEST_SOURCES
   bus_test.cpp
   cache_test.cpp
   kv_test.cpp
+  net_test.cpp
+  media_test.cpp
   log_test.cpp
   cpp_wrapper_test.cpp
 )
@@ -49,7 +51,7 @@ if(WIN32 AND TARGET yc_common)
     COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:yc_common> $<TARGET_FILE_DIR:yc_common_tests>)
 endif()
 
-foreach(_suite base codec hash executor scheduler bus cache kv log cpp)
+foreach(_suite base codec hash executor scheduler bus cache kv net media log cpp)
   add_test(NAME yc.${_suite} COMMAND yc_common_tests "${_suite}.")
   set_tests_properties(yc.${_suite} PROPERTIES TIMEOUT 120)
 endforeach()

@@ -1,8 +1,8 @@
 // src/renderer/App.tsx —— v0.1 MVP 页面
 //
 // 这个页面是**阶段① + 阶段② 的最小闭环**：
-//   1. 启动时显示版本信息（证明 FFI 加载成功 → mp_version 可被调）
-//   2. "选择文件"→ 通过 IPC 调 C++ 做文件头嗅探（mp_probe）→ 回显格式
+//   1. 启动时显示版本信息（证明 FFI 加载成功 → yc_version_string 可被调）
+//   2. "选择文件"→ 通过 IPC 调 C++ 做文件头嗅探（yc_media_probe_file）→ 回显格式
 //   3. 若文件被识别为音频，用 <audio> 直接播放
 //
 // 对应文档 §5 阶段① & 阶段②
@@ -14,7 +14,7 @@ interface VersionInfo { app: string; electron: string; node: string; native: str
 export default function App() {
   const [ver, setVer] = useState<VersionInfo | null>(null);
   const [filePath, setFilePath] = useState<string | null>(null);
-  const [probe, setProbe]       = useState<{ format: string; code: number } | null>(null);
+  const [probe, setProbe]       = useState<{ format: string } | null>(null);
   const [meta, setMeta]         = useState<any>(null);
   const [err, setErr]           = useState<string | null>(null);
 
@@ -43,7 +43,7 @@ export default function App() {
   };
 
   // 音频格式允许直接 <audio> 预览
-  const isPlayable = probe && ['mp3','flac','m4a','wav','ogg'].includes(probe.format);
+  const isPlayable = probe && ['mp3','flac','m4a','wav','ogg','opus','aac'].includes(probe.format);
   const srcUrl     = filePath ? 'file://' + filePath : undefined;
 
   return (
@@ -69,8 +69,8 @@ export default function App() {
             <div className="row"><span className="k">Node</span><span className="v">{ver.node}</span></div>
             <div className="row"><span className="k">C++ native</span><span className="v">{ver.native}</span></div>
             <p className="hint">
-              若 <code>C++ native</code> 字段显示 <code>mp_native 0.1.0</code>，表示 <code>libmp_native.{'{so/dylib/dll}'}</code> 已成功通过 koffi FFI 加载。
-              若显示 <code>error: ...</code>，请执行 <code>pnpm native:build</code> 构建 C++ 共享库。
+              若 <code>C++ native</code> 字段显示 <code>yc_common …</code>，表示 <code>libyc_common.{'{so/dylib/dll}'}</code> 已成功通过 koffi FFI 加载。
+              若显示 <code>error: ...</code>，请执行 <code>pnpm prepare:native</code> 构建并接入 C++ 共享库。
             </p>
           </>
         ) : (
@@ -78,18 +78,18 @@ export default function App() {
         )}
       </section>
 
-      {/* —— 2. 文件探测（调 C++ mp_probe）—— */}
+      {/* —— 2. 文件探测（调 C++ yc_media_probe_file）—— */}
       <section className="panel">
         <h2>② 调 C++ 做文件头嗅探</h2>
         <div className="btn-row">
-          <button onClick={pickAndProbe}>选择文件 → 调 mp_probe</button>
+          <button onClick={pickAndProbe}>选择文件 → 调 yc_media_probe_file</button>
         </div>
         {filePath && (
           <div style={{marginTop: 16}}>
             <div className="row"><span className="k">文件路径</span><span className="v">{filePath}</span></div>
             {probe && (
               <>
-                <div className="row"><span className="k">C++ 嗅探结果</span><span className="v">format = {probe.format} (code={probe.code})</span></div>
+                <div className="row"><span className="k">C++ 嗅探结果</span><span className="v">format = {probe.format}</span></div>
                 {meta?.ok && (
                   <>
                     <div className="row"><span className="k">标题</span><span className="v">{meta.title}</span></div>
@@ -108,8 +108,8 @@ export default function App() {
           </div>
         )}
         <p className="hint">
-          这一步**完全由 C++ 代码**（<code>native/src/probe.cpp</code>）执行——Node.js 把文件路径通过 koffi 传给 C 函数 <code>mp_probe()</code>，
-          C++ 读文件前 16 字节 magic header，返回 <code>MpFormat</code> 枚举值。整个过程不经过 JS 的 fs，演示了"**C++ 作为服务提供者**"的架构。
+          这一步**完全由 C++ 代码**（<code>packages/common_core/media/media_probe.cpp</code>）执行——Node.js 把文件路径通过 koffi 传给 C 函数 <code>yc_media_probe_file()</code>，
+          C++ 读文件头做嗅探，返回格式短名（如 <code>mp3</code>）。整个过程不经过 JS 的 fs，演示了"**C++ 作为服务提供者**"的架构。
         </p>
       </section>
 

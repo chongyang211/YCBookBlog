@@ -80,9 +80,13 @@ target_link_libraries(我的目标 PRIVATE common::eventbus)
 | `common::topic_bus` | `eventbus/topic_bus.h` | `*` / `#` 通配的字节载荷事件总线 |
 | `common::byte_cache` | `cache/byte_cache.h` | LRU + TTL 字节缓存，带 CRC32 的二进制存盘 |
 | `common::kv` | `kv/kv_store.h` | 持久化键值存储（追加日志 + CRC32） |
+| `common::net` | `net/http_client.h` | HTTP 请求编排（base_url、默认头、Bearer、幂等重试、超时、取消）；传输层由宿主注入，本库不含任何网络 I/O |
+| `common::media` | `media/media.h` | 媒体格式嗅探、标签 / 封面 / 时长读取（MP3 / FLAC / MP4 / Ogg / Opus / WAV / AAC 等，手写解析）、LRC 解析与定位（`COMMON_WITH_MEDIA`，默认 ON） |
 
-构建开关（独立构建默认全开，行为与原先一致）：`COMMON_WITH_THREADS`、`COMMON_WITH_JSON`、`COMMON_WITH_NETWORK`、`COMMON_BUILD_EXAMPLES`、`COMMON_OBJECT_LIBS`。只用新增模块时可关闭 json / network，免去 FetchContent：
+构建开关（独立构建默认全开，行为与原先一致）：`COMMON_WITH_THREADS`、`COMMON_WITH_JSON`、`COMMON_WITH_NETWORK`、`COMMON_WITH_MEDIA`、`COMMON_BUILD_EXAMPLES`、`COMMON_OBJECT_LIBS`。只用新增模块时可关闭 json / network，免去 FetchContent：
 
 ```bash
 cmake -S . -B build_min -DCOMMON_WITH_JSON=OFF -DCOMMON_WITH_NETWORK=OFF -DCOMMON_BUILD_EXAMPLES=OFF
 ```
+
+`media` / `net` 不依赖任何第三方库，`examples/media_example.cpp` 演示探测、标签与 LRC 用法。

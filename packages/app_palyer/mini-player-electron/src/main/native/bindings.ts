@@ -1,108 +1,43 @@
-// src/main/native/bindings.ts —— koffi FFI 绑定层
+// src/main/native/bindings.ts —— yc_common 的加载与媒体接口
 //
-// 对应文档 §4.2 FFI 边界设计。此文件是整个工程**最重要的 TS 文件**：
-// 它把 mp_native.h 的 C ABI 翻译成 TypeScript 可调的函数。
+// C ABI 的 koffi 声明统一维护在 packages/common_abi/bindings/typescript/yc_common.ts，
+// 这里只负责：按平台找到共享库 → 加载 → 暴露主进程需要的几个方法。
+// 字符串与内存的释放都在绑定层内部闭合，调用方拿到的全是普通 JS 值。
 
 import koffi from 'koffi';
+import { loadYcCommon, type LrcLine, type MediaInfo } from '../../../../../common_abi/bindings/typescript/yc_common';
 import { ensureNativeLibExists } from './loader';
+
+export type { LrcLine, MediaInfo };
+
+export interface NativeApi {
+  /** 库版本，如 'yc_common 1.0.0 (abi 1.0)' */
+  version(): string;
+  /** 最近一次失败的原因（线程局部，刚返回 null 后读取才有意义） */
+  lastError(): string;
+  /** 按文件头嗅探格式，返回短名如 'mp3'；打不开返回 null */
+  probe(path: string): string | null;
+  /** 读取标签、时长与音频参数；失败返回 null（原因见 lastError） */
+  readMetadata(path: string): MediaInfo | null;
+  parseLrc(text: string): LrcLine[];
+}
 
 // 懒加载：仅在首次调用 getNative() 时真正 load dylib，避免模块导入期崩溃
 let cached: NativeApi | null = null;
-
-export interface NativeMetadata {
-  title: string | null;
-  artist: string | null;
-  album: string | null;
-  duration_ms: number;
-  bitrate_kbps: number;
-  sample_rate: number;
-  channels: number;
-}
-
-export interface NativeApi {
-  version(): string;
-  probe(path: string): number;
-  readMetadata(path: string): NativeMetadata | null;    // null 表示失败
-  parseLrc(text: string): Array<{ timeMs: number; text: string }>;
-}
 
 export function getNative(): NativeApi {
   if (cached) return cached;
 
   const libPath = ensureNativeLibExists();
-  const lib = koffi.load(libPath);
-
-  // —— 结构体：MpMetadata（对应 mp_native.h）——
-  // koffi 要求字段顺序与 C struct 完全一致
-  const MpMetadata = koffi.struct('MpMetadata', {
-    title:        'string',
-    artist:       'string',
-    album:        'string',
-    duration_ms:  'int32',
-    bitrate_kbps: 'int32',
-    sample_rate:  'int32',
-    channels:     'int32',
-  });
-
-  // —— 结构体：MpLrcLine ——
-  const MpLrcLine = koffi.struct('MpLrcLine', {
-    time_ms: 'int64',
-    text:    'string',
-  });
-
-  // —— 函数绑定 ——
-  const fn = {
-    mp_version:         lib.func('mp_version', 'string', []),
-    mp_probe:           lib.func('mp_probe',   'int',    ['string']),
-
-    mp_metadata_read:    lib.func('mp_metadata_read',
-                                   'int', ['string', koffi.out(koffi.pointer(MpMetadata))]),
-    mp_metadata_release: lib.func('mp_metadata_release',
-                                   'void', [koffi.pointer(MpMetadata)]),
-
-    mp_lrc_parse:   lib.func('mp_lrc_parse',
-                              'int', ['string', 'size_t', koffi.out(koffi.pointer(koffi.pointer(MpLrcLine)))]),
-    mp_lrc_release: lib.func('mp_lrc_release', 'void', [koffi.pointer(MpLrcLine)]),
-  };
+  const yc = loadYcCommon(koffi, koffi.load(libPath));
 
   cached = {
-    version: () => fn.mp_version(),
-
-    probe: (path: string) => fn.mp_probe(path),
-
-    readMetadata(path: string) {
-      const out: any = {};
-      const rc = fn.mp_metadata_read(path, out);
-      if (rc !== 0) return null;
-      // ⭐ 先浅拷贝一份出来，再释放原生字段
-      const copy: NativeMetadata = {
-        title:        out.title ?? null,
-        artist:       out.artist ?? null,
-        album:        out.album ?? null,
-        duration_ms:  out.duration_ms,
-        bitrate_kbps: out.bitrate_kbps,
-        sample_rate:  out.sample_rate,
-        channels:     out.channels,
-      };
-      fn.mp_metadata_release(out);
-      return copy;
-    },
-
-    parseLrc(text: string) {
-      const outPtr: any = {};
-      const n = fn.mp_lrc_parse(text, Buffer.byteLength(text, 'utf8'), outPtr);
-      if (n <= 0) return [];
-      // outPtr 是 MpLrcLine** —— decode 为 n 个 MpLrcLine
-      const linesPtr = outPtr.deref ? outPtr.deref() : outPtr;   // koffi 版本差异兼容
-      const arr = koffi.decode(linesPtr, MpLrcLine, n) as Array<{ time_ms: bigint | number; text: string }>;
-      const result = arr.map((row) => ({
-        timeMs: typeof row.time_ms === 'bigint' ? Number(row.time_ms) : row.time_ms,
-        text:   row.text ?? '',
-      }));
-      fn.mp_lrc_release(linesPtr);
-      return result;
-    },
+    version:    () => yc.version(),
+    lastError:  () => yc.lastError(),
+    probe:      (path) => yc.media.probeFile(path),
+    // 封面暂不展示，withCover = 0 可明显加快扫描
+    readMetadata: (path) => yc.media.readInfo(path, false),
+    parseLrc:   (text) => yc.media.parseLrc(text),
   };
-
   return cached;
 }

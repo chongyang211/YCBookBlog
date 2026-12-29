@@ -2,6 +2,8 @@
 #include <yc/yc_common.hpp>
 
 #include <atomic>
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 #include "test_util.h"
@@ -80,4 +82,41 @@ YC_TEST(cpp, kv_raii_and_scan) {
   yc::Kv moved(std::move(kv));
   YC_EXPECT_FALSE(kv.is_open());
   YC_EXPECT_EQ(moved.count(), 3);
+}
+
+YC_TEST(cpp, media_info_and_lrc_wrappers) {
+  if (yc_has_feature("media") != 1) return;
+  yc::Lrc lrc("[ar:A]\n[00:01.00]one\n[00:02.00]two\n");
+  YC_ASSERT_TRUE(lrc.status().ok());
+  YC_EXPECT_EQ(lrc.count(), size_t(2));
+  YC_EXPECT_EQ(lrc.index_at(1500), 0);
+  YC_EXPECT_EQ(lrc.index_at(2500), 1);
+  YC_EXPECT_EQ(lrc.tag("ar").value_or(""), std::string("A"));
+  YC_EXPECT_FALSE(lrc.tag("ti").has_value());
+  const auto line = lrc.at(1);
+  YC_ASSERT_TRUE(line.has_value());
+  YC_EXPECT_EQ(std::string(line->text), std::string("two"));
+  YC_EXPECT_FALSE(lrc.at(9).has_value());
+  yc::Lrc bad("no lyrics");
+  YC_EXPECT_EQ(bad.status().code(), YC_E_FORMAT);
+  YC_EXPECT_FALSE(static_cast<bool>(bad));
+
+  yc_test::TempDir dir;
+  const std::string path = (std::filesystem::path(dir.path()) / "x.mp3").string();
+  {
+    std::ofstream f(path, std::ios::binary);
+    const std::string id3 = std::string("ID3\x03", 4) + std::string(6, '\0');  // 空标签
+    f.write(id3.data(), static_cast<std::streamsize>(id3.size()));
+  }
+  yc::MediaInfo missing("/nonexistent/x.mp3");
+  YC_EXPECT_EQ(missing.status().code(), YC_E_NOT_FOUND);
+  YC_EXPECT_FALSE(static_cast<bool>(missing));
+  YC_EXPECT_EQ(missing.title(), std::string());
+  yc::MediaInfo info(path, false);
+  YC_ASSERT_TRUE(info.status().ok());
+  YC_EXPECT_EQ(info.format(), YC_MEDIA_MP3);
+  YC_EXPECT_TRUE(info.title().empty());
+  yc::MediaInfo moved(std::move(info));
+  YC_EXPECT_FALSE(static_cast<bool>(info));
+  YC_EXPECT_EQ(moved.format(), YC_MEDIA_MP3);
 }

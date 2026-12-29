@@ -240,6 +240,120 @@ class Kv {
   Status status_;
 };
 
+// ---------------- media ----------------
+// 媒体信息（RAII）。构造失败时 status() 给出错误码，字段访问返回空值。
+class MediaInfo {
+ public:
+  MediaInfo() = default;
+  MediaInfo(const std::string& path, bool with_cover = true) {
+    yc_media_info* info = nullptr;
+    code_ = yc_media_read_info(path.c_str(), with_cover ? 1 : 0, &info);
+    info_.reset(info);
+  }
+  MediaInfo(MediaInfo&& o) noexcept : info_(std::exchange(o.info_, nullptr)), code_(o.code_) {}
+  MediaInfo& operator=(MediaInfo&& o) noexcept {
+    if (this != &o) {
+      reset();
+      info_ = std::exchange(o.info_, nullptr);
+      code_ = o.code_;
+    }
+    return *this;
+  }
+  MediaInfo(const MediaInfo&) = delete;
+  MediaInfo& operator=(const MediaInfo&) = delete;
+  ~MediaInfo() { reset(); }
+
+  Status status() const { return Status(code_); }
+  explicit operator bool() const { return info_ != nullptr; }
+  void reset() {
+    if (info_) yc_media_info_free(info_.release());
+  }
+
+  int32_t format() const { return info_ ? info_->format : YC_MEDIA_UNKNOWN; }
+  int64_t duration_ms() const { return info_ ? info_->duration_ms : 0; }
+  int32_t bitrate_kbps() const { return info_ ? info_->bitrate_kbps : 0; }
+  int32_t sample_rate() const { return info_ ? info_->sample_rate : 0; }
+  int32_t channels() const { return info_ ? info_->channels : 0; }
+  int32_t year() const { return info_ ? info_->year : 0; }
+  int32_t track() const { return info_ ? info_->track : 0; }
+  int32_t disc() const { return info_ ? info_->disc : 0; }
+  std::string title() const { return str(&yc_media_info::title); }
+  std::string artist() const { return str(&yc_media_info::artist); }
+  std::string album() const { return str(&yc_media_info::album); }
+  std::string album_artist() const { return str(&yc_media_info::album_artist); }
+  std::string genre() const { return str(&yc_media_info::genre); }
+  std::string lyrics() const { return str(&yc_media_info::lyrics); }
+  std::string cover_mime() const { return str(&yc_media_info::cover_mime); }
+  std::string cover() const {
+    if (!info_ || !info_->cover) return {};
+    return std::string(static_cast<const char*>(info_->cover), info_->cover_size);
+  }
+
+ private:
+  using Field = const char* yc_media_info::*;
+  std::string str(Field f) const {
+    const char* v = info_ ? (info_.get()->*f) : nullptr;
+    return v ? std::string(v) : std::string();
+  }
+  struct Deleter {
+    void operator()(yc_media_info* p) const { yc_media_info_free(p); }
+  };
+  std::unique_ptr<yc_media_info, Deleter> info_;
+  int32_t code_ = YC_OK;
+};
+
+// LRC 歌词（RAII）
+class Lrc {
+ public:
+  Lrc() = default;
+  explicit Lrc(std::string_view text) {
+    yc_lrc* lrc = nullptr;
+    code_ = yc_lrc_parse(text.data(), text.size(), &lrc);
+    lrc_.reset(lrc);
+  }
+  Lrc(Lrc&& o) noexcept : lrc_(std::exchange(o.lrc_, nullptr)), code_(o.code_) {}
+  Lrc& operator=(Lrc&& o) noexcept {
+    if (this != &o) {
+      reset();
+      lrc_ = std::exchange(o.lrc_, nullptr);
+      code_ = o.code_;
+    }
+    return *this;
+  }
+  Lrc(const Lrc&) = delete;
+  Lrc& operator=(const Lrc&) = delete;
+  ~Lrc() { reset(); }
+
+  Status status() const { return Status(code_); }
+  explicit operator bool() const { return lrc_ != nullptr; }
+  void reset() {
+    if (lrc_) yc_lrc_free(lrc_.release());
+  }
+
+  size_t count() const { return lrc_ ? static_cast<size_t>(yc_lrc_count(lrc_.get())) : 0; }
+  // 第 index 行；越界返回 nullopt。字符串指向 lrc 内部存储，复制后长期使用
+  std::optional<yc_lrc_line> at(int32_t index) const {
+    yc_lrc_line line;
+    line.struct_size = static_cast<uint32_t>(sizeof(line));
+    if (!lrc_ || yc_lrc_line_at(lrc_.get(), index, &line) != YC_OK) return std::nullopt;
+    return line;
+  }
+  int32_t index_at(int64_t position_ms) const { return lrc_ ? yc_lrc_index_at(lrc_.get(), position_ms) : -1; }
+  std::optional<std::string> tag(std::string_view name) const {
+    const std::string n(name);
+    const char* v = lrc_ ? yc_lrc_tag(lrc_.get(), n.c_str()) : nullptr;
+    if (!v) return std::nullopt;
+    return std::string(v);
+  }
+
+ private:
+  struct Deleter {
+    void operator()(yc_lrc* p) const { yc_lrc_free(p); }
+  };
+  std::unique_ptr<yc_lrc, Deleter> lrc_;
+  int32_t code_ = YC_OK;
+};
+
 }  // namespace yc
 
 #endif  // YC_COMMON_HPP
