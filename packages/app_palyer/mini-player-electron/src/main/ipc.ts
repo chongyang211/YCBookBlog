@@ -84,7 +84,6 @@ export function registerIpc(lib: Library): void {
   ipcMain.handle('session:load', () => lib.restoreSession());
 
   ipcMain.handle('lyrics:get', (e, mediaPath: unknown) => lib.getLyrics(assertAbsPath(mediaPath, 'path')));
-  ipcMain.handle('lyrics:parse', (e, text: unknown) => lib.parseLrc(typeof text === 'string' ? text : ''));
   ipcMain.handle('subtitles:get', (e, mediaPath: unknown) => lib.getSubtitles(assertAbsPath(mediaPath, 'path')));
 
   ipcMain.handle('shell:showItemInFolder', (e, p: unknown) => {

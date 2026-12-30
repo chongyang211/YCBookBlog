@@ -31,7 +31,7 @@ async function onLoadLrc(e: Event) {
 
 function jumpTo(idx: number) {
   const line = doc.value.lines[idx]
-  if (line) player.seek(line.time)
+  if (line) player.seek(line.timeMs)
 }
 
 const translateY = computed(() => {

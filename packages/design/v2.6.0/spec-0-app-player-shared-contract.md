@@ -141,12 +141,12 @@ mini-player-electron/src/main/native/bindings.ts / library.ts（歌词解析调�
 
 ## 验收标准
 
-- [ ] `packages/app_palyer/shared-contract/` 存在，导出统一的 `MediaItem`/`LoopMode`/`PlaybackState`/`queueLogic`/`lyricsParser`。
-- [ ] `mini-player-web` 与 `mini-player-electron` 的 `queueLogic`/`lyricsParser` 本地重复实现文件已删除或改为纯 re-export，二者的单元测试（迁移后）均通过。
-- [ ] Electron 端歌词解析不再经过 `common_abi` 原生 FFI 的 `parseLrc` 路径（可通过检查 `ipc.ts`/`bindings.ts` 调用链确认）。
-- [ ] 双语歌词（`translation` 字段）在 Electron 端迁移后依然能正常解析并显示（人工或自动化用现有真实歌词样本验证）。
-- [ ] Electron 端旧版本持久化的 `loopMode: 'sequence'|'shuffle'` 设置值，升级后能被正确兼容映射为 `'order'|'random'`，不丢失用户设置。
-- [ ] `packages/app_palyer/shared-contract/docs/protocol-mapping.md` 存在，覆盖 MediaItem 全部核心字段与 LoopMode 全部取值在 Qt/Android 侧的映射关系。
+- [x] `packages/app_palyer/shared-contract/` 存在，导出统一的 `MediaItem`/`LoopMode`/`PlaybackState`/`queueLogic`/`lyricsParser`。
+- [x] `mini-player-web` 与 `mini-player-electron` 的 `queueLogic`/`lyricsParser` 本地重复实现文件已删除或改为纯 re-export，二者的单元测试（迁移后）均通过。
+- [x] Electron 端歌词解析不再经过 `common_abi` 原生 FFI 的 `parseLrc` 路径（可通过检查 `ipc.ts`/`bindings.ts` 调用链确认）。
+- [x] 双语歌词（`translation` 字段）在 Electron 端迁移后依然能正常解析并显示（人工或自动化用现有真实歌词样本验证）。
+- [x] Electron 端旧版本持久化的 `loopMode: 'sequence'|'shuffle'` 设置值，升级后能被正确兼容映射为 `'order'|'random'`，不丢失用户设置。
+- [x] `packages/app_palyer/shared-contract/docs/protocol-mapping.md` 存在，覆盖 MediaItem 全部核心字段与 LoopMode 全部取值在 Qt/Android 侧的映射关系。
 
 ## 测试点
 
@@ -180,3 +180,4 @@ mini-player-electron/src/main/native/bindings.ts / library.ts（歌词解析调�
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md` 决策点 3、代码侦察（app_palyer 四端现状）与用户三项澄清（LoopMode 以 Web 口径为准、pickAfterRemove 以 Electron 口径为准、lyricsParser 以 Web TS 实现为唯一真源）整理成稿 | — | AI |
 | 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-app-player-shared-contract.md`），三项新发现待评审确认后落 Phase 0 决策：①`addedAt` 字段 Web 为毫秒、Electron/Qt/Android 为 Unix 秒（spec 未覆盖，plan 建议统一秒）；②`LyricLine` 时间字段 Web 叫 `time`、其余三端为 `timeMs`（FR-4 原文按 Web 写 `time`，plan 建议统一 `timeMs`）；③Web `PlaybackStatus` 比其余端多 `ready` 态（plan 建议共享类型取 7 值全集）；④非法下标语义 `[TBD]` 建议关闭为 `-1`（多数派） | — | AI |
+| 2026-12-30 | 实施完成回流（用户已拍板 Phase 0 五项全按建议锁定）：①FR-4 的 `LyricLine` 字段名按拍板修订为 `{ timeMs, text, translation? }`（原文 `time` 作废），FR-3 的非法下标 `[TBD]` 关闭为「一律 -1」；②新增口径（spec 原未覆盖）：`MediaItem.addedAt` 统一 Unix 秒、`PlaybackState` 取 Web 7 值全集（含 ready）；③实施结果——shared-contract 包落盘（types/queueLogic/lyricsParser + 自测 18/18 + README + docs/protocol-mapping.md），Web 迁移 typecheck 净/31 测试绿，Electron 迁移 typecheck 净/35 测试绿 + smoke/build 绿，Electron `lyrics:parse` IPC 与 FFI parseLrc 调用链已下线（FFI 接口在 common_abi 保留），loopMode 旧持久化值由 `normalizeLoopMode` 兼容映射（单测覆盖），native vs TS 歌词解析逐行对比一致；④偏离 4 条见 tasks 偏离记录（paths 深度笔误、native <9 字节护栏退化差异、Web Dexie 旧 addedAt 不迁移、smoke 直测 FFI 保留） | tasks 偏离记录 | AI |

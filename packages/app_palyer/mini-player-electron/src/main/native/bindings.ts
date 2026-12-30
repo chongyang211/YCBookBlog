@@ -4,10 +4,10 @@
 // 这里只负责：按平台找到共享库 → 加载 → 暴露主进程需要的几个方法。
 
 import koffi from 'koffi';
-import { loadYcCommon, type LrcLine, type MediaInfo, type YcKv } from '../../../../../common_abi/bindings/typescript/yc_common';
+import { loadYcCommon, type MediaInfo, type YcKv } from '../../../../../common_abi/bindings/typescript/yc_common';
 import { ensureNativeLibExists } from './loader';
 
-export type { LrcLine, MediaInfo, YcKv };
+export type { MediaInfo, YcKv };
 
 export type LogLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error';
 
@@ -20,7 +20,6 @@ export interface NativeApi {
   probe(path: string): string | null;
   /** 读取标签、时长与音频参数；失败返回 null（原因见 lastError） */
   readMetadata(path: string, withCover: boolean): MediaInfo | null;
-  parseLrc(text: string): LrcLine[];
   kvOpen(dir: string): YcKv;
   logInit(cfg: { level: LogLevel; filePath: string | null; maxFileBytes?: number; maxFiles?: number }): boolean;
   logWrite(level: LogLevel, tag: string, message: string): void;
@@ -42,7 +41,6 @@ export function getNative(): NativeApi {
     lastError:    () => yc.lastError(),
     probe:        (path) => yc.media.probeFile(path),
     readMetadata: (path, withCover) => yc.media.readInfo(path, withCover),
-    parseLrc:     (text) => yc.media.parseLrc(text),
     kvOpen:       (dir) => yc.kvOpen(dir),
     logInit:      (cfg) => yc.logInit(cfg),
     logWrite:     (level, tag, message) => yc.logWrite(level, tag, message),

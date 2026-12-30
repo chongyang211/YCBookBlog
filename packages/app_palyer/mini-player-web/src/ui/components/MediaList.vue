@@ -70,7 +70,7 @@ function fileAvailable(item: MediaItem): boolean {
         <div class="sub ellipsis">{{ it.artist }}<span v-if="it.album"> · {{ it.album }}</span></div>
       </div>
       <div class="type-badge" v-if="it.type === 'video'">视频</div>
-      <div class="dur">{{ formatTime(it.duration) }}</div>
+      <div class="dur">{{ formatTime(it.durationMs) }}</div>
       <div class="row-actions">
         <button class="play-btn" @click.stop="onPlay(i)" title="播放">▶</button>
         <button class="more-btn" @click.stop="onDelete($event, it.id, it.title)" title="删除">✕</button>

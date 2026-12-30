@@ -6,7 +6,7 @@ import { useLibrary } from '../store/useLibrary';
 import { useToast } from '../store/useToast';
 import { LOOP_ICON, LOOP_LABEL, RATE_PRESETS, coverUrl, placeholderStyle, timeStr } from '../lib/format';
 
-const LOOP_ORDER = ['sequence', 'single', 'shuffle'] as const;
+const LOOP_ORDER = ['order', 'single', 'random'] as const;
 
 export function PlayerBar({ onGoPlaying, queueOpen, onToggleQueue }: {
   onGoPlaying(): void; queueOpen: boolean; onToggleQueue(): void;

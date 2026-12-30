@@ -37,7 +37,7 @@ describe('findCueIndex / findLineIndex', () => {
     expect(findCueIndex(cues, 3999)).toBe(1);
   });
   it('歌词取最后一行 timeMs <= position 的行', () => {
-    const lines = [{ timeMs: 1000, text: 'a', translation: null }, { timeMs: 3000, text: 'b', translation: null }];
+    const lines = [{ timeMs: 1000, text: "a" }, { timeMs: 3000, text: "b" }];
     expect(findLineIndex(lines, 999)).toBe(-1);
     expect(findLineIndex(lines, 1000)).toBe(0);
     expect(findLineIndex(lines, 9999)).toBe(1);

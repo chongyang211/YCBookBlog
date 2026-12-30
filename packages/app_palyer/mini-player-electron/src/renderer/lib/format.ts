@@ -32,5 +32,5 @@ export function placeholderStyle(id: string): React.CSSProperties {
 
 export const RATE_PRESETS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
-export const LOOP_LABEL: Record<string, string> = { sequence: '顺序循环', single: '单曲循环', shuffle: '随机播放' };
-export const LOOP_ICON: Record<string, string> = { sequence: '🔁', single: '🔂', shuffle: '🔀' };
+export const LOOP_LABEL: Record<string, string> = { order: '顺序循环', single: '单曲循环', random: '随机播放' };
+export const LOOP_ICON: Record<string, string> = { order: '🔁', single: '🔂', random: '🔀' };

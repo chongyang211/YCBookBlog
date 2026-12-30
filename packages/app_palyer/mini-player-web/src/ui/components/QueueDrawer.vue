@@ -56,7 +56,7 @@ function clearAll() {
               <div class="title-txt ellipsis">{{ m.title }}</div>
               <div class="sub ellipsis">{{ m.artist }}</div>
             </div>
-            <div class="dur">{{ formatTime(m.duration) }}</div>
+            <div class="dur">{{ formatTime(m.durationMs) }}</div>
             <button class="x-btn" @click="remove($event, m.id)" aria-label="移除">✕</button>
           </div>
         </div>

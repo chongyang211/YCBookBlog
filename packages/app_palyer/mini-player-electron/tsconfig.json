@@ -16,6 +16,7 @@
     "baseUrl": ".",
     "paths": {
       "@shared/*": ["src/shared/*"],
+      "@contract/*": ["../shared-contract/src/*"],
       "@renderer/*": ["src/renderer/*"]
     }
   },

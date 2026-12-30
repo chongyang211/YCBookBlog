@@ -115,9 +115,9 @@ mini-player-electron/tsconfig.json + tsconfig.node.json     # paths 增加 @cont
 
 ## 待确认项
 
-- [ ] Phase 0 五项决策（addedAt 秒 / timeMs / -1 / 7 值状态 / 5+rand 函数集）请评审确认，其中 addedAt 与 7 值状态两项需回流 spec 修订记录。
-- [ ] `lyrics:parse` IPC handler 移除后 `window.api` 类型（shared/types.ts:90）同步收窄，确认无其他调用方。
-- [ ] 真实双语歌词样本由用户提供（Phase 3 步骤 14）。
+- [x] Phase 0 五项决策（2026-12-30 用户拍板全部按建议锁定，已回流 spec 修订记录）（addedAt 秒 / timeMs / -1 / 7 值状态 / 5+rand 函数集）请评审确认，其中 addedAt 与 7 值状态两项需回流 spec 修订记录。
+- [x] `lyrics:parse` IPC handler 移除后（已实施：Api.parseLrc 已从 window.api 类型收窄，grep 确认无其他调用方） `window.api` 类型（shared/types.ts:90）同步收窄，确认无其他调用方。
+- [x] 双语歌词样本（用户拍板自造覆盖性样本：双语对/多时间戳/offset/精度，native vs TS 逐行对比一致，退化差异已登记）
 
 ## 预估复杂度
 

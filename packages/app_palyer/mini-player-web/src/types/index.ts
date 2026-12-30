@@ -2,24 +2,28 @@
 // 对应书中 §01 架构篇 §1.3 数据模型，Web 端的"物理约束"落地：
 //  - id 用 string（JS number 不能安全表达 >2^53 的时间戳组合）
 //  - 枚举用联合类型，比 TS enum 更贴近 Pinia 的序列化心智
-//  - 时间单位一律毫秒（除调引擎 API 时转秒）
+//  - 时间单位一律毫秒（addedAt 例外：随共享契约统一为 Unix 秒）
+//
+// MediaItem / LoopMode / PlaybackState / LyricLine 等契约类型以 shared-contract 为单一事实来源
+// （@contract），本文件 extends 契约类型补 Web 端差异化字段（File / fileHandleKey 等）。
+
+import type { MediaItem as ContractMediaItem, PlaybackState, LoopMode } from '@contract/types'
+
+export type { LoopMode, LyricLine, LyricsDocument, PlaybackState } from '@contract/types'
 
 export type MediaType = 'audio' | 'video'
 
-/** 架构篇 §1.4 PlayerState 的 Web 端落地 */
-export type PlaybackStatus = 'idle' | 'loading' | 'ready' | 'playing' | 'paused' | 'ended' | 'error'
+/** 架构篇 §1.4 PlayerState 的 Web 端落地（与契约 PlaybackState 同一 7 值全集） */
+export type PlaybackStatus = PlaybackState
 
-export type LoopMode = 'order' | 'single' | 'random'
+/** 一条媒体条目：契约核心字段 + Web 端扩展（File 体系） */
+export interface MediaItem extends ContractMediaItem {
+  /* 继承契约：id/type/title/artist?/album?/durationMs/addedAt(Unix 秒)/coverPath? */
 
-/** 一条媒体条目（扫描进来的 File 元信息 + 后续累积的播放统计） */
-export interface MediaItem {
-  id: string
-  type: MediaType
-  title: string
+  /* Web 端 artist/album 恒有值（扫描时填 'Unknown'），收窄为必填 */
   artist: string
   album: string
-  /** 时长，单位毫秒 */
-  duration: number
+
   /** 文件名（含扩展名），用来做扩展名/格式识别 */
   filename: string
   /** 文件大小字节 */
@@ -30,8 +34,6 @@ export interface MediaItem {
   coverUrl?: string
   /** 封面二进制 (Blob)，持久化字段 */
   cover?: Blob
-  /** 添加到库的时间 */
-  addedAt: number
   /** 来源：选目录 vs 拖拽 vs URL */
   source: 'directory' | 'dropped' | 'url'
   /** File 对象（内存里，关页面即失效）；持久化靠 fileHandleKey */
@@ -83,13 +85,7 @@ export interface Settings {
   lastMediaId?: string
 }
 
-/** LRC 一行 */
-export interface LyricLine {
-  time: number   // 毫秒
-  text: string
-}
-
-/** 一条字幕（SRT / WebVTT 解析结果） */
+/** 一条字幕（SRT / WebVTT 解析结果）。Web 端沿用 start/end 命名（字幕解析未纳入共享契约） */
 export interface SubtitleCue {
   start: number  // 毫秒
   end: number    // 毫秒

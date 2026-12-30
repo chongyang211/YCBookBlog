@@ -8,7 +8,7 @@ export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin()],
     resolve: {
-      alias: { '@shared': resolve('src/shared') }
+      alias: { '@shared': resolve('src/shared'), '@contract': resolve('../shared-contract/src') }
     },
     build: {
       rollupOptions: {
@@ -36,7 +36,8 @@ export default defineConfig({
     resolve: {
       alias: {
         '@renderer': resolve('src/renderer'),
-        '@shared': resolve('src/shared')
+        '@shared': resolve('src/shared'),
+        '@contract': resolve('../shared-contract/src')
       }
     },
     plugins: [react()],

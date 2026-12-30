@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeSession, parseSession, restoreSession, serializeSession } from '../persistence';
+import {
+  normalizeLoopMode, normalizeSession, parseSession, restoreSession, serializeSession } from '../persistence';
 
 describe('session 序列化', () => {
   it('round-trip 保持队列、下标与进度', () => {
@@ -28,5 +29,18 @@ describe('restoreSession', () => {
   });
   it('全部失效返回 null', () => {
     expect(restoreSession({ ids: ['x'], index: 0, positionMs: 0 }, () => false)).toBeNull();
+  });
+});
+
+describe('normalizeLoopMode（LoopMode 旧持久化值兼容）', () => {
+  it('旧 Electron 口径映射为新统一口径', () => {
+    expect(normalizeLoopMode('sequence')).toBe('order');
+    expect(normalizeLoopMode('shuffle')).toBe('random');
+  });
+  it('新值与缺省原样通过', () => {
+    expect(normalizeLoopMode('order')).toBe('order');
+    expect(normalizeLoopMode('single')).toBe('single');
+    expect(normalizeLoopMode('random')).toBe('random');
+    expect(normalizeLoopMode('garbage')).toBe('garbage');
   });
 });

@@ -21,7 +21,6 @@ const api: Api = {
   saveSession:     (s)           => ipcRenderer.invoke('session:save', s),
   loadSession:     ()            => ipcRenderer.invoke('session:load'),
   getLyrics:       (p)           => ipcRenderer.invoke('lyrics:get', p),
-  parseLrc:        (text)        => ipcRenderer.invoke('lyrics:parse', text),
   getSubtitles:    (p)           => ipcRenderer.invoke('subtitles:get', p),
   removeMissing:   ()            => ipcRenderer.invoke('library:removeMissing'),
   clearLibrary:    ()            => ipcRenderer.invoke('library:clear'),

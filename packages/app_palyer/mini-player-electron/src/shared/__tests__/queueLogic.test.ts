@@ -3,21 +3,21 @@ import { indexOfId, moved, pickAfterRemove, pickNextIndex, pickPrevIndex } from 
 
 describe('pickNextIndex', () => {
   it('顺序模式到末尾回到开头，自动切歌也一样', () => {
-    expect(pickNextIndex(3, 0, 'sequence', false)).toBe(1);
-    expect(pickNextIndex(3, 2, 'sequence', false)).toBe(0);
-    expect(pickNextIndex(3, 2, 'sequence', true)).toBe(0);
+    expect(pickNextIndex(3, 0, 'order', false)).toBe(1);
+    expect(pickNextIndex(3, 2, 'order', false)).toBe(0);
+    expect(pickNextIndex(3, 2, 'order', true)).toBe(0);
   });
   it('单曲循环只在自动切歌时停在原曲', () => {
     expect(pickNextIndex(3, 1, 'single', true)).toBe(1);
     expect(pickNextIndex(3, 1, 'single', false)).toBe(2);
   });
   it('随机模式不会抽到当前曲', () => {
-    for (let i = 0; i < 50; ++i) expect(pickNextIndex(2, 0, 'shuffle', false)).toBe(1);
-    expect(pickNextIndex(1, 0, 'shuffle', false)).toBe(0);
+    for (let i = 0; i < 50; ++i) expect(pickNextIndex(2, 0, 'random', false)).toBe(1);
+    expect(pickNextIndex(1, 0, 'random', false)).toBe(0);
   });
   it('非法输入返回 -1', () => {
-    expect(pickNextIndex(0, -1, 'sequence', false)).toBe(-1);
-    expect(pickNextIndex(3, 3, 'sequence', false)).toBe(-1);
+    expect(pickNextIndex(0, -1, 'order', false)).toBe(-1);
+    expect(pickNextIndex(3, 3, 'order', false)).toBe(-1);
     expect(pickPrevIndex(3, -1)).toBe(-1);
   });
 });

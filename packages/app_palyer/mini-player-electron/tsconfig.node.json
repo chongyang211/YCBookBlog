@@ -14,7 +14,8 @@
     "types": ["node"],
     "baseUrl": ".",
     "paths": {
-      "@shared/*": ["src/shared/*"]
+      "@shared/*": ["src/shared/*"],
+      "@contract/*": ["../shared-contract/src/*"]
     }
   },
   "include": ["src/main/**/*", "src/shared/**/*", "electron.vite.config.ts"]

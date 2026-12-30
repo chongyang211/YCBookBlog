@@ -58,7 +58,7 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
   durationMs: 0,
   volume: 0.8,
   muted: false,
-  loopMode: 'sequence',
+  loopMode: 'order',
   rate: 1,
   seeking: false,
   lyrics: [],

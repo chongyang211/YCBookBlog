@@ -5,7 +5,7 @@ import { db, DEFAULT_SETTINGS } from '@/data/db'
 import type { MediaItem } from '@/types'
 
 const media = (id: string, type: MediaItem['type'] = 'audio'): MediaItem => ({
-  id, type, title: id, artist: 'a', album: 'b', duration: 1000, filename: `${id}.mp3`, size: 1,
+  id, type, title: id, artist: 'a', album: 'b', durationMs: 1000, filename: `${id}.mp3`, size: 1,
   mime: 'audio/mpeg', addedAt: 1, source: 'directory', file: new File(['x'], `${id}.mp3`),
 })
 

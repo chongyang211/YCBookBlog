@@ -1,6 +1,7 @@
 // 正在播放页：音频 = 封面 + 元信息 + 歌词；视频 = 画面 + 外挂字幕 + 全屏
 import { useEffect, useRef, useState } from 'react';
 import { findCueIndex, findLineIndex, parseSubtitle } from '@shared/lyrics';
+import { parseLrc } from '@contract/lyricsParser';
 import { MediaHostContext } from './PlayerEngine';
 import { engine } from '../store/engineBridge';
 import { selectCurrent, usePlayer } from '../store/usePlayer';
@@ -14,6 +15,8 @@ export function PlayingPage() {
   const lyrics = usePlayer((s) => s.lyrics);
   const setLyrics = usePlayer((s) => s.setLyrics);
   const setSubtitles = usePlayer((s) => s.setSubtitles);
+  // 歌词解析走共享契约包（同步本地）；offset 不烘进行时间，对比位置时扣除
+  const [lyricsOffset, setLyricsOffset] = useState(0);
   const subtitles = usePlayer((s) => s.subtitles);
   const show = useToast((s) => s.show);
 
@@ -31,10 +34,13 @@ export function PlayingPage() {
     setLyrics([]);
     setSubtitles([]);
     setLrcFile(null);
+    setLyricsOffset(0);
     if (!current?.exists) return;
-    void window.api.getLyrics(current.path).then(async (text) => {
-      if (cancelled) return;
-      if (text) setLyrics(await window.api.parseLrc(text));
+    void window.api.getLyrics(current.path).then((text) => {
+      if (cancelled || !text) return;
+      const doc = parseLrc(text);
+      setLyrics(doc.lines);
+      setLyricsOffset(doc.offset);
     });
     void window.api.getSubtitles(current.path).then((text) => {
       if (!cancelled && text) setSubtitles(parseSubtitle(text));
@@ -43,7 +49,7 @@ export function PlayingPage() {
   }, [current?.id, current?.exists, setLyrics, setSubtitles]);
   // 手动指定 .lrc：getLyrics 以传入路径的 basename 找同名文件，对 .lrc 自身同样命中
 
-  const activeIdx = lyrics.length ? findLineIndex(lyrics, positionMs) : -1;
+  const activeIdx = lyrics.length ? findLineIndex(lyrics, positionMs - lyricsOffset) : -1;
   const cueIdx = subtitles.length ? findCueIndex(subtitles, positionMs) : -1;
   const isVideo = current?.type === 'video';
   const cover = coverUrl(current);
@@ -70,7 +76,9 @@ export function PlayingPage() {
     if (!files.length || !current) return;
     const text = await window.api.getLyrics(files[0]).catch(() => null);
     if (text) {
-      setLyrics(await window.api.parseLrc(text));
+      const doc = parseLrc(text);
+      setLyrics(doc.lines);
+      setLyricsOffset(doc.offset);
       setLrcFile(files[0]);
     } else show('无法读取该歌词文件', 'warn');
   };

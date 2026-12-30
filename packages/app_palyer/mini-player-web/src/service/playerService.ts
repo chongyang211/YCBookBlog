@@ -106,7 +106,7 @@ export const usePlayerStore = defineStore('player', () => {
 
   function bindEvents(el: HTMLMediaElement) {
     el.addEventListener('loadedmetadata', () => {
-      duration.value = Math.floor(el.duration * 1000) || current.value?.duration || 0
+      duration.value = Math.floor(el.duration * 1000) || current.value?.durationMs || 0
     })
     el.addEventListener('canplay', () => {
       if (status.value === 'loading') status.value = 'ready'
@@ -239,7 +239,7 @@ export const usePlayerStore = defineStore('player', () => {
     }
 
     status.value = 'loading'
-    duration.value = item.duration
+    duration.value = item.durationMs
     el.src = src
     el.load()
 
@@ -380,8 +380,8 @@ export const usePlayerStore = defineStore('player', () => {
     const isCurrent = current.value?.id === id
     queue.value.splice(idx, 1)
     if (isCurrent) {
-      // splice 之后的 length + 1 即移除前的长度
-      const nextIdx = pickAfterRemove(queue.value.length + 1, idx)
+      // splice 之后的 length + 1 即移除前的长度；删除的正是当前曲，故第三参与 removedIndex 相同
+      const nextIdx = pickAfterRemove(queue.value.length + 1, idx, idx)
       if (nextIdx < 0) {
         pause()
         current.value = null

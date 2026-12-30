@@ -16,14 +16,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app } from 'electron';
 import { getNative, type YcKv } from './native/bindings';
-import type { LrcLine, MediaItem, ScanProgress, Settings, Session } from '@shared/types';
+import type { MediaItem, ScanProgress, Settings, Session } from '@shared/types';
 import { findSidecar, decodeSidecar, isMediaFile, mediaTypeOf } from '@shared/lyrics';
-import { parseSession, restoreSession } from '@shared/persistence';
+import { normalizeLoopMode, parseSession, restoreSession } from '@shared/persistence';
 import { log } from './log';
 
 const DEFAULT_SETTINGS: Settings = {
   volume: 0.8,
-  loopMode: 'sequence',
+  loopMode: 'order',
   rate: 1,
   theme: 'auto',
   restoreOnStart: true,
@@ -73,7 +73,10 @@ export class Library {
     if (raw === null) return DEFAULT_SETTINGS[key];
     try {
       const v = JSON.parse(raw) as Settings[K];
-      return (v ?? DEFAULT_SETTINGS[key]);
+      if (v === null || v === undefined) return DEFAULT_SETTINGS[key];
+      // LoopMode 旧持久化值兼容（sequence/shuffle → order/random），写回统一新值
+      if (key === 'loopMode') return normalizeLoopMode(v) as Settings[K];
+      return v;
     } catch {
       return DEFAULT_SETTINGS[key];
     }
@@ -369,8 +372,5 @@ export class Library {
     }
   }
 
-  parseLrc(text: string): LrcLine[] {
-    return getNative().parseLrc(text);
-  }
 }
 

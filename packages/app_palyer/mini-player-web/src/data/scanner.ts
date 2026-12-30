@@ -43,11 +43,11 @@ export async function fileToMediaItem(
     title: file.name.replace(/\.[^.]+$/, ''),
     artist: 'Unknown',
     album: 'Unknown',
-    duration: 0,
+    durationMs: 0,
     filename: file.name,
     size: file.size,
     mime: file.type || `${type}/*`,
-    addedAt: Date.now(),
+    addedAt: Math.floor(Date.now() / 1000),  // 契约口径：Unix 秒（旧数据存的毫秒，排序容忍）
     source,
     file,
     fileHandleKey,
@@ -60,7 +60,7 @@ export async function fileToMediaItem(
       if (meta.common.title) base.title = meta.common.title
       if (meta.common.artist) base.artist = meta.common.artist
       if (meta.common.album) base.album = meta.common.album
-      if (meta.format.duration) base.duration = Math.floor(meta.format.duration * 1000)
+      if (meta.format.duration) base.durationMs = Math.floor(meta.format.duration * 1000)
 
       const pic = meta.common.picture?.[0]
       if (pic) {
@@ -75,7 +75,7 @@ export async function fileToMediaItem(
   } else if (type === 'video') {
     // 视频也尝试拿时长，用一个临时 <video> probe
     try {
-      base.duration = await probeVideoDuration(file)
+      base.durationMs = await probeVideoDuration(file)
     } catch {/* noop */}
   }
 

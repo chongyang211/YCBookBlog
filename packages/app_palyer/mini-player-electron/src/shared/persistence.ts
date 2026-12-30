@@ -1,5 +1,16 @@
-// 会话（队列 + 当前曲 + 进度）的序列化与还原，纯函数便于测试
-import type { Session } from './types';
+// 会话（队列 + 当前曲 + 进度）与设置的序列化/规整，纯函数便于测试
+import type { LoopMode, Session } from './types';
+
+/**
+ * LoopMode 旧持久化值兼容映射（2026-12-30 枚举统一为 order/single/random）：
+ * sequence → order、shuffle → random，其余值原样返回。
+ * 读取集中在 library.getSetting 调用本函数；写回统一新值。
+ */
+export function normalizeLoopMode(value: unknown): LoopMode {
+  if (value === 'sequence') return 'order';
+  if (value === 'shuffle') return 'random';
+  return value as LoopMode;
+}
 
 export interface SessionLike {
   ids: string[];

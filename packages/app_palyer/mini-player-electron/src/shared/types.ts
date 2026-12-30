@@ -1,41 +1,34 @@
 // src/shared/types.ts —— IPC 契约与核心类型
 //
 // renderer 永远不直接访问 Node；所有主进程能力都经 preload 暴露的 Api 走 IPC。
-// 字段命名与 Web / Qt 端的 MediaItem 对齐，便于跨端对照。
+// 契约类型（MediaItem / LoopMode / PlaybackState / LyricLine / SubtitleCue）以 shared-contract
+// 为单一事实来源（@contract），本文件 extends / re-export 补 Electron 端差异化字段。
+// LoopMode 2026-12-30 起为 order/single/random；旧持久化值 sequence/shuffle 由
+// library.getSetting 兼容映射（见 @shared/persistence 的 normalizeLoopMode）。
 
-export type MediaType = 'audio' | 'video';
+import type { LoopMode, MediaItem as ContractMediaItem } from '@contract/types';
 
-export interface MediaItem {
-  id: string;              // 稳定主键：sha1(path+size+mtime) 前 16 位
-  type: MediaType;
+export type {
+  MediaType,
+  PlaybackState,
+  LoopMode,
+  LyricLine,
+  LyricsDocument,
+  SubtitleCue,
+} from '@contract/types';
+
+/** 歌词行的端内别名（历史命名，等价契约 LyricLine） */
+export type LrcLine = import('@contract/types').LyricLine;
+
+export interface MediaItem extends ContractMediaItem {
+  /* 继承契约：id/type/title/artist?/album?/durationMs/addedAt(Unix 秒)/coverPath? */
+
   path: string;            // 绝对路径
-  title: string;
-  artist?: string;
-  album?: string;
-  durationMs: number;
   sizeBytes: number;
-  addedAt: number;         // Unix 秒
-  coverPath?: string;      // 封面缓存文件（media:// 可直接作为 img src）
   favorite: boolean;
   lastPlayedAt?: number;   // Unix 秒，没播过为空
   lastPositionMs?: number;
   exists: boolean;         // 运行时字段：文件是否仍存在
-}
-
-export type PlaybackState = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
-/** 播放模式：顺序循环 / 单曲循环 / 随机 */
-export type LoopMode = 'sequence' | 'single' | 'shuffle';
-
-export interface LrcLine {
-  timeMs: number;
-  text: string;
-  translation: string | null;
-}
-
-export interface SubtitleCue {
-  startMs: number;
-  endMs: number;
-  text: string;
 }
 
 /** 重启后要恢复的会话：队列顺序、当前曲、进度 */
@@ -87,7 +80,6 @@ export interface Api {
   loadSession(): Promise<RestoredSession | null>;
   /** 同名 .lrc → 内嵌歌词；都没有返回 null */
   getLyrics(path: string): Promise<string | null>;
-  parseLrc(text: string): Promise<LrcLine[]>;
   /** 同名 .srt / .vtt 原文；没有返回 null */
   getSubtitles(path: string): Promise<string | null>;
   removeMissing(): Promise<number>;

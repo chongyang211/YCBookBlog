@@ -21,6 +21,7 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["src/*"],
+      "@contract/*": ["../shared-contract/src/*"],
       "dexie": ["node_modules/dexie/dist/dexie.d.ts"]
     }
   },

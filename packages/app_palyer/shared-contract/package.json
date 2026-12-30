@@ -1,0 +1,10 @@
+{
+  "name": "@app-player/shared-contract",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "mini-player-web / mini-player-electron 共享的媒体契约：统一类型 + 队列逻辑 + LRC 解析（纯 TS 源码包，两端以源码直读，不构建不发包）",
+  "scripts": {
+    "test": "vitest run"
+  }
+}

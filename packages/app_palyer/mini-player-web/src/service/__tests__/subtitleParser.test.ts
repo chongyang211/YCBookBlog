@@ -111,7 +111,7 @@ describe('parseLrc / findLineIndex（歌词解析回归）', () => {
 
   it('解析元信息、多时间戳与毫秒', () => {
     expect(lrc.meta.ti).toBe('歌名')
-    expect(lrc.lines.map(l => l.time)).toEqual([1000, 2500, 3000, 5000])
+    expect(lrc.lines.map(l => l.timeMs)).toEqual([1000, 2500, 3000, 5000])
     expect(lrc.lines[1].text).toBe('重复')
   })
 

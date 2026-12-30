@@ -1,6 +1,12 @@
 // 歌词 / 字幕相关纯逻辑：时间戳解析、SRT/VTT 解析、同名文件匹配、二进制解码
+//
+// LRC 行定位（findLineIndex）已收编到共享契约包 @contract/lyricsParser（与 Web 同源，
+// 含双语 translation 合并）；parseLrc 由渲染层本地调用（歌词解析不再走 FFI/IPC）。
 
-import type { LrcLine, SubtitleCue } from './types';
+import type { SubtitleCue } from './types';
+
+export { findLineIndex } from '@contract/lyricsParser';
+export type { LyricLine, LyricsDocument } from '@contract/lyricsParser';
 
 export const AUDIO_EXTS = ['.mp3', '.flac', '.m4a', '.aac', '.ogg', '.wav', '.opus'];
 export const VIDEO_EXTS = ['.mp4', '.mkv', '.mov', '.webm', '.m4v', '.avi'];
@@ -61,16 +67,6 @@ export function findCueIndex(cues: readonly SubtitleCue[], positionMs: number): 
   }
   const idx = lo - 1;
   return idx >= 0 && positionMs < cues[idx].endMs ? idx : -1;
-}
-
-/** 最后一行 timeMs <= positionMs 的下标，没有返回 -1 */
-export function findLineIndex(lines: readonly LrcLine[], positionMs: number): number {
-  let lo = 0, hi = lines.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (lines[mid].timeMs <= positionMs) lo = mid + 1; else hi = mid;
-  }
-  return lo - 1;
 }
 
 /** 媒体文件去掉扩展名的 basename（小写），用于匹配同名 .lrc/.srt/.vtt */
