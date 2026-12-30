@@ -5,7 +5,7 @@
 > **Author**: AI（codebuddy，基于设计文档与代码侦察整理，待人 review）
 > **Created**: 2026-12-30
 > **Updated**: 2026-12-30
-> **Sibling Specs**（共享 Story ID `0`，均位于本目录）：`spec-0-project-ux-polish.md`（后续批次）、`spec-0-project-desktop-host-bridge.md`（本批次，独立）
+> **Sibling Specs**（共享 Story ID `0`，均位于本目录）：`spec-0-project-ux-polish.md`（已起草，建议在本 spec 之后或并行）、`spec-0-project-desktop-host-bridge.md`（独立）
 > **Branch**: `feature/0-project-media-studio-enhancement`
 
 > 📁 本 spec 存放于 `src/YCBookBlog/packages/design/v2.6.0/`（项目特殊路径约定，详见 `design-0-ycbookblog-platform-upgrade.md` 文件头说明）。

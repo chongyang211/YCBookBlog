@@ -6,13 +6,13 @@
 > **Created**: 2026-12-30
 > **Updated**: 2026-12-30
 > **Sibling Specs**（共享 Story ID `0`，同批/后续批次，均位于本目录）：
-> - `spec-0-common-core-testing.md`（依赖本 spec，后续批次起草）
+> - `spec-0-common-core-testing.md`（依赖本 spec，已起草）
 > - `spec-0-common-abi-build-consolidation.md`（本批次，可并行）
-> - `spec-0-common-abi-bindings-codegen.md`（后续批次，依赖 build-consolidation）
+> - `spec-0-common-abi-bindings-codegen.md`（已起草，依赖 build-consolidation）
 > - `spec-0-app-player-shared-contract.md`（本批次，独立）
-> - `spec-0-app-player-electron-packaging.md` / `spec-0-app-player-qt-packaging.md` / `spec-0-app-player-feature-parity.md`（后续批次）
+> - `spec-0-app-player-electron-packaging.md` / `spec-0-app-player-qt-packaging.md` / `spec-0-app-player-feature-parity.md`（已起草）
 > - `spec-0-project-media-studio-enhancement.md`（本批次，独立）
-> - `spec-0-project-ux-polish.md`（后续批次）
+> - `spec-0-project-ux-polish.md`（已起草）
 > - `spec-0-project-desktop-host-bridge.md`（本批次，独立）
 > **Branch**: `feature/0-common-core-build-and-docs`
 

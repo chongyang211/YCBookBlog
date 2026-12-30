@@ -141,7 +141,7 @@ common_abi（唯一对外交付层：yc_common C ABI 共享库 + 多语言常量
 | `src/YCBookBlog/packages/app_palyer/mini-player-electron/` | ✅ | 新增/完善打包编排脚本，首次真实产出 dmg/nsis；消费新的共享契约包 |
 | `src/YCBookBlog/packages/app_palyer/mini-player-qt/` | ✅ | 新增 CPack/部署脚本；字段命名对齐（需评估兼容影响） |
 | `src/YCBookBlog/packages/app_palyer/mini-player-web/` | ✅ | 消费新的共享契约包，替换重复的 `queueLogic`/`lyricsParser` 实现 |
-| `src/YCBookBlog/packages/app_palyer/mini-player-android/` | ⚠️（仅文档对齐，代码改动需 plan 阶段评估） | 字段映射文档参考，不涉及代码级共享 |
+| `src/YCBookBlog/packages/app_palyer/mini-player-android/` | ✅（2026-12-30 交叉核验时按用户澄清更新，原评估为"仅文档对齐"） | 字段映射文档参考（shared-contract，不消费 TS 共享包）+ 播放可靠性代码改造（PlaybackService/MediaSession/后台播放/崩溃修复/QueueLogic 抽取，见 `spec-0-app-player-feature-parity.md`） |
 | `src/YCBookBlog/packages/project/` | ✅ | 媒体工坊功能增强、UI/UX 打磨、Tauri 宿主能力补齐 |
 | 上下游系统 | — | 均为本地工程/客户端能力，无外部服务依赖变化 |
 
@@ -192,7 +192,7 @@ packages/app_palyer/shared-contract/
 | app_palyer 未做正式签名/公证，安装包会有系统安全提示 | 用户已确认接受此取舍，仅记录以防后续混淆为"最终可直接分发"的生产级安装包 | accepted-as-is |
 | project 的 `specs/`、`plan/`、`docs/` 目录缺失 | README 大量引用这些路径但仓库中不存在，内容缺失原因不明（未提交/存放别处/已丢失），可能影响"产品体验"类 spec 的历史背景追溯；建议后续单独确认是否需要找回或重建 | open |
 | project 的 CI/合规缺口（LGPL 依赖 `lamejs`、无 LICENSE、无自动化门禁） | 本轮已与用户确认范围不含这些工程治理项，但产品体验改进（如打磨媒体工坊）可能间接触及这些依赖，建议实施时留意不要引入新的合规风险 | open |
-| `0-app-player-feature-parity` 的具体范围尚未细化 | 四端功能差距清单较长（EQ/睡眠定时/后台播放/字幕/视频全屏等各端分布不均），本设计只给方向，具体哪些差距在本轮补齐、哪些留待以后，需要在该子 spec 起草时再与用户确认优先级 | open |
+| `0-app-player-feature-parity` 的具体范围已与用户澄清（2026-12-30） | 范围 = "确保基础音视频播放正常工作 + 架构更清晰合理"，Android 后台播放服务 + MediaSession 为**必备项**；高级功能矩阵拉齐（EQ/睡眠定时等）不在本轮，如需另行立项。已按此口径落成 `spec-0-app-player-feature-parity.md` | resolved |
 
 ## 评审记录
 
@@ -205,3 +205,4 @@ packages/app_palyer/shared-contract/
 | 日期 | 修订点 | 修订人 |
 |------|--------|--------|
 | 2026-12-30 | 初始版本：基于 5 路架构侦察（paymax_device api/core/android/demo-desktop + YCBookBlog 四包现状）与多轮用户澄清整理成稿；含对 project 版本控制状态的侦察更正 | AI |
+| 2026-12-30 | 11 篇子 spec 全部起草完成后的 AI 交叉核验修正：①跨系统影响表 Android 行由"⚠️ 仅文档对齐"更新为 ✅（用户澄清 feature-parity 范围含 Android 播放可靠性代码改造，不影响 shared-contract 的"Android 不消费 TS 共享包"结论）；②风险项"feature-parity 范围未细化"更新为 resolved（用户已拍板范围与必备项） | AI |

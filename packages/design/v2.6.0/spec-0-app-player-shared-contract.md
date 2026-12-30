@@ -5,7 +5,7 @@
 > **Author**: AI（codebuddy，基于设计文档、代码侦察与用户澄清整理，待人 review）
 > **Created**: 2026-12-30
 > **Updated**: 2026-12-30
-> **Sibling Specs**（共享 Story ID `0`，均位于本目录）：`spec-0-app-player-electron-packaging.md`、`spec-0-app-player-qt-packaging.md`、`spec-0-app-player-feature-parity.md`（均依赖或后续批次，见 `design-0-ycbookblog-platform-upgrade.md`「建议的 spec 拆分」表）
+> **Sibling Specs**（共享 Story ID `0`，均位于本目录）：`spec-0-app-player-electron-packaging.md`、`spec-0-app-player-qt-packaging.md`、`spec-0-app-player-feature-parity.md`（均已起草，依赖关系见 `design-0-ycbookblog-platform-upgrade.md`「建议的 spec 拆分」表）
 > **Branch**: `feature/0-app-player-shared-contract`
 
 > 📁 本 spec 存放于 `src/YCBookBlog/packages/design/v2.6.0/`（项目特殊路径约定，详见 `design-0-ycbookblog-platform-upgrade.md` 文件头说明）。
