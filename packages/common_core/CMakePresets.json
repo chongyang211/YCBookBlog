@@ -1,0 +1,59 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}"
+    },
+    {
+      "name": "full",
+      "inherits": "base",
+      "displayName": "全量配置（对应旧 build/）：线程+JSON+网络+媒体+示例，Release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "COMMON_WITH_THREADS": "ON",
+        "COMMON_WITH_JSON": "ON",
+        "COMMON_WITH_NETWORK": "ON",
+        "COMMON_WITH_MEDIA": "ON",
+        "COMMON_BUILD_EXAMPLES": "ON",
+        "COMMON_OBJECT_LIBS": "OFF"
+      }
+    },
+    {
+      "name": "min",
+      "inherits": "base",
+      "displayName": "精简配置（对应旧 build_min）：无 JSON/网络，Release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "COMMON_WITH_THREADS": "ON",
+        "COMMON_WITH_JSON": "OFF",
+        "COMMON_WITH_NETWORK": "OFF",
+        "COMMON_WITH_MEDIA": "ON",
+        "COMMON_BUILD_EXAMPLES": "ON",
+        "COMMON_OBJECT_LIBS": "OFF"
+      }
+    },
+    {
+      "name": "min-nt",
+      "inherits": "base",
+      "displayName": "精简无线程配置（对应旧 build_min_nt）：仅基础+媒体解析，Debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "COMMON_WITH_THREADS": "OFF",
+        "COMMON_WITH_JSON": "OFF",
+        "COMMON_WITH_NETWORK": "OFF",
+        "COMMON_WITH_MEDIA": "OFF",
+        "COMMON_BUILD_EXAMPLES": "OFF",
+        "COMMON_OBJECT_LIBS": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "full", "configurePreset": "full" },
+    { "name": "min", "configurePreset": "min" },
+    { "name": "min-nt", "configurePreset": "min-nt" }
+  ]
+}
