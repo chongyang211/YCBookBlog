@@ -265,6 +265,45 @@ if(COMMON_BUILD_EXAMPLES)
         list(APPEND _common_examples common_example_media)
     endif()
 
+    # 新增基础模块示例（这些模块全量构建，不随 COMMON_WITH_* 裁剪；
+    # executor 示例覆盖 kSerial/kPool，需要线程，随 COMMON_WITH_THREADS 裁剪）
+    add_executable(common_example_base examples/base_example.cpp)
+    target_link_libraries(common_example_base PRIVATE common::base)
+
+    add_executable(common_example_codec examples/codec_example.cpp)
+    target_link_libraries(common_example_codec PRIVATE common::codec)
+
+    add_executable(common_example_digest examples/digest_example.cpp)
+    target_link_libraries(common_example_digest PRIVATE common::digest)
+
+    add_executable(common_example_log_engine examples/log_engine_example.cpp)
+    target_link_libraries(common_example_log_engine PRIVATE common::log_engine)
+
+    add_executable(common_example_kv examples/kv_example.cpp)
+    target_link_libraries(common_example_kv PRIVATE common::kv)
+
+    add_executable(common_example_byte_cache examples/byte_cache_example.cpp)
+    target_link_libraries(common_example_byte_cache PRIVATE common::byte_cache)
+
+    add_executable(common_example_topic_bus examples/topic_bus_example.cpp)
+    target_link_libraries(common_example_topic_bus PRIVATE common::topic_bus)
+
+    add_executable(common_example_net examples/net_example.cpp)
+    target_link_libraries(common_example_net PRIVATE common::net)
+    list(APPEND _common_examples
+        common_example_base common_example_codec common_example_digest
+        common_example_log_engine common_example_kv common_example_byte_cache
+        common_example_topic_bus common_example_net)
+
+    if(COMMON_WITH_THREADS)
+        add_executable(common_example_executor examples/executor_example.cpp)
+        target_link_libraries(common_example_executor PRIVATE common::executor)
+
+        add_executable(common_example_job_scheduler examples/job_scheduler_example.cpp)
+        target_link_libraries(common_example_job_scheduler PRIVATE common::job_scheduler)
+        list(APPEND _common_examples common_example_executor common_example_job_scheduler)
+    endif()
+
     foreach(ex ${_common_examples})
         set_target_properties(${ex} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/examples)
         if(MSVC)

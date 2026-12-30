@@ -48,6 +48,18 @@ struct Logger {
     }
 };
 
+// 极简断言：失败计数 + 打印，最后统一报 ALL PASS / FAILED
+int failed = 0;
+#define CHECK(cond)                                                                  \
+    do {                                                                             \
+        if (cond) {                                                                  \
+            std::cout << "  [PASS] " << #cond << "\n";                               \
+        } else {                                                                     \
+            std::cout << "  [FAIL] " << #cond << "  (line " << __LINE__ << ")\n";    \
+            failed++;                                                                \
+        }                                                                            \
+    } while (0)
+
 // 工具：把任务投递到 target（Thread 或 ThreadPool 均可），阻塞等待其完成并取回返回值。
 // 原理：用 packaged_task 把"返回值回传"这件事故化，future.get() 负责等待。
 template <typename Target, typename Func>
@@ -95,6 +107,7 @@ void demo_global_threads() {
         return s;
     });
     Logger::info("Iot 线程上计算 1+2+...+100 = ", sum);
+    CHECK(sum == 5050);
 }
 
 // ---------------------------------------------------------------------------
@@ -117,7 +130,8 @@ void demo_this_thread() {
         Logger::info("[iot] 任务 A 结束（B 紧随其后）");
     });
 
-    fut.wait();  // 等 A、B 都执行完
+    // 等 A、B 都执行完（最多等 2 秒，防止队列异常时示例卡死）
+    CHECK(fut.wait_for(std::chrono::seconds(2)) == std::future_status::ready);
 }
 
 // ---------------------------------------------------------------------------
@@ -142,7 +156,9 @@ void demo_thread_pool() {
             if (pending->fetch_sub(1) == 1) done->set_value();           // 最后一个任务唤醒主线程
         });
     }
-    fut.wait();  // 等 8 个任务全部完成
+    // 等 8 个任务全部完成（最多等 5 秒）
+    CHECK(fut.wait_for(std::chrono::seconds(5)) == std::future_status::ready);
+    CHECK(pending->load() == 0);
     Logger::info("[pool] 8 个任务全部完成");
 }
 
@@ -162,6 +178,7 @@ void demo_dynamic_thread() {
 
     int r = PostAndWait(thr.get(), []() { return 6 * 7; });
     Logger::info("[worker] 返回结果 = ", r);
+    CHECK(r == 42);
 }
 
 // ---------------------------------------------------------------------------
@@ -191,7 +208,9 @@ void demo_extensible_thread() {
         ext->Post([i]() { Logger::info("[plugin] 执行业务任务 ", i); });
     }
 
-    fut.wait();  // 等 3 个任务 + 3 次回调执行完
+    // 等 3 个任务 + 3 次回调执行完（最多等 5 秒）
+    CHECK(fut.wait_for(std::chrono::seconds(5)) == std::future_status::ready);
+    CHECK(ticks->load() == 3);
     Logger::info("[plugin] 演示结束");
 }
 
@@ -203,5 +222,7 @@ int main() {
     demo_dynamic_thread();
     demo_extensible_thread();
     Logger::info("########## common::thread 用法示例 结束 ##########");
-    return 0;
+    std::cout << "########## common::thread 示例 " << (failed == 0 ? "ALL PASS" : "FAILED")
+              << " ##########\n";
+    return failed == 0 ? 0 : 1;
 }
