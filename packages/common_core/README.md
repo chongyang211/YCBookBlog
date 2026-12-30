@@ -1,6 +1,6 @@
 # common — 基础设施库
 
-从 `code/Cpp/Demo` 迁移并持续扩充的通用 C++17 基础库，供 `core/` 及其他工程复用。六个模块互相独立，可单独链接。
+从 `code/Cpp/Demo` 迁移并持续扩充的通用 C++17 基础库。现含两类设施：早期随播放器业务沉淀的六个模块（thread / network / scheduler / log / cache / eventbus），以及零第三方依赖、可裁剪构建并供 C ABI 层（`packages/common_abi`）导出的新增基础模块（base / codec / digest / log_engine / executor / kv / job_scheduler / topic_bus / byte_cache / net / media）。新旧设施对照与选型建议见 `doc/00-legacy-vs-new-facilities.md`。
 
 ## 模块一览
 
@@ -17,28 +17,49 @@
 
 ## 构建与运行示例（独立使用）
 
+统一入口是 CMakePresets（`cmake --preset full|min|min-nt`，产物在 `build/<preset>/`）：
+
 ```bash
-cd packages/project/common
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j
-./build/examples/common_example_thread      # 线程库示例
-./build/examples/common_example_network     # 网络库示例（内置 mini 服务器，无需外网）
-./build/examples/common_example_scheduler   # 调度器示例
-./build/examples/common_example_log         # 日志库示例（含滚动落盘验证）
-./build/examples/common_example_cache       # 缓存示例（LRU/TTL/落盘恢复）
-./build/examples/common_example_eventbus    # 事件总线示例（同步/异步/通配/退订）
+cd packages/common_core
+cmake --preset full && cmake --build --preset full
+./build/full/examples/common_example_thread        # 线程库示例
+./build/full/examples/common_example_network       # 网络库示例（内置 mini 服务器，无需外网）
+./build/full/examples/common_example_scheduler     # 调度器示例
+./build/full/examples/common_example_log           # 日志库示例（含滚动落盘验证）
+./build/full/examples/common_example_cache         # 缓存示例（LRU/TTL/落盘恢复）
+./build/full/examples/common_example_eventbus      # 事件总线示例（同步/异步/通配/退订）
+./build/full/examples/common_example_media         # 媒体解析示例（嗅探/标签/LRC）
+./build/full/examples/common_example_base          # Status 错误码 + 平台差异
+./build/full/examples/common_example_codec         # base64/hex/percent + UTF-8 校验
+./build/full/examples/common_example_digest        # CRC32/MD5/SHA 已知答案 + 流式
+./build/full/examples/common_example_log_engine    # 结构化日志引擎（sink/滚动）
+./build/full/examples/common_example_executor      # 串行/池/宿主驱动执行器
+./build/full/examples/common_example_kv            # 持久化键值存储
+./build/full/examples/common_example_job_scheduler # 定时任务（一次性/周期/统计）
+./build/full/examples/common_example_topic_bus     # 字节载荷事件总线（*/# 通配）
+./build/full/examples/common_example_byte_cache    # LRU+TTL 字节缓存（二进制存盘）
+./build/full/examples/common_example_net           # HTTP 编排（宿主注入传输层，无真实网络）
 ```
 
-每个示例都是一个独立可执行程序，覆盖该模块的核心用法并自带断言（`ALL PASS` 即全部通过），可直接当作使用教材阅读，见 `examples/` 目录。
+`min` preset（无 json/network）可编除 network/cache/eventbus 外的 14 个示例；`min-nt` 不编示例（`COMMON_BUILD_EXAMPLES=OFF`）。每个示例都是一个独立可执行程序，覆盖该模块的正常路径与边界路径并自带断言（结尾 `ALL PASS` 即全部通过，退出码 0/1），可直接当作使用教材阅读，见 `examples/` 目录；17 个示例的覆盖索引见 `doc/04-testing-and-examples-guide.md`。
+
+## 单元测试（ctest）
+
+独立构建时默认开启（`COMMON_BUILD_TESTS`，被 common_abi 嵌入时自动关闭）。自建 `yc_test.h` 框架（与 `packages/common_abi/tests` 同构），单一可执行按套件注册 ctest，套件名 `yc.<module>`：
+
+```bash
+ctest --test-dir build/full          # 17 套件；min 14（无 json/network 相关）；min-nt 10（仅基础模块）
+ctest --test-dir build/full -R yc.kv # 只跑一个套件（或直接 ./build/full/common_core_tests "kv."）
+```
 
 首次 configure 会通过 FetchContent 拉取 cpr 1.10.5 与 nlohmann/json v3.12.0（与 `core/third_party` vendored 版本一致）。
 
-## 被 core 使用
+## 被 core 使用（历史集成方式，已废弃）
 
-`core/CMakeLists.txt` 提供 `BOX_USE_COMMON` 开关（默认 OFF，不影响既有构建门禁）：
+> 以下 `BOX_USE_COMMON` 开关是 core（`packages/project/core`）历史时期的集成方式，现已废弃，保留此处仅为可追溯。当前消费方式见「新增基础模块」一节的 `packages/common_abi`（`add_subdirectory(../common_core ...)` + `COMMON_OBJECT_LIBS=ON`）。
 
 ```bash
-# 在 core 构建时引入 common 六个库
+# 历史：在 core 构建时引入 common 六个库
 cmake -S packages/project/core -B packages/project/core/build -DBOX_USE_COMMON=ON
 ```
 
@@ -85,7 +106,7 @@ target_link_libraries(我的目标 PRIVATE common::eventbus)
 
 `base/status.h` 的 `COMMON_PRINTF_FMT` 在 mingw 下按 `gnu_printf` 做格式检查（需同时定义 `__USE_MINGW_ANSI_STDIO=1`），其余编译器仍为 `printf`。
 
-构建开关（独立构建默认全开，行为与原先一致）：`COMMON_WITH_THREADS`、`COMMON_WITH_JSON`、`COMMON_WITH_NETWORK`、`COMMON_WITH_MEDIA`、`COMMON_BUILD_EXAMPLES`、`COMMON_OBJECT_LIBS`。只用新增模块时可关闭 json / network，免去 FetchContent：
+构建开关（独立构建默认全开，行为与原先一致）：`COMMON_WITH_THREADS`、`COMMON_WITH_JSON`、`COMMON_WITH_NETWORK`、`COMMON_WITH_MEDIA`、`COMMON_BUILD_EXAMPLES`、`COMMON_OBJECT_LIBS`。推荐用 preset 组合这些开关；等价的手动命令（产物目录 `build_min/` 仅供一次性使用，不再纳入版本跟踪）：
 
 ```bash
 cmake -S . -B build_min -DCOMMON_WITH_JSON=OFF -DCOMMON_WITH_NETWORK=OFF -DCOMMON_BUILD_EXAMPLES=OFF

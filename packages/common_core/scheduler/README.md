@@ -128,9 +128,10 @@ s.UnregisterTask("job");
 
 ## 运行演示
 
+可运行示例是 `examples/scheduler_example.cpp`（需要线程的 preset 均可，`code/Cpp/Demo` 为已废弃的旧仓库路径）：
+
 ```bash
-cd code/Cpp/Demo
-cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
-./build/demo scheduler    # 只跑调度器（4 个场景：倍频/动态管理/时间守卫/统计）
-./build/demo              # 线程库 + 网络库 + 调度器全部
+cd packages/common_core
+cmake --preset min && cmake --build --preset min
+./build/min/examples/common_example_scheduler   # 调度器场景演示（ALL PASS）
 ```
