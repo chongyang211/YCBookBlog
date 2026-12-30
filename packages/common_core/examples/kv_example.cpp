@@ -30,6 +30,7 @@ int failed = 0;
 int main() {
     using common::Errc;
     using common::KvStore;
+    namespace platform = common::platform;
 
     // 每次运行用独立目录，保证 Count 等断言从空库开始
     const std::string dir = "/tmp/common_kv_demo_" + std::to_string(platform::wall_ms());

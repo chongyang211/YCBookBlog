@@ -41,9 +41,13 @@ class MockTransport : public common::net::Transport {
   std::function<void(const common::net::Request&, Complete&)> on_send;
 
   void Send(const common::net::Request& req, Complete complete) override {
-    std::lock_guard<std::mutex> lk(mtx);
-    seen.push_back(req);
-    if (on_send) on_send(req, complete);
+    std::function<void(const common::net::Request&, Complete&)> script;
+    {
+      std::lock_guard<std::mutex> lk(mtx);
+      seen.push_back(req);
+      script = on_send;  // on_send 在锁外调用：脚本内部可能再拿锁（如记录挂起请求）
+    }
+    if (script) script(req, complete);
   }
 
   void Cancel(uint64_t request_id) override {
@@ -62,8 +66,10 @@ int main() {
     using common::Errc;
     using common::net::HttpClient;
     using common::net::Method;
+    using common::net::Options;
     using common::net::Request;
     using common::net::Response;
+    using common::net::Transport;
 
     MockTransport mock;
 
@@ -77,7 +83,7 @@ int main() {
         resp.body = "hi";
         complete(resp);
     };
-    HttpClient::Options opts;
+    Options opts;
     opts.base_url = "http://mock.local";
     opts.transport = &mock;
     std::unique_ptr<HttpClient> client;
@@ -120,7 +126,8 @@ int main() {
         r.status = 503;
         complete(r);
     };
-    HttpClient::Options post_opts;
+    Options post_opts;
+    post_opts.base_url = "http://mock.local";
     post_opts.transport = &mock;
     post_opts.max_attempts = 3;   // 允许 3 次，但 POST 非幂等：只发一次
     std::unique_ptr<HttpClient> post_client;
@@ -154,15 +161,27 @@ int main() {
         }
         complete(r);
     };
-    HttpClient::Options retry_opts;
+    Options retry_opts;
+    retry_opts.base_url = "http://mock.local";
     retry_opts.transport = &mock;
     retry_opts.max_attempts = 3;
     retry_opts.retry_base_ms = 5;   // 缩短退避，示例快速跑完
     retry_opts.retry_max_ms = 20;
     std::unique_ptr<HttpClient> retry_client;
     CHECK(HttpClient::Create(retry_opts, &retry_client).ok());
+    Request flaky;
+    flaky.method = Method::kGet;
+    flaky.url = "/api/flaky";
     Response retry_resp;
-    retry_client->Send(Request{}, [&retry_resp](const Response& r) { retry_resp = r; });
+    std::atomic<bool> retry_done{false};
+    retry_client->Send(flaky, [&](const Response& r) {
+        retry_resp = r;
+        retry_done = true;  // 重试经内部定时器异步进行，等 done 回调
+    });
+    for (int i = 0; i < 200 && !retry_done.load(); ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));  // 最多等 2 秒
+    }
+    CHECK(retry_done.load());
     CHECK(retry_resp.error == Errc::kOk);
     CHECK(retry_resp.status == 200);
     CHECK(retry_resp.body == "ok-after-retry");
@@ -182,7 +201,8 @@ int main() {
         std::lock_guard<std::mutex> lk(mock.mtx);
         mock.pending[req.id] = complete;  // 挂起不回：模拟慢请求
     };
-    HttpClient::Options slow_opts;
+    Options slow_opts;
+    slow_opts.base_url = "http://mock.local";
     slow_opts.transport = &mock;
     std::unique_ptr<HttpClient> slow_client;
     CHECK(HttpClient::Create(slow_opts, &slow_client).ok());
@@ -204,11 +224,11 @@ int main() {
     // 5. 边界：无 transport 建不了、相对路径无 base_url 拒发、关停后 kState
     // -----------------------------------------------------------------------
     std::cout << "=== 5. 边界返回值 ===\n";
-    HttpClient::Options no_transport;  // transport 为空
+    Options no_transport;  // transport 为空
     std::unique_ptr<HttpClient> bad;
     CHECK(HttpClient::Create(no_transport, &bad).code() == Errc::kInvalidArg);
 
-    HttpClient::Options plain_opts;
+    Options plain_opts;
     plain_opts.transport = &mock;
     std::unique_ptr<HttpClient> plain;
     CHECK(HttpClient::Create(plain_opts, &plain).ok());

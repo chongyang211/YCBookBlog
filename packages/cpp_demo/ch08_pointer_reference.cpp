@@ -224,46 +224,28 @@ static void case_8_1_9() {
     // cout << "p2指向的值: " << *p2 << endl;       // zsh: segmentation fault
 
     //2.通过指针修改值
-
-}
-
-// ---------- 8.1.9 综合案例：指针的声明、初始化与基本操作 ----------
-void case_8_1_91() {
-    std::cout << "\n===== 8.1.9 综合案例：指针声明初始化与基本操作 =====\n";
-    using namespace std;
-    // 1. 指针的声明和初始化
-    int a = 42;        // 普通 int 变量：存的是值
-    int* p1 = &a;      // 指针变量：存的是 a 的地址
-    int* p2 = nullptr; // 空指针（安全初始化）
-
-    cout << "=== 指针基础 ===" << endl;
-    cout << "a的值: " << a << endl;
-    cout << "a的地址: " << &a << endl;
-    cout << "p1存储的地址: " << p1 << endl;
-    cout << "p1指向的值: " << *p1 << endl;
-
-    // 2. 通过指针修改值
     *p1 = 100;
     cout << "\n修改后a的值: " << a << endl;  // 100
 
-    // 3. 指针的大小（与类型无关）
+    //3.指针的大小（与类型无关）
     cout << "\n=== 指针大小 ===" << endl;
     cout << "int*:    " << sizeof(int*) << " 字节" << endl;
     cout << "double*: " << sizeof(double*) << " 字节" << endl;
     cout << "char*:   " << sizeof(char*) << " 字节" << endl;
 
-    // 4. 空指针检查
+    //4.空指针检查
     cout << "\n=== 空指针检查 ===" << endl;
     if (p2 == nullptr) {
         cout << "p2是空指针，不能解引用" << endl;
     }
-    // *p2 = 10;  // 危险！解引用空指针会崩溃（SIGSEGV，段错误）
+    *p2 = 100;
 
-    // 5. 野指针的危险
+    //5.野指针的危险
     cout << "\n=== 野指针警告 ===" << endl;
-    // int* wild;    // 未初始化！指向未知地址（野指针）
-    // *wild = 10;   // 极其危险！未定义行为——通常直接 SIGSEGV 崩溃
-    cout << "永远不要使用未初始化的指针！（野指针解引用的危险代码已注释）" << endl;
+    int* wild;  // 为初始化，指向未知的地址
+    (void) wild;
+    // *wild = 42; // 极其危险！未定义行为
+    cout << "永远不要使用未初始化的指针！" << endl;
 }
 
 // ---------- 8.2.1 取地址运算符& ----------
@@ -280,6 +262,7 @@ static void case_8_2_1() {
 
     cout << &num << endl;   // 0x7ffd4c8e9a1c（每次运行可能不同）
     cout << ptr << endl;    // 与上一行相同
+    cout << *ptr << endl;   // 10
 }
 
 // ---------- 8.2.2 解引用运算符* ----------

@@ -9,9 +9,9 @@
 
 | Phase | 内容 | 状态 |
 |---|---|---|
-| P1 | CMakePresets + 3 preset 构建验证 | 进行中 |
-| P2 | git rm --cached 89 个误跟踪产物 | 待开始 |
-| P3 | 10 个零覆盖模块 example + thread_example 补断言 + CMake 注册 | 待开始 |
+| P1 | CMakePresets + 3 preset 构建验证 | ✅ 完成 |
+| P2 | git rm --cached 89 个误跟踪产物 | ✅ 完成 |
+| P3 | 10 个零覆盖模块 example + thread_example 补断言 + CMake 注册 | ✅ 完成 |
 | P4 | doc/ 五篇文档 | 待开始 |
 | P5 | README/路径勘误 | 待开始 |
 
@@ -29,12 +29,12 @@
 - [x] T2.2 `git ls-files` 复验为空；工作区文件仍在
 
 ### Phase 3：example 补齐
-- [ ] T3.1 base/codec/digest/net example（顶层目录无子目录形态）
-- [ ] T3.2 log_engine/executor/kv example
-- [ ] T3.3 job_scheduler/topic_bus/byte_cache example（子目录 include 形态）
-- [ ] T3.4 thread_example.cpp 补 CHECK + ALL PASS
-- [ ] T3.5 CMakeLists.txt 注册 10 个 example 目标
-- [ ] T3.6 min preset 下全量构建 + 17 个 example 逐个运行 ALL PASS
+- [x] T3.1 base/codec/digest/net example（顶层目录无子目录形态）
+- [x] T3.2 log_engine/executor/kv example
+- [x] T3.3 job_scheduler/topic_bus/byte_cache example（子目录 include 形态）
+- [x] T3.4 thread_example.cpp 补 CHECK + ALL PASS
+- [x] T3.5 CMakeLists.txt 注册 10 个 example 目标（base/codec/digest/log_engine/kv/byte_cache/topic_bus/net 无条件注册；executor/job_scheduler 随 COMMON_WITH_THREADS 裁剪）
+- [x] T3.6 min preset 全量构建 + 14 个 example 逐个运行 ALL PASS；full preset 全量构建 + 17 个 example 逐个运行 ALL PASS
 
 ### Phase 4：doc/ 文档
 - [ ] T4.1 doc/00-legacy-vs-new-facilities.md（5 组设施对照）

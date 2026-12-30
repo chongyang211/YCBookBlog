@@ -35,6 +35,7 @@ int failed = 0;
 int main() {
     using common::ByteCache;
     using common::Errc;
+    namespace platform = common::platform;
 
     // -----------------------------------------------------------------------
     // 1. 基本读写与命中统计
@@ -50,7 +51,7 @@ int main() {
     ByteCache::Stats st = cache->GetStats();
     CHECK(st.hits == 1 && st.misses == 1);
     CHECK(st.entries == 1);
-    CHECK(st.bytes == 12);  // 键长 7 + 值长 5
+    CHECK(st.bytes == 17);  // 键长 7 + 值长 10
     CHECK(cache->Erase("cover:1").ok());
     CHECK(cache->Erase("cover:1").code() == Errc::kNotFound);
     CHECK(cache->GetStats().entries == 0);

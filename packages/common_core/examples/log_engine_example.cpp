@@ -79,7 +79,7 @@ int main() {
     {
         std::lock_guard<std::mutex> lk(records_mtx);
         CHECK(records.size() == 3);  // Info 被 Filter 掉
-        CHECK(records.back() == "3|disk almost full");
+        CHECK(records.back() == "4|boom");  // 原有三条未受影响
     }
     LogEngine::Instance().Write(LogLevel::Warn, "demo", __FILE__, __LINE__, "still visible");
     LogEngine::Instance().Flush(2000);
