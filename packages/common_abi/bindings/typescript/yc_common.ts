@@ -12,7 +12,10 @@
 //     由调用方把 koffi 模块与已加载的动态库对象传进来；
 //   - 只声明 C 接口，不包装业务逻辑；字符串与内存的生命周期在函数内闭合，
 //     调用方拿到的都是普通 JS 值（yc_media_info_free / yc_lrc_free 已在内部调用）；
-//   - 字段顺序、类型必须与 include/yc/yc_media.h 完全一致。
+//   - 字段顺序、类型必须与 include/yc/yc_media.h 完全一致；
+//   - 日志级别数值收编自生成的 yc_common_constants（scripts/bindings/yc_common.yaml 单源），
+//     头文件改值后重新生成即可，本文件无需手改。
+import { YC_LOG_LEVELS } from './yc_common_constants.ts';
 
 /** koffi 中本绑定用到的最小接口（与 koffi 2.x 兼容） */
 export interface KoffiStatic {
@@ -184,7 +187,14 @@ export function loadYcCommon(koffi: KoffiStatic, lib: KoffiLib, abiMajor = 1): Y
   const logWriteFn = lib.func('yc_log_write', 'void', ['int', 'str', 'str', 'int', 'str']);
   const logFlushFn = lib.func('yc_log_flush', 'int', ['int']);
   const logShutdownFn = lib.func('yc_log_shutdown', 'void', []);
-  const LOG_LEVELS = { trace: 0, debug: 1, info: 2, warn: 3, error: 4 } as const;
+  // 数值来自生成的 YC_LOG_LEVELS（YC_LOG_TRACE=0 … YC_LOG_ERROR=4，单源为 yc_common.yaml）
+  const LOG_LEVELS = {
+    trace: YC_LOG_LEVELS.TRACE,
+    debug: YC_LOG_LEVELS.DEBUG,
+    info: YC_LOG_LEVELS.INFO,
+    warn: YC_LOG_LEVELS.WARN,
+    error: YC_LOG_LEVELS.ERROR,
+  } as const;
 
   if (abiMajor > 0) {
     const actual = (abiVersion() as number) >>> 16;

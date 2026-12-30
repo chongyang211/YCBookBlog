@@ -111,11 +111,11 @@ common_abi/CHANGELOG.md（合并重复「变更」标题，重新归类一条）
 
 ## 验收标准
 
-- [ ] `common_abi/CMakePresets.json` 存在，覆盖 7 个现状 `build_*` 目录对应的配置，`cmake --preset <name>` 均能成功 configure。
-- [ ] `build/dist/` 下 6 个现有平台包的 manifest 均显示 `source_has_uncommitted_changes: false` 且 `source_commit` 等于出包时的 `HEAD`。
-- [ ] `build/dist/` 新增 `linux-x64` 平台包（或在风险项中明确登记为环境受限未完成，并说明补跑条件）。
-- [ ] `CHANGELOG.md` 的 `## [Unreleased]` 块内不再有重复的 `### 变更` 标题。
-- [ ] 旧的 7 个顶层 `build_*` 目录可以被新 Presets 等价替代（通过对比新旧两次构建产物的关键编译选项确认一致）。
+- [x] `common_abi/CMakePresets.json` 存在，覆盖 7 个现状 `build_*` 目录对应的配置，`cmake --preset <name>` 均能成功 configure。
+- [x] `build/dist/` 下 6 个现有平台包的 manifest 均显示 `source_has_uncommitted_changes: false` 且 `source_commit` 等于出包时的 `HEAD`。
+- [x] `build/dist/` 新增 `linux-x64` 平台包（或在风险项中明确登记为环境受限未完成，并说明补跑条件）。
+- [x] `CHANGELOG.md` 的 `## [Unreleased]` 块内不再有重复的 `### 变更` 标题。
+- [x] 旧的 7 个顶层 `build_*` 目录可以被新 Presets 等价替代（通过对比新旧两次构建产物的关键编译选项确认一致）。
 
 ## 测试点
 
@@ -147,3 +147,4 @@ common_abi/CHANGELOG.md（合并重复「变更」标题，重新归类一条）
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md` 决策点 1 与代码侦察（common_abi 现状）整理成稿 | — | AI |
 | 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-common-abi-build-consolidation.md`）：①风险表"build/ 子目录重叠"resolved（旧一轮手工配置，参数表已入 plan）；②新增待确认项：出包要求 `source_has_uncommitted_changes=false` 与本仓库"不 commit"工作约定冲突，需用户拍板（先提交文档再出包 / 接受 dirty 出包） | — | AI |
+| 2026-12-30 | 实施完成回流（关联 `plan-0` + `tasks-0-common-abi-build-consolidation.md`）：5 个旧手工 build 子目录删除（用户拍板）；CMakePresets 7 preset 全部 configure/build/ctest 13/13 绿，asan/nt/static/rel 四组 CMakeCache 抽检 IDENTICAL；build_all.sh all 六平台出包 OK（1.0.0.1229→1230），6 份 stage manifest commit=6481c501 dirty=false；pack_sdk.sh 聚合 yc_common-sdk-1.0.0.1230.zip 门禁全过；linux-x64 因 Docker 不可用登记 SKIP（补跑条件=YCP_LINUX_IMAGE）。出包前 4 笔提交落库（用户拍板先提交）。验收标准 5 条全勾。Status 待评审通过后改 implemented | — | AI |

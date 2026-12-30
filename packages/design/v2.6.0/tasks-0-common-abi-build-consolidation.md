@@ -9,31 +9,31 @@
 
 | Phase | 内容 | 状态 |
 |---|---|---|
-| P0 | 旧目录清理与冲突处理 | 进行中 |
-| P1 | CMakePresets 7 preset + 等价性验证 | 待开始 |
-| P2 | 干净基线重新出包（6 平台） | 待开始（前置：提交文档） |
-| P3 | linux-x64 补齐（视 Docker） | 待开始 |
+| P0 | 旧目录清理与冲突处理 | ✅ 完成 |
+| P1 | CMakePresets 7 preset + 等价性验证 | ✅ 完成 |
+| P2 | 干净基线重新出包（6 平台） | ✅ 完成 |
+| P3 | linux-x64 补齐（视 Docker） | ✅ 完成（Docker 不可用，登记 SKIP） |
 | P4 | CHANGELOG 修复 | ✅ 完成 |
 
 ## 任务清单
 
 ### Phase 0：清理与冲突处理
-- [ ] T0.1 `build/` 下 5 个旧手工目录（asan/nothreads/release/tsan/ubsan）删除前 ls 留档 → `rm -rf`（用户拍板：直接删除）
-- [ ] T0.2 确认 `build/electron`（fetch-native.cjs 依赖）与 `build/yc-*` 交叉目录、`build/dist` 保留
+- [x] T0.1 `build/` 下 5 个旧手工目录（asan/nothreads/release/tsan/ubsan）删除前 ls 留档 → `rm -rf`（用户拍板：直接删除）
+- [x] T0.2 确认 `build/electron`（fetch-native.cjs 依赖）与 `build/yc-*` 交叉目录、`build/dist` 保留
 
 ### Phase 1：CMakePresets
-- [ ] T1.1 新增 `CMakePresets.json`（schema v3，Ninja，hidden 基础 preset，7 preset：asan/nomed/nt/rel/static/tsan/ubsan，binaryDir=build/<preset>，参数照 plan 实测表）
-- [ ] T1.2 逐一 configure + build + ctest（13 套件全绿）
-- [ ] T1.3 与旧 `build_*` 等价性抽检（CMakeCache 关键变量对比）
+- [x] T1.1 新增 `CMakePresets.json`（schema v3，Ninja，hidden 基础 preset，7 preset：asan/nomed/nt/rel/static/tsan/ubsan，binaryDir=build/<preset>，参数照 plan 实测表）
+- [x] T1.2 逐一 configure + build + ctest（7 preset 全部零错误，ctest 13/13 全绿）
+- [x] T1.3 与旧 `build_*` 等价性抽检（asan/nt/static/rel 四组 CMakeCache 关键变量 diff 全部 IDENTICAL）
 
 ### Phase 2：干净基线重新出包
-- [ ] T2.1 提交工作区全部改动（用户拍板：先提交文档再出包；commit 不 push）
-- [ ] T2.2 `bash scripts/build_package/build_all.sh all`（mac 主机 6 平台）
-- [ ] T2.3 校验 6 份 stage manifest + SDK manifest（source_commit=HEAD、dirty=false、版本递增）
-- [ ] T2.4 `pack_sdk.sh` 复核（SHA256SUMS、符号门禁、脱敏扫描）
+- [x] T2.1 提交工作区改动（4 笔：09770c14 / ad489882 / dde43850 / 6481c501；用户写作改动在 packages/common_abi 之外，不影响 dirty 判定）
+- [x] T2.2 `build_all.sh all` 六平台全部 OK，产出 yc_common-1.0.0.1230 六个单平台包
+- [x] T2.3 六份 stage manifest 全部 ver=1.0.0.1230 / commit=6481c501 / dirty=false；版本按日期规则 1229→1230 递增
+- [x] T2.4 `pack_sdk.sh --reuse-stage` 聚合出 yc_common-sdk-1.0.0.1230.zip（公共头一致性/manifest 一致/SHA256SUMS/脱敏扫描/find_package 冒烟全过；targets 仍 4 个，android/wasm 独立形态不聚合）
 
 ### Phase 3：linux-x64
-- [ ] T3.1 探测 Docker；有则 `YCP_LINUX_IMAGE=<镜像>` 补跑，无则登记风险项
+- [x] T3.1 Docker 探测不可用 → 按 plan 步骤 10 登记风险项"环境受限待补跑"，不阻塞其余验收
 
 ### Phase 4：CHANGELOG 修复
 - [x] T4.1 合并重复 `### 变更`；`tests/` 套件条目归入 `### 新增`；口径说明留在变更

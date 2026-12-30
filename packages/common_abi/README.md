@@ -1,7 +1,8 @@
 # yc_common — 跨平台 C ABI 基础库
 
 `yc_common` 把 `packages/common_core` 的 C++ 基础模块封装成**稳定的纯 C 接口**（前缀 `yc_`），
-供 C / C++ / Kotlin(JNI) / Swift / C# / Dart(FFI) / Node(N-API) / wasm 等宿主以同一套二进制调用。
+供 C / C++ / Kotlin(JNI) / Swift / C# / Dart(FFI) / Node(N-API) / wasm 等宿主以同一套二进制调用；
+错误码与语义常量另附 C# / Python / Swift / TypeScript 四语言生成绑定（见 `scripts/bindings/`）。
 
 ```text
 宿主（任意语言）
@@ -32,6 +33,7 @@ packages/common_core  C++17 实现：common::codec / digest / Executor / KvStore
 | `yc_common.h` | 总头：包含以上全部 | — |
 | `yc_common.hpp` | 可选 header-only C++17 包装（RAII、`std::function` 回调、`yc::Status`），不进入导出面 | — |
 | `bindings/typescript/yc_common.ts` | Node / Electron 主进程的 koffi 绑定（`loadYcCommon(koffi, lib)`），不依赖本目录的 node_modules | — |
+| `bindings/`（C# / Python / Swift / TS + JSON） | 错误码与语义常量的生成绑定，单源 `scripts/bindings/yc_common.yaml`；`--check` 拦漂移、`--verify-header` 对齐头文件，用法见 `scripts/bindings/README.md` | — |
 
 `yc_net.h` / `yc_media.h` 为 P2 追加，对应导出 20 个（net 8、media 12），合计 103 个。
 media 由 `YC_WITH_MEDIA` 控制，关闭后函数仍可链接但返回 `YC_E_UNSUPPORTED`，可先用 `yc_has_feature("media")` 判断。

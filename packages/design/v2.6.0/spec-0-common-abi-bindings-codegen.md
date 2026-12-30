@@ -133,12 +133,12 @@ common_abi/include/yc/*.h
 
 ## 验收标准
 
-- [ ] `common_abi/scripts/bindings/yc_common.yaml` 存在，覆盖现有 `include/yc/*.h` 中全部常量与错误码定义（无遗漏，通过 FR-3 校验脚本确认）。
-- [ ] `python scripts/bindings/generate_language_files.py --verify-header` 执行通过，确认 YAML 单源与现有手写头文件数值/名称完全一致。
-- [ ] `python scripts/bindings/generate_language_files.py` 执行后，C#/Python/Swift/TypeScript 四种语言的常量/错误码文件全部生成，且每个文件头部包含 `AUTO-GENERATED`/`Source`/`Regenerate` 三行声明。
-- [ ] `python scripts/bindings/generate_language_files.py --check` 在刚生成完的状态下返回 0（`OK (N files consistent)`）；故意手改任一生成文件后再次执行 `--check` 返回非零并报告 `drift detected`。
-- [ ] `app_palyer` Electron 端对 TS 常量的现有引用（如有）在替换后编译通过，不出现导入错误。
-- [ ] 现有手写头文件 `include/yc/*.h` 内容未被本 spec 修改（通过 git diff 确认只新增文件，无头文件改动，除非 FR-3 校验发现并修正了既有分歧，此时需在修订记录中说明）。
+- [x] `common_abi/scripts/bindings/yc_common.yaml` 存在，覆盖现有 `include/yc/*.h` 中全部常量与错误码定义（无遗漏，通过 FR-3 校验脚本确认）。
+- [x] `python scripts/bindings/generate_language_files.py --verify-header` 执行通过，确认 YAML 单源与现有手写头文件数值/名称完全一致。
+- [x] `python scripts/bindings/generate_language_files.py` 执行后，C#/Python/Swift/TypeScript 四种语言的常量/错误码文件全部生成，且每个文件头部包含 `AUTO-GENERATED`/`Source`/`Regenerate` 三行声明。
+- [x] `python scripts/bindings/generate_language_files.py --check` 在刚生成完的状态下返回 0（`OK (N files consistent)`）；故意手改任一生成文件后再次执行 `--check` 返回非零并报告 `drift detected`。
+- [x] `app_palyer` Electron 端对 TS 常量的现有引用（如有）在替换后编译通过，不出现导入错误。
+- [x] 现有手写头文件 `include/yc/*.h` 内容未被本 spec 修改（通过 git diff 确认只新增文件，无头文件改动，除非 FR-3 校验发现并修正了既有分歧，此时需在修订记录中说明）。
 
 ## 测试点
 
@@ -153,7 +153,7 @@ common_abi/include/yc/*.h
 |------|------|------|
 | YAML 单源迁移的"字节级一致性"风险 | 现有常量/错误码定义分散在手写头文件中，梳理成 YAML 单源时如果出现任何一处梳理错误（如进制、符号位、枚举顺序），都可能破坏已发布 `1.0.0` ABI 的兼容承诺；FR-3 的校验步骤是本 spec 应对此风险的核心手段，实施时需格外仔细，建议梳理完成后先人工复核一遍 diff 再跑自动校验 | open |
 | README 宣称的"多语言矩阵"具体包含哪些语言，本 spec 假设为 C#/Python/Swift/TypeScript | AI 基于参考侧 paymax 的常见桌面/移动语言矩阵做的假设推断，未逐字核对 `common_abi/README.md` 的实际文案措辞；若 README 实际宣称的语言清单与此不同（如还包含 Kotlin 或不包含 Swift），需在 plan 阶段核实并调整 FR-2 的语言清单 | open |
-| C#/Python/Swift/TypeScript 各语言工具链在实施环境是否齐全，用于语法校验 | 本机是否安装 `dotnet`/`swiftc` 等编译器未经核实，若缺失会影响测试点中"编译器语法检查"这一项的可执行性 | open |
+| C#/Python/Swift/TypeScript 各语言工具链在实施环境是否齐全，用于语法校验 | 实测：Python import / Swift `swiftc -parse` / TS `tsc --noEmit`（借 electron 包本地 tsc）全过；本机无 `dotnet`，C# 降级人工审查（纯 const 声明，已审） | closed（C# 降级已登记 tasks 偏离记录） |
 | 是否需要同时产出面向旧 Android 集成方式的 Java 常量文件 | 本 spec 当前结论是不需要（因 `app_palyer` Android 端不直接消费 ABI），但若后续 `spec-0-app-player-feature-parity.md` 或其他方向决定让 Android 直接集成 `common_abi`，需要回来补齐这块 | open（已与设计决策对齐，暂不处理） |
 
 ## 实施备注
@@ -171,3 +171,4 @@ common_abi/include/yc/*.h
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md` 决策点 2（用户已拍板方案 A）与 paymax `generate_language_files.py`/`gen_common.py` 代码侦察整理成稿；语言矩阵假设与 Android 绑定范围排除均已在风险项标注 | — | AI |
 | 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-common-abi-bindings-codegen.md`）：①FR-5 前提修正——现有 `bindings/typescript/yc_common.ts` **未导出任何常量**（仅 6 interface + loadYcCommon，内部私有 LOG_LEVELS），"替换手写 TS 常量"实际动作 = 新增常量文件 + 私有 LOG_LEVELS 收编生成产物，Electron 三处相对路径 import 的路径/导出契约保持不变；②常量盘点锁定：错误码 14 条（yc_types.h:90-103）+ 枚举 36 个 + 独立宏 4 条，版本宏 8 条不纳入单源（构建期口径）；③README:4 多宿主宣称与实际落差已实测确认，README 措辞校准纳入 plan Phase 5 | — | AI |
+| 2026-12-30 | 实施完成回流：①实施结果——YAML 单源 + 生成器 + 10 产物落盘，`--verify-header` 54/54（14 错误码 + 36 枚举 + 4 宏）全绿，`--check` 门禁演练（篡改→非零点名→重生成恢复）通过，T1.2 JSON↔YAML 全量 diff 一致；②FR-5 实际动作与 plan 修订一致：新增 `yc_common_constants.ts`/`yc_common_error_codes.ts`，`yc_common.ts` 仅收编 LOG_LEVELS 数值（7 导出与路径不变）；③偏离——收编导入须带 `.ts` 扩展名（`smoke-test.mjs` 以 Node type-stripping 裸跑 `.ts`，ESM 要求显式扩展），相应在 mini-player-electron `tsconfig.node.json` 开 `allowImportingTsExtensions`+`noEmit`（构建走 electron-vite/esbuild 不经 tsc emit，安全）；④C# 工具链缺失降级人工审查；⑤新增交付物 `scripts/bindings/README.md`（标准流程）与包 README 模块表/措辞校准；⑥Electron 回归 `pnpm typecheck`/`test`(33/33)/`smoke`/`build`（主进程 bundle 含生成常量）全绿；⑦`include/yc/*.h` git diff 零改动 | tasks 偏离记录 2 条 | AI |

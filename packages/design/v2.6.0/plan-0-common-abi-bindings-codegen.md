@@ -93,9 +93,9 @@ common_abi/README.md                          # :34 表格补四语言常量文�
 
 ## 待确认项
 
-- [ ] C#/Swift 工具链可用性（Phase 2 步骤 6 实测）。
-- [ ] README `:4` 措辞校准幅度（最小改动 = 仅加一句"多语言常量绑定见 bindings/"）。
-- [ ] spec 回流：spec FR-5"替换现有手写 TS 常量定义部分"的前提已修正——现有 TS 绑定未导出常量，实际动作是"新增常量文件 + 私有 LOG_LEVELS 收编"，已在本 plan 与 spec 修订记录对齐。
+- [x] C#/Swift 工具链可用性（Phase 2 步骤 6 实测）：Swift `/usr/bin/swiftc` 可用；本机无 `dotnet`，C# 降级人工审查（已登记 tasks 偏离记录）。
+- [x] README `:4` 措辞校准幅度（最小改动 = 仅加一句"多语言常量绑定见 bindings/"）：已按最小改动执行，另在模块表补一行生成绑定入口。
+- [x] spec 回流：spec FR-5"替换现有手写 TS 常量定义部分"的前提已修正——现有 TS 绑定未导出常量，实际动作是"新增常量文件 + 私有 LOG_LEVELS 收编"，已在本 plan 与 spec 修订记录对齐。
 
 ## 预估复杂度
 

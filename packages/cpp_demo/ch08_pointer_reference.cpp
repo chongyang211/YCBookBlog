@@ -327,6 +327,12 @@ static void case_8_3_1() {
         cout << "Element " << i << ": " << *(ptr + i) << endl;
     }
 
+    int* ptr2 = arr;
+    for (int i = 0; i < 3; i++)
+    {
+        cout << "Element " << i << ": " << *(ptr2 + i) << endl;
+    }
+
     cout << "\n三种写法完全等价（编译器眼里没有区别）：" << endl;
     cout << "  arr[i]      下标访问，最常用" << endl;
     cout << "  *(arr + i)  首地址 + 偏移，再解引用" << endl;
