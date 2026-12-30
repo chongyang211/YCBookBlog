@@ -170,3 +170,4 @@ common_abi/include/yc/*.h
 | 日期 | 修订点 | 关联 tasks 偏离记录 | 修订人 |
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md` 决策点 2（用户已拍板方案 A）与 paymax `generate_language_files.py`/`gen_common.py` 代码侦察整理成稿；语言矩阵假设与 Android 绑定范围排除均已在风险项标注 | — | AI |
+| 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-common-abi-bindings-codegen.md`）：①FR-5 前提修正——现有 `bindings/typescript/yc_common.ts` **未导出任何常量**（仅 6 interface + loadYcCommon，内部私有 LOG_LEVELS），"替换手写 TS 常量"实际动作 = 新增常量文件 + 私有 LOG_LEVELS 收编生成产物，Electron 三处相对路径 import 的路径/导出契约保持不变；②常量盘点锁定：错误码 14 条（yc_types.h:90-103）+ 枚举 36 个 + 独立宏 4 条，版本宏 8 条不纳入单源（构建期口径）；③README:4 多宿主宣称与实际落差已实测确认，README 措辞校准纳入 plan Phase 5 | — | AI |

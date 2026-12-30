@@ -158,3 +158,4 @@ pnpm run pack:mac（或等效命令，内部调用 pack.mjs --target=mac）
 | 日期 | 修订点 | 关联 tasks 偏离记录 | 修订人 |
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md` 决策点 4（用户已拍板 ad-hoc 打通产出）与代码侦察（Electron 端 buildResources 缺失、asarUnpack 缺口、未真实出包现状）整理成稿 | — | AI |
+| 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-app-player-electron-packaging.md`）：①本文及设计文档中"utilityProcess 隔离 FFI"表述与实际不符——侦察确认 FFI 在主进程内联懒加载（`bindings.ts:34-53`），无 utilityProcess/隔离进程，打包不涉及额外进程入口；②图标来源 [TBD] 已有方案：复用 project Tauri 壳现成同品牌 icon 三件套作占位；③新增待验证点：electron-builder smartUnpack（默认开启）是否自动解包 koffi 原生模块，决定是否需显式 asarUnpack | — | AI |

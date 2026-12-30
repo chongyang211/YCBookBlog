@@ -146,3 +146,4 @@ cmake --build build --target MiniPlayer
 | 日期 | 修订点 | 关联 tasks 偏离记录 | 修订人 |
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md` 决策点 4（用户已拍板 ad-hoc 打通产出）与代码侦察（Qt 端零 CPack/零部署脚本现状、common_abi 静态链接实测结论）整理成稿 | — | AI |
+| 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-app-player-qt-packaging.md`）：①细节勘误——README 实际无 macdeployqt 字样（仅 windeployqt 一处提及，L47），本文"README.md:47 提及 macdeployqt"表述不准；②部署方案定为 CMake POST_BUILD 钩子（非独立脚本）；③图标来源与 Electron 打包 spec 同方案：复用 project Tauri 同品牌 icns/ico 占位；④本机工具链已核实（Homebrew Qt 6.12.0、Ninja、rustc 无关项） | — | AI |

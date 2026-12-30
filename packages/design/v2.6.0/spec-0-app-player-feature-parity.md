@@ -211,3 +211,4 @@ App 在前台播放 → 用户切到后台/划掉任务
 | 日期 | 修订点 | 关联 tasks 偏离记录 | 修订人 |
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md`「建议的 spec 拆分」第 8 项、用户澄清（范围="确保基础播放正常+架构清晰"，Android 后台播放为必备项）与四端代码侦察（Android 后台播放缺失证据、四端错误处理一致性缺口、Electron/Qt 具体 bug）整理成稿 | — | AI |
+| 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-app-player-feature-parity.md`）：①新发现 Android `REPEAT_ONE` 语义分叉——`nextIndex()` 手动切歌也停在当前（L138 无 auto 判断），三端均为"仅自动 advance 时停留"，plan 按 D2 统一为三端口径（轻微行为变化，需评审知悉）；②Android 迁移取向补充：倾向 ExoPlayer 由 MediaSession 托管、PlayerManager 收缩为适配层（实施按实际耦合度定）；③架构澄清：Electron 无 utilityProcess（FR-7 上下文不受影响） | — | AI |

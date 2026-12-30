@@ -151,3 +151,4 @@ project/frontend/apps/web/src/workspaces/*/DnsLab.vue、CodecLab.vue、SecurityL
 | 日期 | 修订点 | 关联 tasks 偏离记录 | 修订人 |
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md`「建议的 spec 拆分」第 10 项、用户澄清（范围限定为视觉一致性）与代码侦察（box-ui Tabs/Segmented 零使用、23 处 --bg-surface 未定义引用、硬编码间距/圆角、令牌兜底值漂移）整理成稿 | — | AI |
+| 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-project-ux-polish.md`），缺口面按实测扩大与精确化：①未定义 token 实为 **4 个共 30 处**（本文仅发现 --bg-surface 1 个；另有 --primary×3、--bg-hover×2、--bg-secondary×2）；②--bg-surface 分布为 23 处 / **8** 文件（本文写 7）；③兜底值漂移实测 ~25 处（本文抽样 2 例）；④手搓标签页实为 7 处 3 种写法，其中导航类（StudioShell/WorkbenchNav/AppShell）语义非内容 tab 不迁移；⑤FR-3 的"新增定义或复用已有变量"已收敛为"全部替换引用、不新增 token"（plan D1），FR-4 收口口径收敛为"精确吻合 token 档位才替换"（plan D4） | — | AI |
