@@ -112,11 +112,11 @@ common_core/README.md（补充 ctest 运行说明，与 spec-0-common-core-build
 
 ## 验收标准
 
-- [ ] `common_core/` 根目录执行 `cmake --preset full && cmake --build --preset full && ctest --test-dir build/full`（或等效命令）全部通过。
-- [ ] 17 个模块（`base`/`codec`/`digest`/`log_engine`/`executor`/`kv`/`job_scheduler`/`topic_bus`/`byte_cache`/`net`/`thread`/`network`/`scheduler`/`log`/`cache`/`eventbus`/`media`）均存在对应 `tests/<module>_test.cpp`，且均被 ctest 发现并执行。
-- [ ] `ctest --preset min` / `ctest --preset min-nt` 分别只运行该配置下实际启用模块的测试子集，不因被禁用模块缺少测试而失败。
-- [ ] 任意一个测试用例故意改坏断言条件后，`ctest` 能明确报出失败的套件名称（验证 `add_test` 命名粒度可用于定位问题）。
-- [ ] README 新增的 ctest 运行说明与实际命令行为一致。
+- [x] `common_core/` 根目录执行 `cmake --preset full && cmake --build --preset full && ctest --test-dir build/full`（或等效命令）全部通过。
+- [x] 17 个模块（`base`/`codec`/`digest`/`log_engine`/`executor`/`kv`/`job_scheduler`/`topic_bus`/`byte_cache`/`net`/`thread`/`network`/`scheduler`/`log`/`cache`/`eventbus`/`media`）均存在对应 `tests/<module>_test.cpp`，且均被 ctest 发现并执行。
+- [x] `ctest --preset min` / `ctest --preset min-nt` 分别只运行该配置下实际启用模块的测试子集，不因被禁用模块缺少测试而失败。
+- [x] 任意一个测试用例故意改坏断言条件后，`ctest` 能明确报出失败的套件名称（验证 `add_test` 命名粒度可用于定位问题）。
+- [x] README 新增的 ctest 运行说明与实际命令行为一致。
 
 ## 测试点
 
@@ -147,3 +147,4 @@ common_core/README.md（补充 ctest 运行说明，与 spec-0-common-core-build
 | 日期 | 修订点 | 关联 tasks 偏离记录 | 修订人 |
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md`「建议的 spec 拆分」第 2 项与代码侦察（common_core 零测试现状、common_abi/project 两种现成测试框架模式对比）整理成稿；模式选择为 AI 建议待 review | — | AI |
+| 2026-12-30 | 实施完成回流（关联 `plan-0-common-core-testing.md` + `tasks-0-common-core-testing.md`）：yc_test 框架原样移植，17 套件全部落盘；full 17 / min 14 / min-nt 10 套件 ctest 全绿；故意改坏断言实测 ctest 报出 `yc.thread` 套件名与文件行号；README 增补 ctest 用法。验收标准 5 条全勾。Status 待评审通过后改 implemented | — | AI |

@@ -147,13 +147,13 @@ common_core/build_min_nt/**（40 个已跟踪文件）
 
 ## 验收标准
 
-- [ ] `common_core/CMakePresets.json` 存在且包含 `full`/`min`/`min-nt` 三个 configurePreset，`cmake --preset full/min/min-nt` 均能成功 configure，产物落在对应 `build/<preset>/` 下。
-- [ ] `git ls-files common_core/build_min common_core/build_min_nt` 返回为空（不再有任何被跟踪文件）。
-- [ ] `base`/`codec`/`digest`/`log_engine`/`executor`/`kv`/`job_scheduler`/`topic_bus`/`byte_cache`/`net` 十个模块均存在 `examples/<module>_example.cpp`，编译运行后输出包含 `ALL PASS`。
-- [ ] `thread_example.cpp` 编译运行后输出包含 `ALL PASS`（而非纯打印）。
-- [ ] `common_core/doc/` 下存在 5 个文档文件（00-legacy-vs-new-facilities + 01~04），每篇包含背景/设计/流程或案例三类内容中至少两类。
-- [ ] 全仓 grep `cd packages/project/common`、`BOX_USE_COMMON`、`code/Cpp/Demo` 在 `common_core/` 目录范围内确认已修正或标注为历史说明，不再以"当前有效路径"的措辞出现。
-- [ ] `doc/00-legacy-vs-new-facilities.md` 覆盖 5 组并存设施，每组均说明定位差异与选用建议。
+- [x] `common_core/CMakePresets.json` 存在且包含 `full`/`min`/`min-nt` 三个 configurePreset，`cmake --preset full/min/min-nt` 均能成功 configure，产物落在对应 `build/<preset>/` 下。
+- [x] `git ls-files common_core/build_min common_core/build_min_nt` 返回为空（不再有任何被跟踪文件）。
+- [x] `base`/`codec`/`digest`/`log_engine`/`executor`/`kv`/`job_scheduler`/`topic_bus`/`byte_cache`/`net` 十个模块均存在 `examples/<module>_example.cpp`，编译运行后输出包含 `ALL PASS`。
+- [x] `thread_example.cpp` 编译运行后输出包含 `ALL PASS`（而非纯打印）。
+- [x] `common_core/doc/` 下存在 5 个文档文件（00-legacy-vs-new-facilities + 01~04），每篇包含背景/设计/流程或案例三类内容中至少两类。
+- [x] 全仓 grep `cd packages/project/common`、`BOX_USE_COMMON`、`code/Cpp/Demo` 在 `common_core/` 目录范围内确认已修正或标注为历史说明，不再以"当前有效路径"的措辞出现。
+- [x] `doc/00-legacy-vs-new-facilities.md` 覆盖 5 组并存设施，每组均说明定位差异与选用建议。
 
 ## 测试点
 
@@ -187,3 +187,4 @@ common_core/build_min_nt/**（40 个已跟踪文件）
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md` 决策点 1 与代码侦察（common_core 现状）整理成稿 | — | AI |
 | 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-common-core-build-and-docs.md`）：①风险表两条 open 项 resolved（add_subdirectory 为纯注释、build_min 零下游引用）；②边界情况表 CMake 版本前提勘误（cmake_minimum 实为 3.16，本机 4.4.0）；③plan 技术决策 D2 将新 example 落位定为顶层 `examples/`（纠正本文"数据结构"章节按模块目录放置的建议，遵循现有约定） | — | AI |
+| 2026-12-30 | 实施完成回流（关联 `plan-0` + `tasks-0`）：5 个 Phase 全部完成——CMakePresets 三 preset 构建绿（min 14 例 / full 17 例 ALL PASS）；89 个误跟踪产物已 `git rm --cached`；10 个新 example + thread_example 断言修复；doc/ 五篇落盘；README×3 与 CMakeLists 头注释路径勘误。验收标准 7 条全勾。Status 待评审通过后改 implemented | — | AI |

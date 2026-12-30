@@ -12,8 +12,8 @@
 | P1 | CMakePresets + 3 preset 构建验证 | ✅ 完成 |
 | P2 | git rm --cached 89 个误跟踪产物 | ✅ 完成 |
 | P3 | 10 个零覆盖模块 example + thread_example 补断言 + CMake 注册 | ✅ 完成 |
-| P4 | doc/ 五篇文档 | 待开始 |
-| P5 | README/路径勘误 | 待开始 |
+| P4 | doc/ 五篇文档 | ✅ 完成 |
+| P5 | README/路径勘误 | ✅ 完成 |
 
 ## 任务清单
 
@@ -37,16 +37,17 @@
 - [x] T3.6 min preset 全量构建 + 14 个 example 逐个运行 ALL PASS；full preset 全量构建 + 17 个 example 逐个运行 ALL PASS
 
 ### Phase 4：doc/ 文档
-- [ ] T4.1 doc/00-legacy-vs-new-facilities.md（5 组设施对照）
-- [ ] T4.2 doc/01-infrastructure.md（base/thread/executor/scheduler/job_scheduler）
-- [ ] T4.3 doc/02-data-and-communication.md（kv/cache×2/network/net/eventbus×2）
-- [ ] T4.4 doc/03-media-parsing.md（media/codec/digest）
-- [ ] T4.5 doc/04-testing-and-examples-guide.md（log/log_engine + 17 example 索引）
+- [x] T4.1 doc/00-legacy-vs-new-facilities.md（5 组设施对照 + 新增模块公共约定）
+- [x] T4.2 doc/01-infrastructure.md（base/thread/executor/scheduler/job_scheduler）
+- [x] T4.3 doc/02-data-and-communication.md（kv/cache×2/network/net/eventbus×2）
+- [x] T4.4 doc/03-media-parsing.md（media/codec/digest）
+- [x] T4.5 doc/04-testing-and-examples-guide.md（log/log_engine + 17 example 索引 + preset 运行方式）
 
 ### Phase 5：README/路径勘误
-- [ ] T5.1 根 README：L3/L21/L24-29/L32/L38/L42/L91 勘误 + CMakePresets 用法
-- [ ] T5.2 network/README.md:65、scheduler/README.md:132 勘误
-- [ ] T5.3 CMakeLists.txt L10-11 头部注释旧路径标注
+- [x] T5.1 根 README：L3 来源表述、L21 路径改 common_core + preset 口径、L24-29 运行清单扩为 17 个示例（按 preset 标注可用性）、L38-42「历史集成方式，已废弃」标注、L91 命令标注 build_min 不再跟踪
+- [x] T5.2 network/README.md、scheduler/README.md 的 `code/Cpp/Demo`/`./build/demo` 改为当前 examples 运行方式（保留旧路径废弃说明）
+- [x] T5.3 CMakeLists.txt 头部注释：独立构建示例同步 preset 口径；`../common`/BOX_USE_COMMON 标注历史集成方式
+- [x] T5.4 终验：全仓 grep `code/Cpp/Demo`/`packages/project/common`/`BOX_USE_COMMON` 清零（残留仅为来源表述与废弃标注语境）；`cmake --preset min` 重新 configure 通过
 
 ## 偏离记录
 
