@@ -1,7 +1,7 @@
 {
   "name": "mini-player-electron",
-  "version": "0.1.0",
-  "description": "MiniPlayer Electron desktop · React + TypeScript + yc_common 共享库（koffi FFI） · Linux/macOS/Windows 三端一体",
+  "version": "0.2.0",
+  "description": "MiniPlayer Electron desktop · React + zustand · yc_common（koffi FFI：标签/歌词/kv/log） · Linux/macOS/Windows 三端一体",
   "author": {
     "name": "杨充",
     "url": "https://yccoding.com/"
@@ -12,7 +12,6 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "electron",
-      "better-sqlite3",
       "esbuild"
     ]
   },
@@ -26,18 +25,19 @@
     "native:build": "node scripts/build-native.cjs",
     "native:clean": "node scripts/build-native.cjs --clean",
     "smoke": "node scripts/smoke-test.mjs",
+    "smoke:app": "electron-vite build && MINI_PLAYER_SMOKE=1 electron .",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "dist": "node scripts/fetch-native.cjs && pnpm build && electron-builder",
     "dist:linux": "node scripts/fetch-native.cjs && pnpm build && electron-builder --linux",
     "dist:mac": "node scripts/fetch-native.cjs --universal && pnpm build && electron-builder --mac",
     "dist:win": "node scripts/fetch-native.cjs && pnpm build && electron-builder --win"
   },
   "dependencies": {
-    "@phosphor-icons/react": "^2.1.10",
     "koffi": "^2.15.1",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
-    "react-router-dom": "^6.30.0",
     "zustand": "^5.0.3"
   },
   "devDependencies": {
@@ -52,7 +52,8 @@
     "postcss": "^8.5.3",
     "tailwindcss": "^4.2.1",
     "typescript": "^5.9.3",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "vitest": "^3.2.7"
   },
   "engines": {
     "node": ">=20.19"

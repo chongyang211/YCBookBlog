@@ -3,6 +3,7 @@
 #include "abi/registry.hpp"
 #include "box/box.h"
 #include "support/json.hpp"
+#include "support/codec.hpp"
 
 #include <cstdint>
 #include <cstring>
@@ -15,29 +16,12 @@ using box::json::Value;
 constexpr size_t k_max_bytes = 512 * 1024;
 
 /* ---- base64 解码（标准字母表，容忍空白与 padding） ---- */
-int b64_val(char c) {
-    if (c >= 'A' && c <= 'Z') return c - 'A';
-    if (c >= 'a' && c <= 'z') return c - 'a' + 26;
-    if (c >= '0' && c <= '9') return c - '0' + 52;
-    if (c == '+') return 62;
-    if (c == '/') return 63;
-    return -1;
-}
 
 bool b64_decode(const std::string& s, std::string* out) {
-    int acc = 0, bits = 0;
-    for (char c : s) {
-        if (c == '\n' || c == '\r' || c == ' ' || c == '\t') continue;
-        if (c == '=') break;
-        const int v = b64_val(c);
-        if (v < 0) return false;
-        acc = (acc << 6) | v;
-        bits += 6;
-        if (bits >= 8) {
-            bits -= 8;
-            out->push_back(char((acc >> bits) & 0xFF));
-        }
-    }
+    // 保留旧的宽松口径：标准字母表、遇第一个 '=' 即止、悬空字符丢弃（见 support/codec.hpp）
+    std::string tmp;
+    if (!box::codec::b64_decode(s, &tmp, nullptr, /*standard_only=*/true, /*strict_length=*/false)) return false;
+    *out += tmp;
     return true;
 }
 

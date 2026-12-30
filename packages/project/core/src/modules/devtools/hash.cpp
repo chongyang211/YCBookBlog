@@ -4,6 +4,7 @@
 #include "box/box.h"
 #include "support/hash.hpp"
 #include "support/json.hpp"
+#include "support/codec.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -17,48 +18,12 @@ using box::json::Value;
 /* ---- Base64：标准字母表 + '=' 填充（与 devtools.codec 同实现） ---- */
 
 std::string b64_encode(const std::string& in) {
-    static const char* k_tab =
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    std::string out;
-    out.reserve((in.size() + 2) / 3 * 4);
-    size_t i = 0;
-    while (i + 3 <= in.size()) {
-        const uint32_t v =
-            (uint8_t(in[i]) << 16) | (uint8_t(in[i + 1]) << 8) | uint8_t(in[i + 2]);
-        out.push_back(k_tab[(v >> 18) & 63]);
-        out.push_back(k_tab[(v >> 12) & 63]);
-        out.push_back(k_tab[(v >> 6) & 63]);
-        out.push_back(k_tab[v & 63]);
-        i += 3;
-    }
-    const size_t rem = in.size() - i;
-    if (rem == 1) {
-        const uint32_t v = uint8_t(in[i]) << 16;
-        out.push_back(k_tab[(v >> 18) & 63]);
-        out.push_back(k_tab[(v >> 12) & 63]);
-        out += "==";
-    } else if (rem == 2) {
-        const uint32_t v = (uint8_t(in[i]) << 16) | (uint8_t(in[i + 1]) << 8);
-        out.push_back(k_tab[(v >> 18) & 63]);
-        out.push_back(k_tab[(v >> 12) & 63]);
-        out.push_back(k_tab[(v >> 6) & 63]);
-        out.push_back('=');
-    }
-    return out;
+    return box::codec::b64_encode(in);
 }
 
 std::string hex_to_bytes(const std::string& hex) {
     std::string out;
-    out.reserve(hex.size() / 2);
-    for (size_t i = 0; i + 1 < hex.size(); i += 2) {
-        auto nib = [](char c) -> int {
-            if (c >= '0' && c <= '9') return c - '0';
-            if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-            return c - 'A' + 10;
-        };
-        out.push_back(char((nib(hex[i]) << 4) | nib(hex[i + 1])));
-    }
-    return out;
+    return box::codec::hex_decode(hex, &out) ? out : std::string();
 }
 
 int invoke(const char* request_json, char** out_response_json) {

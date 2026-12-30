@@ -4,6 +4,7 @@
 #include "box/box.h"
 #include "support/hash.hpp"
 #include "support/json.hpp"
+#include "support/codec.hpp"
 
 #include <cstdio>
 #include <ctime>
@@ -16,36 +17,11 @@ using box::json::Value;
 
 /* base64url（无填充）→ 原始字节；失败返回 false */
 bool b64url_decode(const std::string& in, std::string* out) {
-    static int8_t rev[256];
-    static bool init = false;
-    if (!init) {
-        for (int i = 0; i < 256; i++) rev[i] = -1;
-        const char* k_tab =
-            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        for (int i = 0; i < 64; i++) rev[uint8_t(k_tab[i])] = int8_t(i);
-        rev[uint8_t('-')] = 62; // base64url 与标准表差异
-        rev[uint8_t('_')] = 63;
-        init = true;
-    }
-    out->clear();
-    uint32_t buf = 0;
-    int bits = 0;
-    for (char c : in) {
-        if (c == '=') break; // 容忍补齐的 '='
-        const int8_t v = rev[uint8_t(c)];
-        if (v < 0) return false;
-        buf = (buf << 6) | uint32_t(v);
-        bits += 6;
-        if (bits >= 8) {
-            bits -= 8;
-            out->push_back(char((buf >> bits) & 0xFF));
-        }
-    }
-    return true;
+    return box::codec::b64_decode(in, out, nullptr, /*standard_only=*/false, /*strict_length=*/false);
 }
 
 std::string to_hex(const std::string& s) {
-    return box::hash::to_hex(reinterpret_cast<const uint8_t*>(s.data()), s.size());
+    return box::codec::hex_encode(s);
 }
 
 /* epoch 秒 → ISO UTC（时间戳字段可读化） */

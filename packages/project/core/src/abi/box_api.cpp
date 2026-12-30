@@ -173,7 +173,20 @@ char* box_invoke(box_runtime* rt, const char* module_id, const char* request_jso
         return nullptr;
     }
     char* resp = nullptr;
-    int st = m->invoke(request_json, &resp);
+    // C ABI 边界兜底：模块实现里任何漏网的 C++ 异常（nlohmann 解析、std::stoi 越界、bad_alloc…）
+    // 都不能穿出 extern "C"，否则宿主（wasm / FFI）会直接终止进程。统一转成 INTERNAL_ERROR + 错误详情。
+    int st;
+    try {
+        st = m->invoke(request_json, &resp);
+    } catch (const std::exception& e) {
+        resp = nullptr;
+        box::set_error(std::string("uncaught exception in module ") + module_id + ": " + e.what());
+        st = BOX_ERR_INTERNAL;
+    } catch (...) {
+        resp = nullptr;
+        box::set_error(std::string("uncaught non-standard exception in module ") + module_id);
+        st = BOX_ERR_INTERNAL;
+    }
     if (st != BOX_OK) return nullptr; // 模块内部已 set_error
     if (!resp) {
         box::set_error(std::string("module returned null response: ") + module_id);

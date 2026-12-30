@@ -7,12 +7,20 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(BOX_BUILD_TESTS "Build tests and smoke app" ON)
 
-# 基础设施库 common（线程/网络/调度器）：-DBOX_USE_COMMON=ON 时引入，
-# 之后可 target_link_libraries(... common::thread / common::network / common::scheduler)
-option(BOX_USE_COMMON "Include common facility libs (thread/network/scheduler)" OFF)
-if(BOX_USE_COMMON)
-    set(COMMON_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../common ${CMAKE_BINARY_DIR}/common)
+# ---------------- yc_common（跨平台 C ABI 基础库：codec / hash / log） ----------------
+# 常开依赖。优先用已安装的包；找不到时以子目录方式链入源码树，只编静态库、不编测试/示例/安装规则。
+# project 只用同步的 codec / hash / log：关闭 media（wasm 体积）并关闭 shared（避免多余产物）。
+# wasm 构建不经 CMake，由 scripts/build-wasm.sh 先调用 common_abi 的 build_wasm.sh 再链接 libyc_common.a。
+find_package(YcCommon 1 QUIET)
+if(NOT YcCommon_FOUND)
+    set(BOX_YC_COMMON_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../common_abi" CACHE PATH "Path to packages/common_abi")
+    if(NOT EXISTS "${BOX_YC_COMMON_DIR}/CMakeLists.txt")
+        message(FATAL_ERROR "[box_core] yc_common not found: install it (pack_sdk.sh) or fix BOX_YC_COMMON_DIR=${BOX_YC_COMMON_DIR}")
+    endif()
+    set(YC_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+    set(YC_BUILD_STATIC ON CACHE BOOL "" FORCE)
+    set(YC_WITH_MEDIA OFF CACHE BOOL "" FORCE)
+    add_subdirectory("${BOX_YC_COMMON_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/yc_common" EXCLUDE_FROM_ALL)
 endif()
 
 # OBJECT 库：所有对象无条件链入最终产物，保证 BOX_REGISTER_MODULE 注册器不被裁剪
@@ -60,6 +68,9 @@ add_library(box_core OBJECT
 )
 add_library(box::core ALIAS box_core)
 
+# 头文件搜索路径与链接要求随 box_core 传播到 box_tests / box_smoke
+target_link_libraries(box_core PUBLIC YcCommon::yc_common_static)
+
 target_include_directories(box_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -102,7 +113,9 @@ if(BOX_BUILD_TESTS)
         tests/p1_tools_test.cpp
         tests/media_inspect_test.cpp
     tests/media_fixtures_test.cpp
-    tests/legacy_sm_test.cpp)
+    tests/legacy_sm_test.cpp
+    tests/numeric_edge_test.cpp
+    tests/codec_compat_test.cpp)
     target_link_libraries(box_tests PRIVATE box_core GTest::gtest_main)
     # 共享黄金夹具目录（packages/project/fixtures/media，与 vitest 共用）
     target_compile_definitions(box_tests PRIVATE

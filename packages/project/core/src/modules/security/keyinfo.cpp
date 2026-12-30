@@ -3,13 +3,16 @@
 #include "abi/registry.hpp"
 #include "box/box.h"
 #include "support/asn1.hpp"
+#include "support/datetime.hpp"
 #include "support/hash.hpp"
 #include "support/json.hpp"
+#include "support/numparse.hpp"
 
 #include <cctype>
 #include <cstdint>
 #include <ctime>
 #include <string>
+#include <string_view>
 
 namespace {
 
@@ -143,17 +146,21 @@ bool parse_sec1_ec(const std::string& body, Value* out, std::string* err) {
     return true;
 }
 
-/* "YYYY-MM-DD HH:MM:SSZ" → epoch 秒（UTC 口径） */
+/* "YYYY-MM-DD HH:MM:SSZ" → epoch 秒（UTC 口径）。
+ * 纯算术换算（不依赖 timegm：Windows 无此函数），任一字段缺失/非数字返回 0。 */
 time_t utc_to_epoch(const std::string& iso) {
     if (iso.size() < 19) return 0;
-    std::tm tm{};
-    tm.tm_year = std::stoi(iso.substr(0, 4)) - 1900;
-    tm.tm_mon = std::stoi(iso.substr(5, 2)) - 1;
-    tm.tm_mday = std::stoi(iso.substr(8, 2));
-    tm.tm_hour = std::stoi(iso.substr(11, 2));
-    tm.tm_min = std::stoi(iso.substr(14, 2));
-    tm.tm_sec = std::stoi(iso.substr(17, 2));
-    return timegm(&tm);
+    const auto field = [&](size_t pos, size_t n) -> long long {
+        long long v = 0;
+        return box::numparse::parse_int(std::string_view(iso).substr(pos, n), &v) ? v : -1;
+    };
+    const long long y = field(0, 4), mo = field(5, 2), d = field(8, 2);
+    const long long h = field(11, 2), mi = field(14, 2), s = field(17, 2);
+    if (y < 0 || mo < 1 || mo > 12 || d < 1 || d > 31 || h < 0 || h > 23 || mi < 0 || mi > 59 ||
+        s < 0 || s > 60)
+        return 0;
+    return time_t(box::datetime::civil_to_epoch(y, unsigned(mo), unsigned(d), unsigned(h),
+                                                 unsigned(mi), unsigned(s)));
 }
 
 /* SAN 扩展值（OCTET STRING 内的 SEQUENCE OF GeneralName）→ 字符串数组 */

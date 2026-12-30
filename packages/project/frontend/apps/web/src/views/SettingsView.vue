@@ -33,7 +33,10 @@ function doClearMediaResults(): void {
   notice.value = n ? `已清空 ${n} 个媒体结果，释放 ${fmtBytes(bytes)}` : '当前没有媒体结果'
 }
 
+/* localStorage 不是响应式数据源：导入 / 清除后递增版本号，让 counts 重新求值 */
+const dataVersion = ref(0)
 const counts = computed<Record<string, number>>(() => {
+  void dataVersion.value
   const m: Record<string, number> = {}
   for (const k of DATA_KEYS) m[k.key] = keyCount(k.key)
   return m
@@ -69,6 +72,7 @@ async function onImportFile(ev: Event): Promise<void> {
   try {
     const parsed = JSON.parse(await file.text()) as DataExport
     const n = importAllData(parsed)
+    dataVersion.value++
     notice.value = `已导入 ${n} 项（按 key 整体覆盖）`
   } catch (e: unknown) {
     err.value = e instanceof Error ? e.message : String(e)
@@ -79,12 +83,14 @@ async function onImportFile(ev: Event): Promise<void> {
 
 function doClearAll(): void {
   clearAllData()
+  dataVersion.value++
   clearOpen.value = false
   notice.value = '已清除全部本机数据'
 }
 
 function doClearKey(key: string): void {
   clearKey(key)
+  dataVersion.value++
   notice.value = '已清除该项数据'
 }
 </script>

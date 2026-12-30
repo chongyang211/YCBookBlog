@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { floatToInt16, floatToInt24Packed, mixChannels, resampleLinear, applyGain, applyFades, sliceChannels, silenceChannels, peakOf, dbToGain, gainToDb } from '../../src/workspaces/audio-studio/engine/pcm'
 import { encodeWav, encodeWavBytes, estimateWavBytes } from '../../src/workspaces/audio-studio/engine/wav-writer'
 import { encodeMp3 } from '../../src/workspaces/audio-studio/engine/mp3-lame'
-import { processDecoded, validateAudioParams, validateAgainstDuration } from '../../src/workspaces/audio-studio/engine/operations'
+import { processDecoded, outputSampleRate, validateAudioParams, validateAgainstDuration } from '../../src/workspaces/audio-studio/engine/operations'
 import type { DecodedAudio, MergeParams, TrimParams, VolumeParams, ConvertParams } from '../../src/workspaces/audio-studio/engine/types'
 
 function sine(freq: number, seconds: number, rate = 44100, amp = 1): Float32Array {
@@ -179,6 +179,19 @@ describe('audio operations 校验与编排', () => {
     const out = processDecoded('convert', { format: 'wav', bitrate: 128, sampleRate: 22050, channels: 1 } as ConvertParams, [decoded([sine(440, 1, 44100)], 44100)])
     expect(out.length).toBe(1)
     expect(out[0].length).toBe(22050)
+  })
+
+  it('convert 重采样后编码头按目标采样率写（回归：此前仍按原采样率写头导致变调）', async () => {
+    const input = decoded([sine(440, 1, 44100)], 44100)
+    const p: ConvertParams = { format: 'wav', bitrate: 128, sampleRate: 22050, channels: 1 }
+    const out = processDecoded('convert', p, [input])
+    const rate = outputSampleRate('convert', p, [input])
+    expect(rate).toBe(22050)
+    // 其它操作不改采样率
+    expect(outputSampleRate('trim', { start: 0, end: 1, fadeIn: 0, fadeOut: 0, format: 'wav', bitrate: 128 } as TrimParams, [input])).toBe(44100)
+    // 编码器（encodeAudio 的 wav 分支就是 encodeWavBytes）必须拿到这个采样率：WAV 头第 24 字节起的小端 uint32
+    const bytes = encodeWavBytes(out, rate, 16)
+    expect(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(24, true)).toBe(22050)
   })
 
   it('processDecoded trim：裁剪长度与淡入淡出', () => {

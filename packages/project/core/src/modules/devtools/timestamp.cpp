@@ -3,7 +3,9 @@
 // ts 秒/毫秒自动识别（|ts| < 1e11 视为秒）；text 支持 ISO 8601 及常见日期文本（无时区按 UTC）
 #include "abi/registry.hpp"
 #include "box/box.h"
+#include "support/datetime.hpp"
 #include "support/json.hpp"
+#include "support/numparse.hpp"
 
 #include <chrono>
 #include <cmath>
@@ -13,16 +15,7 @@
 namespace {
 
 using box::json::Value;
-
-/* Howard Hinnant days_from_civil：公历日期 → 1970-01-01 起的天数（UTC 口径，免 timegm 平台差异） */
-int64_t days_from_civil(int64_t y, unsigned m, unsigned d) {
-    y -= m <= 2;
-    const int64_t era = (y >= 0 ? y : y - 399) / 400;
-    const unsigned yoe = unsigned(y - era * 400);            // [0, 399]
-    const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1; // [0, 365]
-    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;          // [0, 146096]
-    return era * 146097 + int64_t(doe) - 719468;
-}
+using box::datetime::days_from_civil;
 
 bool is_leap(int64_t y) { return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0; }
 
@@ -40,7 +33,15 @@ bool parse_date_text(const std::string& raw, int64_t* out_ms, std::string* why) 
     const std::string s = trim_copy(raw);
     // 数字整体（纯数字文本按时间戳口径处理，秒/毫秒与 ts 入参同规则）
     if (!s.empty() && s.find_first_not_of("0123456789") == std::string::npos) {
-        const double v = std::stod(s);
+        // 不用 std::stod：超长数字串会抛 out_of_range 穿出 ABI 边界
+        long long iv = 0;
+        double v = 0.0;
+        if (box::numparse::parse_int(s, &iv)) v = double(iv);
+        else if (!box::numparse::parse_double(s, &v) || !(std::fabs(v) < 9.0e18)) {
+            // 1e71 这类数字是合法 double，但转 int64_t 会越界（未定义行为），必须在这里拦住
+            *why = "数字过大，无法表示";
+            return false;
+        }
         *out_ms = std::fabs(v) < 1e11 ? int64_t(v * 1000.0) : int64_t(v);
         return true;
     }
@@ -193,6 +194,14 @@ int invoke(const char* request_json, char** out_response_json) {
     } else if (const Value* v = req.find("ts"); v && v->is_number()) {
         const double ts = v->as_number(0);
         // |ts| < 1e11 → 秒（覆盖到 5138 年的秒级值）；否则按毫秒
+        // 同 text 路径：超出 int64 的 ts 不能直接强转
+        if (!(std::fabs(ts) < 9.0e18)) {
+            Value r = Value::object();
+            r.set("ok", false);
+            r.set("error", "ts 超出可表示范围");
+            *out_response_json = box::dup_cstr(r.dump());
+            return *out_response_json ? BOX_OK : BOX_ERR_INTERNAL;
+        }
         ms = ts < 1e11 && ts > -1e11 ? int64_t(ts * 1000.0) : int64_t(ts);
     } else {
         now = true;

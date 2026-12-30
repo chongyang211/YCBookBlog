@@ -1,8 +1,10 @@
 // abi_test —— C ABI 契约与模块链路单测
 #include "box/box.h"
+#include "abi/registry.hpp"
 #include "support/json.hpp"
 
 #include <gtest/gtest.h>
+#include <stdexcept>
 #include <string>
 
 namespace j = box::json;
@@ -137,4 +139,47 @@ TEST_F(AbiTest, GameAndTaskStubsReportNotImplemented) {
 
     EXPECT_EQ(box_task_start(rt_, "files.hash", "{}"), nullptr);
     EXPECT_NE(box_last_error(rt_), nullptr);
+}
+
+// ---- C ABI 边界兜底：模块漏出的异常不得穿出 box_invoke（否则 wasm / FFI 宿主直接终止） ----
+namespace {
+int invoke_throw_std(const char*, char** out) {
+    if (out) *out = nullptr;
+    throw std::runtime_error("boom from module");
+}
+int invoke_throw_nonstd(const char*, char** out) {
+    if (out) *out = nullptr;
+    throw 42;
+}
+const box::Module k_throwing_modules[] = {
+    {"test.throw_std", "test", "throws std::exception", "[]", "{}", &invoke_throw_std, nullptr},
+    {"test.throw_nonstd", "test", "throws non-standard", "[]", "{}", &invoke_throw_nonstd, nullptr},
+};
+struct ThrowingModulesRegistrar {
+    ThrowingModulesRegistrar() {
+        for (const auto& m : k_throwing_modules) box::Registry::instance().add(m);
+    }
+} k_throwing_modules_registrar;
+} // namespace
+
+TEST_F(AbiTest, StdExceptionInsideModuleBecomesError) {
+    EXPECT_EQ(box_invoke(rt_, "test.throw_std", "{}"), nullptr);
+    const char* err = box_last_error(rt_);
+    ASSERT_NE(err, nullptr);
+    const std::string msg(err);
+    EXPECT_NE(msg.find("uncaught exception in module test.throw_std"), std::string::npos);
+    EXPECT_NE(msg.find("boom from module"), std::string::npos);
+}
+
+TEST_F(AbiTest, NonStandardExceptionInsideModuleBecomesError) {
+    EXPECT_EQ(box_invoke(rt_, "test.throw_nonstd", "{}"), nullptr);
+    const char* err = box_last_error(rt_);
+    ASSERT_NE(err, nullptr);
+    EXPECT_NE(std::string(err).find("non-standard exception in module test.throw_nonstd"), std::string::npos);
+}
+
+TEST_F(AbiTest, InvokeStillWorksAfterCaughtException) {
+    char* r = box_invoke(rt_, "devtools.hello", R"({"name":"after"})");
+    ASSERT_NE(r, nullptr);
+    box_free(r);
 }

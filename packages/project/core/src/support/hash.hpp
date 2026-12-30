@@ -2,6 +2,8 @@
 // box::hash —— MD5 / SHA-1 / SHA-224 / SHA-256 / SHA-384 / SHA-512 / SM3 单次摘要
 // + HMAC-SHA1/256/512 + CRC32。输出小写十六进制串；
 // 实现按 RFC 1321 / RFC 3174 / FIPS 180-4 / GB/T 32905-2016 / ISO 3309。
+// 其中 CRC32 / MD5 / SHA-1 / SHA-256 与十六进制输出由 yc_common（yc_hash / yc_codec）提供；
+// SM3、SHA-224/384/512 与 HMAC 领域性强，仍在本仓库实现（对外签名不变）。
 
 #include <cstddef>
 #include <cstdint>

@@ -115,6 +115,19 @@ function codecOf(params: AnyAudioParams): { format: 'wav' | 'mp3'; bitrate: Mp3B
   return { format: p.format, bitrate: p.bitrate }
 }
 
+/** processDecoded 输出数据的实际采样率：编码器必须按它写头，否则重采样后的音频会被按原采样率播放（变调、时长错） */
+export function outputSampleRate(op: AudioOp, params: AnyAudioParams, inputs: DecodedAudio[]): number {
+  if (op === 'convert') {
+    const target = (params as ConvertParams).sampleRate
+    return target > 0 ? target : inputs[0].sampleRate
+  }
+  if (op === 'merge') {
+    const target = (params as MergeParams).targetSampleRate
+    return target > 0 ? target : Math.max(...inputs.map((d) => d.sampleRate))
+  }
+  return inputs[0].sampleRate
+}
+
 /** 统一采样率/声道（convert / merge 共用） */
 function unify(
   channels: Float32Array[],
@@ -255,7 +268,7 @@ export async function runAudioOp(
     if (dErr) throw new Error(files[i].name ? `${files[i].name}：${dErr}` : dErr)
   }
   const channels = processDecoded(op, params, inputs)
-  const sampleRate = op === 'merge' ? (params as MergeParams).targetSampleRate || Math.max(...inputs.map((d) => d.sampleRate)) : inputs[0].sampleRate
+  const sampleRate = outputSampleRate(op, params, inputs)
   hooks?.signal?.throwIfAborted()
   hooks?.onProgress?.(0.6, '编码中…')
   const blob = await encodeAudio(format, channels, sampleRate, bitrate, (frac) => {

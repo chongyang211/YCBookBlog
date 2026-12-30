@@ -1,136 +1,151 @@
-// src/renderer/App.tsx —— v0.1 MVP 页面
+// src/renderer/App.tsx —— 应用外壳：侧栏 + 页面栈 + 底部控制条 + 队列面板 + Toast + 播放引擎
 //
-// 这个页面是**阶段① + 阶段② 的最小闭环**：
-//   1. 启动时显示版本信息（证明 FFI 加载成功 → yc_version_string 可被调）
-//   2. "选择文件"→ 通过 IPC 调 C++ 做文件头嗅探（yc_media_probe_file）→ 回显格式
-//   3. 若文件被识别为音频，用 <audio> 直接播放
-//
-// 对应文档 §5 阶段① & 阶段②
+// 启动流程：读取设置（音量 / 播放模式 / 倍速 / 主题）→ 按设置恢复上次会话（队列、当前曲、进度，不自动播放）
+// → 订阅系统"打开方式"传入的文件 → 订阅拖拽导入。
 
-import { useEffect, useState } from 'react';
-
-interface VersionInfo { app: string; electron: string; node: string; native: string; }
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { MediaItem } from '@shared/types';
+import { engine } from './store/engineBridge';
+import { usePlayer } from './store/usePlayer';
+import { useLibrary } from './store/useLibrary';
+import { useToast } from './store/useToast';
+import { PlayerEngine, primeResume, saveSessionNow } from './components/PlayerEngine';
+import { ToastHost } from './components/ToastHost';
+import { Sidebar, type Page } from './components/Sidebar';
+import { LibraryPage } from './components/LibraryPage';
+import { PlayingPage } from './components/PlayingPage';
+import { SettingsPage } from './components/SettingsPage';
+import { PlayerBar } from './components/PlayerBar';
+import { QueuePanel } from './components/QueuePanel';
 
 export default function App() {
-  const [ver, setVer] = useState<VersionInfo | null>(null);
-  const [filePath, setFilePath] = useState<string | null>(null);
-  const [probe, setProbe]       = useState<{ format: string } | null>(null);
-  const [meta, setMeta]         = useState<any>(null);
-  const [err, setErr]           = useState<string | null>(null);
+  const [page, setPage] = useState<Page>('library');
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const show = useToast((s) => s.show);
 
+  // ---- 设置 → 仓库 ----
   useEffect(() => {
-    /* preload 未加载时（api 未注入）降级提示，避免整页崩溃 */
-    if (!window.api) {
-      setErr('preload 未加载：window.api 不可用。请检查 out/preload/ 是否存在且与 main 中配置的路径一致。');
-      return;
-    }
-    window.api.getVersion().then(setVer).catch((e) => setErr(e.message));
+    (async () => {
+      const s = usePlayer.getState();
+      s.setVolume(await window.api.getSetting('volume'));
+      s.setLoopMode(await window.api.getSetting('loopMode'));
+      s.setRate(await window.api.getSetting('rate'));
+      document.documentElement.dataset.theme = await window.api.getSetting('theme');
+      void useLibrary.getState().refresh();
+    })();
   }, []);
 
-  const pickAndProbe = async () => {
-    setErr(null); setProbe(null); setMeta(null);
-    try {
-      const p = await window.api.pickFile();
-      if (!p) return;
-      setFilePath(p);
-      const r = await window.api.probeFile(p);
-      setProbe(r);
-      const m = await window.api.readMetadata(p);
-      setMeta(m);
-    } catch (e: any) {
-      setErr(e.message);
-    }
-  };
+  // ---- 恢复上次会话 ----
+  useEffect(() => {
+    (async () => {
+      if (!(await window.api.getSetting('restoreOnStart'))) return;
+      const r = await window.api.loadSession();
+      if (!r) return;
+      primeResume(r.positionMs);
+      usePlayer.getState().adoptRestored(r.items, r.index, r.positionMs);
+      show('已恢复上次播放队列', 'info', 1500);
+    })();
+  }, [show]);
 
-  // 音频格式允许直接 <audio> 预览
-  const isPlayable = probe && ['mp3','flac','m4a','wav','ogg','opus','aac'].includes(probe.format);
-  const srcUrl     = filePath ? 'file://' + filePath : undefined;
+  // ---- 队列 / 当前曲变化 → 持久化 ----
+  const queue = usePlayer((s) => s.queue);
+  const currentId = usePlayer((s) => s.currentId);
+  useEffect(() => { void saveSessionNow(); }, [queue, currentId]);
+
+  // ---- 系统"打开方式" / 第二实例传入的文件 ----
+  useEffect(() => window.api.onOpenFiles((paths) => { void playExternal(paths); }), []);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const playExternal = useCallback(async (paths: string[]) => {
+    const lib = useLibrary.getState();
+    await lib.importPaths(paths);
+    const items = await window.api.listMedia();
+    const wanted = new Set(paths);
+    const picked = items.filter((m: MediaItem) => wanted.has(m.path));
+    if (!picked.length) { show('没有可导入的音频/视频文件', 'warn'); return; }
+    usePlayer.getState().playList(picked, 0);
+  }, [show]);
+
+  // ---- 拖拽导入 ----
+  useEffect(() => {
+    let depth = 0;
+    const pathsFromEvent = (e: DragEvent): string[] => Array.from(e.dataTransfer?.files ?? []).map((f) => window.api.pathForFile(f)).filter(Boolean);
+    const onEnter = (e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) { ++depth; setDragOver(true); } };
+    const onLeave = () => { if (--depth <= 0) { depth = 0; setDragOver(false); } };
+    const onOver = (e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); };
+    const onDrop = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes('Files')) return;
+      e.preventDefault();
+      depth = 0;
+      setDragOver(false);
+      const paths = pathsFromEvent(e);
+      if (paths.length) void playExternal(paths);
+    };
+    window.addEventListener('dragenter', onEnter);
+    window.addEventListener('dragleave', onLeave);
+    window.addEventListener('dragover', onOver);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragenter', onEnter);
+      window.removeEventListener('dragleave', onLeave);
+      window.removeEventListener('dragover', onOver);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, [playExternal]);
+
+  // ---- 快捷键 ----
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const typing = t && (t.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'range' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setPage('library');
+        searchRef.current?.focus();
+        searchRef.current?.select();
+        return;
+      }
+      if (typing) return;
+      const p = usePlayer.getState();
+      switch (e.key) {
+        case ' ': case 'Spacebar': e.preventDefault(); engine.toggle(); break;
+        case 'ArrowLeft':  engine.seek(p.positionMs - 5000); break;
+        case 'ArrowRight': engine.seek(p.positionMs + 5000); break;
+        case 'ArrowUp':   e.preventDefault(); p.setVolume(p.volume + 0.05); break;
+        case 'ArrowDown': e.preventDefault(); p.setVolume(p.volume - 0.05); break;
+        case 'm': case 'M': p.toggleMute(); break;
+        case 'n': case 'N': p.next(false); break;
+        case 'p': case 'P': p.prev(); break;
+        case 'f': case 'F': {
+          const host = document.querySelector<HTMLElement>('.video-stage');
+          if (host) { if (document.fullscreenElement) void document.exitFullscreen(); else void host.requestFullscreen(); }
+          break;
+        }
+        default: break;
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
 
   return (
-    <div className="app">
-      <header className="title-bar">
-        <div>
-          <span className="brand">MiniPlayer</span>
-          <span className="tag">Electron · v0.1</span>
-          <span className="tag">C++ 原生扩展</span>
-        </div>
-        <div style={{fontSize: 12, color: '#94a3b8'}}>
-          Node.js + React 19 + koffi FFI
-        </div>
-      </header>
-
-      {/* —— 1. 版本信息（证明 FFI 加载成功）—— */}
-      <section className="panel">
-        <h2>① 环境自检</h2>
-        {ver ? (
-          <>
-            <div className="row"><span className="k">App</span><span className="v">v{ver.app}</span></div>
-            <div className="row"><span className="k">Electron</span><span className="v">{ver.electron}</span></div>
-            <div className="row"><span className="k">Node</span><span className="v">{ver.node}</span></div>
-            <div className="row"><span className="k">C++ native</span><span className="v">{ver.native}</span></div>
-            <p className="hint">
-              若 <code>C++ native</code> 字段显示 <code>yc_common …</code>，表示 <code>libyc_common.{'{so/dylib/dll}'}</code> 已成功通过 koffi FFI 加载。
-              若显示 <code>error: ...</code>，请执行 <code>pnpm prepare:native</code> 构建并接入 C++ 共享库。
-            </p>
-          </>
-        ) : (
-          <p>加载中…</p>
-        )}
-      </section>
-
-      {/* —— 2. 文件探测（调 C++ yc_media_probe_file）—— */}
-      <section className="panel">
-        <h2>② 调 C++ 做文件头嗅探</h2>
-        <div className="btn-row">
-          <button onClick={pickAndProbe}>选择文件 → 调 yc_media_probe_file</button>
-        </div>
-        {filePath && (
-          <div style={{marginTop: 16}}>
-            <div className="row"><span className="k">文件路径</span><span className="v">{filePath}</span></div>
-            {probe && (
-              <>
-                <div className="row"><span className="k">C++ 嗅探结果</span><span className="v">format = {probe.format}</span></div>
-                {meta?.ok && (
-                  <>
-                    <div className="row"><span className="k">标题</span><span className="v">{meta.title}</span></div>
-                    {meta.artist && <div className="row"><span className="k">艺术家</span><span className="v">{meta.artist}</span></div>}
-                    {meta.durationMs > 0 && <div className="row"><span className="k">时长</span><span className="v">{(meta.durationMs/1000).toFixed(1)} s</span></div>}
-                  </>
-                )}
-                {meta && !meta.ok && (
-                  <div className="row">
-                    <span className="k">元数据</span>
-                    <span className="v">{meta.reason}</span>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        )}
-        <p className="hint">
-          这一步**完全由 C++ 代码**（<code>packages/common_core/media/media_probe.cpp</code>）执行——Node.js 把文件路径通过 koffi 传给 C 函数 <code>yc_media_probe_file()</code>，
-          C++ 读文件头做嗅探，返回格式短名（如 <code>mp3</code>）。整个过程不经过 JS 的 fs，演示了"**C++ 作为服务提供者**"的架构。
-        </p>
-      </section>
-
-      {/* —— 3. 原生 <audio> 播放（阶段① MVP）—— */}
-      {isPlayable && srcUrl && (
-        <section className="panel">
-          <h2>③ Chromium 原生 &lt;audio&gt; 播放</h2>
-          <audio src={srcUrl} controls autoPlay />
-          <p className="hint">
-            此处用的是 Electron 内嵌 Chromium 的原生 <code>&lt;audio&gt;</code> 元素——**播放引擎不下沉到 C++**（§1.3 的边界划分）。
-            后续阶段③将用 Web Audio API 构建完整音频图（EQ、音量、A-B 循环、crossfade）。
-          </p>
-        </section>
-      )}
-
-      {err && (
-        <section className="panel" style={{borderColor: 'rgba(239,68,68,0.4)'}}>
-          <h2 style={{color: '#f87171'}}>错误</h2>
-          <pre style={{fontSize: 12, color: '#fca5a5', whiteSpace: 'pre-wrap'}}>{err}</pre>
-        </section>
-      )}
+    <div className="app" aria-label="MiniPlayer">
+      <div className="app-main">
+        <Sidebar page={page} onNavigate={setPage} />
+        <main className="content">
+          {page === 'library' && <LibraryPage searchRef={searchRef} />}
+          {page === 'playing' && <PlayingPage />}
+          {page === 'settings' && <SettingsPage />}
+        </main>
+        {queueOpen && <QueuePanel onClose={() => setQueueOpen(false)} />}
+      </div>
+      <PlayerBar onGoPlaying={() => setPage('playing')} queueOpen={queueOpen} onToggleQueue={() => setQueueOpen((v) => !v)} />
+      <ToastHost />
+      {dragOver && <div className="drop-overlay" aria-hidden="true"><div>松开以导入到媒体库并播放</div></div>}
+      <PlayerEngine />
     </div>
   );
 }

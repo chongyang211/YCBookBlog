@@ -2,6 +2,7 @@
 #include "abi/registry.hpp"
 #include "box/box.h"
 #include "support/json.hpp"
+#include "support/numparse.hpp"
 
 #include <cstdint>
 #include <cstring>
@@ -250,8 +251,11 @@ int invoke(const char* request_json, char** out_response_json) {
         const std::string ip_part = s.substr(0, slash);
         const std::string pfx_part = s.substr(slash + 1);
         long prefix = -1;
-        if (!pfx_part.empty() && pfx_part.find_first_not_of("0123456789") == std::string::npos)
-            prefix = std::stol(pfx_part);
+        if (!pfx_part.empty() && pfx_part.find_first_not_of("0123456789") == std::string::npos) {
+            long long v = 0;
+            // 超长前缀串（如 20 位数字）不能走 std::stol（out_of_range 穿出边界），解析失败按非法处理
+            if (box::numparse::parse_int(pfx_part, &v) && v <= 128) prefix = long(v);
+        }
         uint32_t v4 = 0;
         uint8_t v6[16];
         if (parse_ipv4(ip_part, &v4)) {

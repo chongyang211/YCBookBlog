@@ -5,6 +5,7 @@
 #include "support/crypto.hpp"
 #include "support/hash.hpp"
 #include "support/json.hpp"
+#include "support/codec.hpp"
 
 #include <cstdint>
 #include <string>
@@ -16,34 +17,7 @@ using box::json::Value;
 
 /* Base64（标准字母表 + 填充，与 codec/aes 同口径） */
 std::string b64_encode(const std::string& in) {
-    static const char* k_tab =
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    std::string out;
-    out.reserve((in.size() + 2) / 3 * 4);
-    size_t i = 0;
-    while (i + 3 <= in.size()) {
-        const uint32_t v =
-            (uint8_t(in[i]) << 16) | (uint8_t(in[i + 1]) << 8) | uint8_t(in[i + 2]);
-        out.push_back(k_tab[(v >> 18) & 63]);
-        out.push_back(k_tab[(v >> 12) & 63]);
-        out.push_back(k_tab[(v >> 6) & 63]);
-        out.push_back(k_tab[v & 63]);
-        i += 3;
-    }
-    const size_t rem = in.size() - i;
-    if (rem == 1) {
-        const uint32_t v = uint8_t(in[i]) << 16;
-        out.push_back(k_tab[(v >> 18) & 63]);
-        out.push_back(k_tab[(v >> 12) & 63]);
-        out += "==";
-    } else if (rem == 2) {
-        const uint32_t v = (uint8_t(in[i]) << 16) | (uint8_t(in[i + 1]) << 8);
-        out.push_back(k_tab[(v >> 18) & 63]);
-        out.push_back(k_tab[(v >> 12) & 63]);
-        out.push_back(k_tab[(v >> 6) & 63]);
-        out.push_back('=');
-    }
-    return out;
+    return box::codec::b64_encode(in);
 }
 
 int fail(Value* resp, const std::string& msg, char** out_response_json) {

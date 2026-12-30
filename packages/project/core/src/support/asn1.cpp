@@ -1,4 +1,5 @@
 #include "support/asn1.hpp"
+#include "support/codec.hpp"
 
 #include <cctype>
 #include <vector>
@@ -8,41 +9,7 @@ namespace {
 
 /* 宽松 Base64 解码（容忍换行/空白）；失败置 err */
 bool b64_decode(const std::string& in, std::string* out, std::string* err) {
-    static int8_t rev[256];
-    static bool init = false;
-    if (!init) {
-        for (int i = 0; i < 256; i++) rev[i] = -1;
-        const char* k_tab =
-            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        for (int i = 0; i < 64; i++) rev[uint8_t(k_tab[i])] = int8_t(i);
-        init = true;
-    }
-    std::string compact;
-    for (char c : in) {
-        if (c == '=' || c == '\n' || c == '\r' || c == ' ' || c == '\t') continue;
-        compact.push_back(c);
-    }
-    if (compact.size() % 4 == 1) {
-        if (err) *err = "Base64 长度非法";
-        return false;
-    }
-    out->clear();
-    uint32_t buf = 0;
-    int bits = 0;
-    for (char c : compact) {
-        const int8_t v = rev[uint8_t(c)];
-        if (v < 0) {
-            if (err) *err = "非法 Base64 字符";
-            return false;
-        }
-        buf = (buf << 6) | uint32_t(v);
-        bits += 6;
-        if (bits >= 8) {
-            bits -= 8;
-            out->push_back(char((buf >> bits) & 0xFF));
-        }
-    }
-    return true;
+    return box::codec::b64_decode(in, out, err, /*standard_only=*/true);
 }
 
 std::string trim(const std::string& s) {

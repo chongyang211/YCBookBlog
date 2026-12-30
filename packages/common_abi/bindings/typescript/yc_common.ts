@@ -55,6 +55,20 @@ export interface LrcLine {
   translation: string | null;
 }
 
+/** 持久化键值存储（yc_kv_*）。同一目录在进程内只能打开一次。 */
+export interface YcKv {
+  put(key: string, value: string | Uint8Array): boolean;
+  /** 不存在返回 null */
+  getString(key: string): string | null;
+  /** 二进制值；不存在返回 null */
+  get(key: string): Uint8Array | null;
+  remove(key: string): boolean;
+  contains(key: string): boolean;
+  count(): number;
+  sync(): boolean;
+  close(): void;
+}
+
 export interface YcCommon {
   /** 库版本，如 'yc_common 1.0.0 (abi 1.0)' */
   version(): string;
@@ -69,6 +83,17 @@ export interface YcCommon {
     parseLrc(text: string): LrcLine[];
     lrcIndexAt(lines: LrcLine[], positionMs: number): number;
   };
+  /** 打开一个键值库（目录不存在会自动创建）。失败抛错，原因见 lastError() */
+  kvOpen(dir: string): YcKv;
+  /**
+   * 进程级日志。file_path 为 null 只输出控制台；maxFileBytes 为 0 不滚动。
+   * 返回是否初始化成功。
+   */
+  logInit(cfg: { level: 'trace' | 'debug' | 'info' | 'warn' | 'error'; filePath: string | null;
+                 maxFileBytes?: number; maxFiles?: number; async?: boolean }): boolean;
+  logWrite(level: 'trace' | 'debug' | 'info' | 'warn' | 'error', tag: string, message: string): void;
+  logFlush(timeoutMs?: number): void;
+  logShutdown(): void;
   /** 失败原因（线程局部，刚返回错误后读取才有意义） */
   lastError(): string;
 }
@@ -130,6 +155,36 @@ export function loadYcCommon(koffi: KoffiStatic, lib: KoffiLib, abiMajor = 1): Y
   // yc_lrc_line 由调用方分配并填写 struct_size：用 inout 先把 struct_size 传进去
   const lrcLineAt = lib.func('yc_lrc_line_at', 'int', [LrcPtr(), 'int', koffi.inout(koffi.pointer(YcLrcLine))]);
   const lrcFree = lib.func('yc_lrc_free', 'void', [LrcPtr()]);
+  const free = lib.func('yc_free', 'void', [Ptr('void')]);
+  const YcKv = koffi.opaque('yc_kv');
+  const KvPtr = () => koffi.pointer(YcKv);
+  const kvOpenFn = lib.func('yc_kv_open', 'int', ['str', koffi.out(koffi.pointer(YcKv, 2))]);
+  const kvPut = lib.func('yc_kv_put', 'int', [KvPtr(), 'str', Ptr('void'), 'size_t']);
+  // void** 输出：必须声明为二级指针；拿回原始指针再按长度解码，便于随后 yc_free 释放
+  // 注意：yc_kv_get_string 的 char** 输出若声明为 pointer('char', 2) koffi 会直接转成字符串而丢失原始指针
+  //（无法 yc_free），声明为 pointer('void', 2) 后 decode(ptr, 'str') 会使进程崩溃，故字符串也统一走 yc_kv_get
+  const kvGet = lib.func('yc_kv_get', 'int', [KvPtr(), 'str', koffi.out(koffi.pointer('void', 2)), koffi.out(Ptr('size_t'))]);
+  const kvRemove = lib.func('yc_kv_remove', 'int', [KvPtr(), 'str']);
+  const kvContains = lib.func('yc_kv_contains', 'int', [KvPtr(), 'str']);
+  const kvCount = lib.func('yc_kv_count', 'int64', [KvPtr()]);
+  const kvSync = lib.func('yc_kv_sync', 'int', [KvPtr()]);
+  const kvClose = lib.func('yc_kv_close', 'int', [KvPtr()]);
+  const YcLogConfig = koffi.struct('yc_log_config', {
+    struct_size: 'uint32',
+    level: 'int32',
+    console: 'int32',
+    file_path: 'str',
+    max_file_bytes: 'uint64',
+    max_files: 'int32',
+    async: 'int32',
+    queue_capacity: 'int32',
+  });
+  const logConfigInit = lib.func('yc_log_config_init', 'void', [koffi.inout(koffi.pointer(YcLogConfig))]);
+  const logInitFn = lib.func('yc_log_init', 'int', [Ptr(YcLogConfig)]);
+  const logWriteFn = lib.func('yc_log_write', 'void', ['int', 'str', 'str', 'int', 'str']);
+  const logFlushFn = lib.func('yc_log_flush', 'int', ['int']);
+  const logShutdownFn = lib.func('yc_log_shutdown', 'void', []);
+  const LOG_LEVELS = { trace: 0, debug: 1, info: 2, warn: 3, error: 4 } as const;
 
   if (abiMajor > 0) {
     const actual = (abiVersion() as number) >>> 16;
@@ -229,6 +284,85 @@ export function loadYcCommon(koffi: KoffiStatic, lib: KoffiLib, abiMajor = 1): Y
         }
         return lo === 0 ? -1 : lo - 1;
       },
+    },
+
+    kvOpen(dir: string) {
+      const out: unknown[] = [null];
+      const rc = kvOpenFn(dir, out) as number;
+      if (rc !== 0 || !out[0]) throw new Error(`yc_kv_open failed (${rc}): ${String(lastErrorMessage())}`);
+      const handle = out[0];
+      let closed = false;
+      const ensureOpen = () => {
+        if (closed) throw new Error('yc_kv is closed');
+      };
+      return {
+        put(key: string, value: string | Uint8Array) {
+          ensureOpen();
+          if (typeof value === 'string') {
+            const buf = Buffer.from(value, 'utf8');
+            return kvPut(handle, key, buf, buf.length) === 0;
+          }
+          return kvPut(handle, key, value, value.length) === 0;
+        },
+        getString(key: string) {
+          const bytes = this.get(key);
+          return bytes === null ? null : Buffer.from(bytes).toString('utf8');
+        },
+        get(key: string) {
+          ensureOpen();
+          const outData: unknown[] = [null];
+          const outSize: unknown[] = [0];
+          if (kvGet(handle, key, outData, outSize) !== 0 || !outData[0]) return null;
+          try {
+            return koffi.decode(outData[0], 'uint8', Number(outSize[0])) as Uint8Array;
+          } finally {
+            free(outData[0]);
+          }
+        },
+        remove(key: string) {
+          ensureOpen();
+          return kvRemove(handle, key) === 0;
+        },
+        contains(key: string) {
+          ensureOpen();
+          return kvContains(handle, key) === 1;
+        },
+        count() {
+          ensureOpen();
+          return Number(kvCount(handle));
+        },
+        sync() {
+          ensureOpen();
+          return kvSync(handle) === 0;
+        },
+        close() {
+          if (closed) return;
+          closed = true;
+          kvClose(handle);
+        },
+      };
+    },
+
+    logInit(cfg) {
+      const conf: Record<string, unknown> = { struct_size: 0 };
+      logConfigInit(conf);
+      conf.level = LOG_LEVELS[cfg.level];
+      conf.console = 1;
+      conf.file_path = cfg.filePath ?? null;
+      conf.max_file_bytes = cfg.maxFileBytes ?? 0;
+      conf.max_files = cfg.maxFiles ?? 5;
+      conf.async = cfg.async === false ? 0 : 1;
+      conf.queue_capacity = 10000;
+      return logInitFn(conf) === 0;
+    },
+    logWrite(level, tag, message) {
+      logWriteFn(LOG_LEVELS[level], tag, '', 0, message);
+    },
+    logFlush(timeoutMs = 1000) {
+      logFlushFn(timeoutMs);
+    },
+    logShutdown() {
+      logShutdownFn();
     },
   };
 }

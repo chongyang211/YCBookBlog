@@ -7,6 +7,7 @@
 #include "box/box.h"
 #include "support/crypto.hpp"
 #include "support/json.hpp"
+#include "support/codec.hpp"
 
 #include <cstdint>
 #include <string>
@@ -18,109 +19,19 @@ using box::json::Value;
 /* ---- 编码小工具（与 security.aes 同口径，模块本地私有） ---- */
 
 std::string b64_encode(const std::string& in) {
-    static const char* k_tab =
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    std::string out;
-    out.reserve((in.size() + 2) / 3 * 4);
-    size_t i = 0;
-    while (i + 3 <= in.size()) {
-        const uint32_t v =
-            (uint8_t(in[i]) << 16) | (uint8_t(in[i + 1]) << 8) | uint8_t(in[i + 2]);
-        out.push_back(k_tab[(v >> 18) & 63]);
-        out.push_back(k_tab[(v >> 12) & 63]);
-        out.push_back(k_tab[(v >> 6) & 63]);
-        out.push_back(k_tab[v & 63]);
-        i += 3;
-    }
-    const size_t rem = in.size() - i;
-    if (rem == 1) {
-        const uint32_t v = uint8_t(in[i]) << 16;
-        out.push_back(k_tab[(v >> 18) & 63]);
-        out.push_back(k_tab[(v >> 12) & 63]);
-        out += "==";
-    } else if (rem == 2) {
-        const uint32_t v = (uint8_t(in[i]) << 16) | (uint8_t(in[i + 1]) << 8);
-        out.push_back(k_tab[(v >> 18) & 63]);
-        out.push_back(k_tab[(v >> 12) & 63]);
-        out.push_back(k_tab[(v >> 6) & 63]);
-        out.push_back('=');
-    }
-    return out;
+    return box::codec::b64_encode(in);
 }
 
 bool b64_decode(const std::string& in, std::string* out, std::string* err) {
-    static int8_t rev[256];
-    static bool init = false;
-    if (!init) {
-        for (int i = 0; i < 256; i++) rev[i] = -1;
-        const char* k_tab =
-            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        for (int i = 0; i < 64; i++) rev[uint8_t(k_tab[i])] = int8_t(i);
-        init = true;
-    }
-    std::string compact;
-    for (char c : in) {
-        if (c == '=' || c == '\n' || c == '\r' || c == ' ' || c == '\t') continue;
-        compact.push_back(c);
-    }
-    if (compact.size() % 4 == 1) {
-        *err = "Base64 长度非法";
-        return false;
-    }
-    out->clear();
-    uint32_t buf = 0;
-    int bits = 0;
-    for (char c : compact) {
-        const int8_t v = rev[uint8_t(c)];
-        if (v < 0) {
-            *err = "非法 Base64 字符";
-            return false;
-        }
-        buf = (buf << 6) | uint32_t(v);
-        bits += 6;
-        if (bits >= 8) {
-            bits -= 8;
-            out->push_back(char((buf >> bits) & 0xFF));
-        }
-    }
-    return true;
+    return box::codec::b64_decode(in, out, err, /*standard_only=*/true);
 }
 
 std::string hex_encode(const std::string& in) {
-    static const char* k_hex = "0123456789abcdef";
-    std::string out;
-    out.reserve(in.size() * 2);
-    for (unsigned char c : in) {
-        out.push_back(k_hex[c >> 4]);
-        out.push_back(k_hex[c & 0xF]);
-    }
-    return out;
+    return box::codec::hex_encode(in);
 }
 
 bool hex_decode(const std::string& in, std::string* out, std::string* err) {
-    if (in.size() % 2 != 0) {
-        *err = "长度必须为偶数";
-        return false;
-    }
-    const auto hv = [](char c, bool* ok) {
-        if (c >= '0' && c <= '9') return c - '0';
-        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-        *ok = false;
-        return 0;
-    };
-    out->clear();
-    for (size_t i = 0; i < in.size(); i += 2) {
-        bool ok = true;
-        const int hi = hv(in[i], &ok);
-        const int lo = ok ? hv(in[i + 1], &ok) : 0;
-        if (!ok) {
-            *err = "包含非法的十六进制字符";
-            return false;
-        }
-        out->push_back(char(hi * 16 + lo));
-    }
-    return true;
+    return box::codec::hex_decode(in, out, err);
 }
 
 /* 算法画像：块长（0 = 流密码）、raw 密钥长度约束、信封类型名 */

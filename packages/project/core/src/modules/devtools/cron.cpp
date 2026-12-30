@@ -4,6 +4,7 @@
 #include "abi/registry.hpp"
 #include "box/box.h"
 #include "support/json.hpp"
+#include "support/numparse.hpp"
 
 #include <bitset>
 #include <cstdio>
@@ -40,25 +41,25 @@ bool parse_field(const std::string& raw, int lo, int hi, std::bitset<64>* out,
         const std::string part = raw.substr(pos, comma == std::string::npos ? std::string::npos
                                                                             : comma - pos);
         pos = comma == std::string::npos ? raw.size() : comma + 1;
-        // step
-        int step = 1;
+        // step（long long：`v += step` 在 64 位下不会回绕，配合下方循环条件避免超大步长死循环）
+        long long step = 1;
         std::string range = part;
         const size_t slash = part.find('/');
         if (slash != std::string::npos) {
             range = part.substr(0, slash);
             const std::string step_str = part.substr(slash + 1);
             if (step_str.empty() || step_str.find_first_not_of("0123456789") !=
-                                        std::string::npos) {
+                                        std::string::npos ||
+                !box::numparse::parse_int(step_str, &step)) {
                 *err = "步长必须是正整数：" + part;
                 return false;
             }
-            step = std::stoi(step_str);
             if (step < 1) {
                 *err = "步长必须 ≥ 1：" + part;
                 return false;
             }
         }
-        int a = lo, b = hi;
+        long long a = lo, b = hi;
         if (range != "*") {
             const size_t dash = range.find('-');
             if (dash != std::string::npos) {
@@ -66,18 +67,18 @@ bool parse_field(const std::string& raw, int lo, int hi, std::bitset<64>* out,
                 const std::string rhs = range.substr(dash + 1);
                 if (lhs.empty() || rhs.empty() ||
                     lhs.find_first_not_of("0123456789") != std::string::npos ||
-                    rhs.find_first_not_of("0123456789") != std::string::npos) {
+                    rhs.find_first_not_of("0123456789") != std::string::npos ||
+                    !box::numparse::parse_int(lhs, &a) || !box::numparse::parse_int(rhs, &b)) {
                     *err = "区间写法非法：" + range;
                     return false;
                 }
-                a = std::stoi(lhs);
-                b = std::stoi(rhs);
             } else {
-                if (range.find_first_not_of("0123456789") != std::string::npos) {
+                if (range.find_first_not_of("0123456789") != std::string::npos ||
+                    !box::numparse::parse_int(range, &a)) {
                     *err = "字段含非法字符：" + part;
                     return false;
                 }
-                a = b = std::stoi(range);
+                b = a;
             }
             if (a < lo || b > hi || a > b) {
                 *err = "取值超出范围 [" + std::to_string(lo) + "," + std::to_string(hi) +
@@ -87,7 +88,7 @@ bool parse_field(const std::string& raw, int lo, int hi, std::bitset<64>* out,
         } else if (slash != std::string::npos) {
             a = lo; // */n 从下界起跳
         }
-        for (int v = a; v <= b; v += step) out->set(size_t(v));
+        for (long long v = a; v <= b; v += step) out->set(size_t(v));
     }
     return true;
 }

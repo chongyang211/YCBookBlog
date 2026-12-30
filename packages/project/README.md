@@ -299,6 +299,25 @@
   axe 扫描）、入口 280.8KB
   （`SecurityLab` 改为懒加载后，低于此前基线 298.1KB）、主 wasm 1,539,449
   字节（+39,287，≤2MB）。
+- **基础库收敛：接入 yc_common + 8.1 缺陷修复已实施（2026-12-29，设计文档
+  `work/1.创意点子/13.跨平台基础库与播放器改造方案.md` §6.5 / §8.1，未 commit）**：
+  ① `core/CMakeLists.txt` 去掉 `BOX_USE_COMMON`，改为常开依赖 `packages/common_abi`
+  的 `yc_common_static`（`find_package(YcCommon)` 优先，否则源码树子目录；关闭 media）；
+  `scripts/build-wasm.sh` 先跑 common_abi 的 `build_wasm.sh`（产物在
+  `build/yc-wasm-dist/`）再把 `libyc_common_static.a` 与头文件链进主 wasm。
+  ② 去重：`support/hash.cpp` 的 CRC32 / MD5 / SHA-1 / SHA-256 与十六进制输出改调
+  `yc_hash` / `yc_codec`（SM3、SHA-224/384/512、HMAC 仍在 core）；各模块里 14 处手写的
+  base64 / hex 编解码收敛到 `support/codec.hpp`（保留旧宽松语义：
+  `standard_only` / `strict_length` 两个兼容开关），替换前后由
+  `tests/codec_compat_test.cpp` 的 7 组输出快照锁定。
+  ③ 缺陷修复（各配回归测试）：`box_invoke` 外层 catch-all；`std::stoi/stod` 全部改为
+  `support/numparse.hpp` 的非抛异常解析（ip / url / keyinfo / cron / color / timestamp）；
+  `keyinfo` 的 `timegm` 改为 `support/datetime.hpp` 纯算术换算（Windows 可用）；cron
+  步长溢出死循环；JSON 输出 NaN / inf 改为 `null`；音频 convert 重采样后按目标采样率
+  写 WAV 头；L1 client 请求结束后摘掉 abort 监听；设置页导入 / 清除后计数即时刷新；
+  L1 wasm 经 `BASE_URL` 加载。
+  ④ 验证：ctest 272/272（+16）、vitest 426/426（+5）、`vue-tsc` + `vite build` 零错误、
+  e2e 14/14（系统 Chrome）、主 wasm 1,561,001 字节（+21,552，≤2MB）。
 - 格式互转与识别均已随 DEV-7/DEV-9 落地：`devtools.json.convert`（JSON ↔
   YAML/TOML/XML/CSV/QueryString，vendor yaml-cpp/toml++/pugixml 见
   `core/third_party/` 与 NOTICE）；二维码识别走宿主 BarcodeDetector +
@@ -353,7 +372,9 @@ project/
 │  ├─ include/box/box.h      # C ABI 契约头（唯一稳定边界）
 │  ├─ src/
 │  │  ├─ abi/                 # box_api.cpp（ABI 实现 + manifest）+ registry.hpp
-│  │  ├─ support/             # json + hash（MD5/SHA-1/224/256/384/512/HMAC/CRC32）
+│  │  ├─ support/             # json + hash（MD5/SHA-1/224/256/384/512/HMAC/CRC32；前四者与 CRC32 由 yc_common 提供）
+│  │  │                       # + codec.hpp（base64/hex 统一走 yc_codec）+ numparse.hpp（非抛异常数字解析）
+│  │  │                       # + datetime.hpp（公历 → epoch 纯算术，免 timegm）
 │  │  │                       # + crypto（AES-128/192/256 CBC/CTR/ECB/GCM、CryptoJS 信封、PBKDF2）
 │  │  │                       # + asn1（DER/PEM/X.509/PKCS 解析）
 │  │  ├─ modules/
@@ -380,10 +401,14 @@ project/
 │                             # ToolView 按 impl 分派（core=wasm / host=HostBridge）
 ├─ scripts/
 │  ├─ build.sh                # 核心：配置 + 构建 + 单测 + 冒烟
-│  └─ build-wasm.sh           # wasm：核心 → apps/web 所需的 js 胶水 + wasm 二进制
+│  └─ build-wasm.sh           # wasm：先出 yc_common 的 wasm 静态库，再把核心 → apps/web 所需的 js 胶水 + wasm 二进制
 ├─ emsdk/                      # Emscripten SDK（gitignore，不入库）
-└─ build/                      # CMake 构建产物（gitignore，不入库）
+└─ build/                      # CMake 构建产物（gitignore，不入库；build/yc-wasm-dist 为 yc_common wasm 产物）
 ```
+
+> 核心依赖同级目录的 `packages/common_abi`（yc_common：codec / hash / log）。原生构建由 CMake
+> 自动链入源码树；wasm 构建由 `build-wasm.sh` 先调用其出包脚本。也可用 `YC_COMMON_DIR`
+> 指向别处的 common_abi。
 
 前端产物（均在 `frontend/apps/web/`，gitignore 不入库）：
 `src/wasm/box_core.js`（ESM 工厂）+ `public/wasm/box_core.wasm`（运行期从 `BASE_URL+wasm/` 加载）。
@@ -391,10 +416,10 @@ project/
 ## 快速开始
 
 ```bash
-# 核心：构建 + 77 个单测 + 冒烟（要求 CMake ≥ 3.21、C++17）
+# 核心：配置 + 构建 + 272 个单测 + 冒烟（要求 CMake ≥ 3.21、C++17；依赖同级 ../common_abi 与 ../common_core 源码树）
 ./scripts/build.sh
 
-# wasm：编译核心为 web 应用产物（要求 emsdk/ 已装好，或系统有 emcc）
+# wasm：先出 yc_common 的 wasm 静态库，再编译核心为 web 应用产物（要求 emsdk/ 已装好，或系统有 emcc）
 ./scripts/build-wasm.sh
 
 # 前端：首次先在 frontend/ 下 npm install，然后

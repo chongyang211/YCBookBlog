@@ -30,6 +30,27 @@ if ! command -v emcc >/dev/null 2>&1; then
   export PATH="$(dirname "$EMCC"):$PATH"
 fi
 
+# 1.5) yc_common 的 wasm 静态库：先走 common_abi 的出包脚本（含导出符号校验与链接自检），
+# 再以安装布局（include/ + lib/libyc_common_static.a）参与链接。产物在 project/build/yc-wasm-dist。
+YC_ABI="${YC_COMMON_DIR:-$ROOT/../common_abi}"
+YC_WASM_DIST="$ROOT/build/yc-wasm-dist"
+if [ ! -f "$YC_ABI/scripts/build_package/build_wasm.sh" ]; then
+  echo "未找到 yc_common：$YC_ABI（可用 YC_COMMON_DIR 指定 packages/common_abi）" >&2
+  exit 1
+fi
+mkdir -p "$YC_WASM_DIST"
+bash "$YC_ABI/scripts/build_package/build_wasm.sh" --out "$YC_WASM_DIST" > "$YC_WASM_DIST/build.log" 2>&1 || {
+  tail -20 "$YC_WASM_DIST/build.log" >&2
+  echo "yc_common wasm 构建失败，完整日志：$YC_WASM_DIST/build.log" >&2
+  exit 1
+}
+YC_PKG_DIR="$(ls -d "$YC_WASM_DIST"/stage/wasm/yc_common-*-wasm | tail -1)"
+if [ ! -f "$YC_PKG_DIR/lib/libyc_common_static.a" ]; then
+  echo "yc_common wasm 产物不完整：$YC_PKG_DIR" >&2
+  exit 1
+fi
+echo "yc_common(wasm): $YC_PKG_DIR"
+
 # 2) 收集核心源码（ABI + 支撑层 + 全部模块 + 第三方库，注册宏随静态初始化进注册表）
 # nlohmann/json、toml++ 是纯头文件；pugixml 与 yaml-cpp 有编译单元
 # *_l1.cpp 是 L1 独立 wasm 模块源码（DEV-25），由 build-media-wasm.sh 单独编译，不进主 wasm
@@ -43,7 +64,8 @@ mkdir -p "$WEB/src/wasm" "$OUT_WASM_DIR"
 # -fexceptions：nlohmann parse_error 与 qrcodegen data_too_long 依赖异常传播
 # shellcheck disable=SC2086
 em++ -O3 -std=c++17 -Wall -fexceptions \
-  -I"$CORE" -I"$CORE/include" -I"$CORE/src" -I"$CORE/third_party/yaml-cpp" $SOURCES \
+  -I"$CORE" -I"$CORE/include" -I"$CORE/src" -I"$CORE/third_party/yaml-cpp" -I"$YC_PKG_DIR/include" $SOURCES \
+  "$YC_PKG_DIR/lib/libyc_common_static.a" \
   -s MODULARIZE=1 \
   -s EXPORT_ES6=1 \
   -s EXPORT_NAME=BoxCore \

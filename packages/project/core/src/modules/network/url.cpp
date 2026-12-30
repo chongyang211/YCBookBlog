@@ -3,6 +3,7 @@
 #include "abi/registry.hpp"
 #include "box/box.h"
 #include "support/json.hpp"
+#include "support/numparse.hpp"
 
 #include <string>
 
@@ -127,16 +128,17 @@ int invoke(const char* request_json, char** out_response_json) {
         }
     }
     if (host.empty()) return fail(&resp, "URL 缺少 host", out_response_json);
+    long long port_value = 0;
     if (has_port) {
         if (port.empty() || port.find_first_not_of("0123456789") != std::string::npos ||
-            port.size() > 5 || std::stol(port) > 65535)
+            port.size() > 5 || !box::numparse::parse_int(port, &port_value) || port_value > 65535)
             return fail(&resp, "端口必须是 0-65535 的数字：" + port, out_response_json);
     }
 
     std::string protocol;
     if (const Value* v = resp.find("protocol")) protocol = v->as_string();
     resp.set("host", host);
-    if (has_port) resp.set("port", double(std::stol(port)));
+    if (has_port) resp.set("port", double(port_value));
     resp.set("port_defaulted", !has_port);
     if (!has_port) {
         if (protocol == "http") resp.set("port", double(80));

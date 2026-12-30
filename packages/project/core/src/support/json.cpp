@@ -1,5 +1,6 @@
 #include "support/json.hpp"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -246,6 +247,12 @@ void dump_string(const std::string& s, std::string& out) {
 }
 
 void dump_number(double d, std::string& out) {
+    // NaN / ±inf 不是合法 JSON 数值（%.17g 会输出 "nan" / "inf" 产生非法响应），
+    // 按 JS JSON.stringify 口径输出 null；先判有限再转整型，避免越界转换的未定义行为
+    if (!std::isfinite(d)) {
+        out += "null";
+        return;
+    }
     // 整数值不带小数点；非整数用 %.17g（M1 换 yyjson 后为最短表示）
     if (d == static_cast<double>(static_cast<int64_t>(d)) &&
         d > -9.0e15 && d < 9.0e15) {

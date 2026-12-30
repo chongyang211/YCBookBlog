@@ -82,8 +82,11 @@ export class L1Session {
   }
 }
 
-/** 懒加载模块（浏览器路径；测试用 fromBytes 直连） */
-export async function loadL1Module(domain: string, baseUrl = '/wasm/l1/'): Promise<WebAssembly.Module> {
+/** 懒加载模块（浏览器路径；测试用 fromBytes 直连）。默认经 BASE_URL 解析，子路径部署不会 404 */
+export async function loadL1Module(
+  domain: string,
+  baseUrl: string = `${import.meta.env.BASE_URL}wasm/l1/`,
+): Promise<WebAssembly.Module> {
   const url = `${baseUrl}box_media_${domain}.wasm`
   const res = await fetch(url)
   if (!res.ok) throw new Error(`L1 模块加载失败：${url}（${res.status}）`)

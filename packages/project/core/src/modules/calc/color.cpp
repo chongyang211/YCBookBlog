@@ -3,6 +3,7 @@
 #include "abi/registry.hpp"
 #include "box/box.h"
 #include "support/json.hpp"
+#include "support/numparse.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -94,8 +95,8 @@ bool parse_component(const std::string& s, double* out, bool* percent) {
         return false;
     }
     if (t.empty() || t == ".") return false;
-    *out = std::stod(t);
-    return true;
+    // 超长数字串（如 400 位）会让 std::stod 抛 out_of_range 穿出 ABI 边界；按不可表示处理
+    return box::numparse::parse_double(t, out);
 }
 
 bool parse_rgb(const std::string& s, Rgb* out) {

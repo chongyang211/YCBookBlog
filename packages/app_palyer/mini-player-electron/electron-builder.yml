@@ -45,6 +45,13 @@ linux:
   category: AudioVideo
   maintainer: 杨充 <https://yccoding.com/>
 
+# 文件关联：系统"打开方式"里出现 MiniPlayer，双击媒体文件直接交给运行中的实例
+fileAssociations:
+  - name: 音频文件
+    ext: [mp3, flac, m4a, aac, ogg, wav, opus]
+  - name: 视频文件
+    ext: [mp4, mkv, mov, webm, m4v, avi]
+
 nsis:
   oneClick: false
   perMachine: false

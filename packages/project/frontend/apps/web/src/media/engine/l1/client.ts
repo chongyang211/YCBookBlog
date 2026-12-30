@@ -53,10 +53,16 @@ export class L1Client {
     const w = this.ensureWorker()
     const id = this.nextId++
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject })
       const onAbort = () => {
         this.cancel()
       }
+      // 请求结束（成功 / 失败 / 取消）就摘掉 abort 监听：复用同一个 signal 的下一次 run
+      // 否则会被上一次遗留的监听误杀（上一次已结束，监听却仍挂着）
+      const settle = (fn: () => void) => {
+        signal?.removeEventListener('abort', onAbort)
+        fn()
+      }
+      this.pending.set(id, { resolve: (v) => settle(() => resolve(v)), reject: (e) => settle(() => reject(e)) })
       signal?.addEventListener('abort', onAbort, { once: true })
       w.postMessage({ id, op, channels: buffers, ...params } satisfies Req, buffers)
     })

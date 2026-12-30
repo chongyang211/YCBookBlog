@@ -6,6 +6,7 @@
 #include "abi/registry.hpp"
 #include "box/box.h"
 #include "support/json.hpp"
+#include "support/codec.hpp"
 
 #include <cctype>
 #include <string>
@@ -29,32 +30,7 @@ int ok(Value* resp, char** out_response_json) {
 
 /* ---- mini base64（Auth Basic 还原用；避免跨模块依赖） ---- */
 std::string b64encode(const std::string& in) {
-    static const char* TBL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    std::string out;
-    out.reserve(((in.size() + 2) / 3) * 4);
-    size_t i = 0;
-    while (i + 3 <= in.size()) {
-        const uint32_t v = (uint8_t(in[i]) << 16) | (uint8_t(in[i + 1]) << 8) | uint8_t(in[i + 2]);
-        out += TBL[(v >> 18) & 63];
-        out += TBL[(v >> 12) & 63];
-        out += TBL[(v >> 6) & 63];
-        out += TBL[v & 63];
-        i += 3;
-    }
-    const size_t rem = in.size() - i;
-    if (rem == 1) {
-        const uint32_t v = uint8_t(in[i]) << 16;
-        out += TBL[(v >> 18) & 63];
-        out += TBL[(v >> 12) & 63];
-        out += "==";
-    } else if (rem == 2) {
-        const uint32_t v = (uint8_t(in[i]) << 16) | (uint8_t(in[i + 1]) << 8);
-        out += TBL[(v >> 18) & 63];
-        out += TBL[(v >> 12) & 63];
-        out += TBL[(v >> 6) & 63];
-        out += "=";
-    }
-    return out;
+    return box::codec::b64_encode(in);
 }
 
 /* ---- percent 编解码 ---- */
