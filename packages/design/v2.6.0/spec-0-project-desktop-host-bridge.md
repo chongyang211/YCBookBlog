@@ -158,3 +158,4 @@ project/frontend/apps/web/src/（FR-2 梳理后确定的实际调用点文件清
 | 日期 | 修订点 | 关联 tasks 偏离记录 | 修订人 |
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md` 与代码侦察（project Tauri 壳现状，核实 README"已就位"声称与代码零实现不符）及用户澄清（范围仅文件保存）整理成稿 | — | AI |
+| 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-project-desktop-host-bridge.md`）：①FR-2 背景假设修正——全仓**不存在任何 `showSaveFilePicker` 调用**，现存保存/下载全部为 `<a download>` 且收敛于 4 个核心 helper（downloadBlob/downloadZip/downloadCanvas/downloadBytes），plan 改为"核心 helper 层接入壳桥、散点视 WKWebView 实测决定"的最小改造方案；②工具链已核实可用（本机 rustc 1.100.1 ≥ 要求的 1.92，target/debug 有历史成功编译产物） | — | AI |

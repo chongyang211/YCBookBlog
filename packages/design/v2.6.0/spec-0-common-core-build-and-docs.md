@@ -142,7 +142,7 @@ common_core/build_min_nt/**（40 个已跟踪文件）
 |------|----------|
 | 仓库中存在脚本/CI 硬编码引用 `build_min/` 下具体产物路径 | 实施前必须先 grep 全仓确认；如存在，需同步改为新 preset 路径或在风险项登记后暂缓清理该部分 |
 | `add_subdirectory(../common common_build)` 实际仍在被使用（并非纯历史遗留注释） | 需先确认其真实作用（可能是兼容某个尚未验证到的旧集成路径），避免直接删除/改名导致构建失败；如不确定，先在 plan 阶段单独验证 |
-| CMake 版本低于 Presets 要求的 3.21（两包已声明要求 3.21+，预期不会发生） | 不在本 spec 处理范围，视为环境前置条件已满足 |
+| CMake 版本低于 Presets 支持范围（勘误：两包 `cmake_minimum_required` 实为 **3.16**，此前"已声明要求 3.21+"表述有误；本机 cmake 4.4.0 满足 Presets 需求） | 本机环境已满足；低于 3.21 的旧环境不能用 preset，README 保留等价手工命令兜底（plan D3） |
 | 新补的 10 个 example 中，某模块 API 本身尚不稳定/有已知 bug | 优先按现有 API 实际行为写断言；如发现 API 本身有缺陷，记录为风险项而非在本 spec 顺带修复（避免范围蔓延） |
 
 ## 验收标准
@@ -167,8 +167,8 @@ common_core/build_min_nt/**（40 个已跟踪文件）
 
 | 项目 | 描述 | 状态 |
 |------|------|------|
-| `add_subdirectory(../common common_build)` 的真实作用待确认 | CMakeLists.txt 第 11 行引用旧目录名 `../common`，不确定是否仍被实际构建路径触发；需要在 plan 阶段用 `cmake --trace` 或人工追溯确认 | open |
-| `build_min`/`build_min_nt` 产物是否有下游硬编码引用 | 初步侦察未发现，但未做全仓 grep 确认；FR-2 实施前需补做 | open |
+| `add_subdirectory(../common common_build)` 的真实作用待确认 | 已核实：`CMakeLists.txt` 第 10-12 行为头部注释（描述历史消费方式），非实际调用，无构建影响 | resolved（2026-12-30 plan 侦察） |
+| `build_min`/`build_min_nt` 产物是否有下游硬编码引用 | 已核实：全仓 grep 仅 common_core 自身 README 第 91 行命中（命令示例文字），无任何下游脚本/构建硬编码，FR-2 可安全清理 | resolved（2026-12-30 plan 侦察） |
 | doc/ 四篇的具体篇目划分是 AI 建议，非用户确认 | FR-4 的 4 篇划分（基础设施/数据与通信/媒体解析/测试与示例指南）与模块归类需要用户/评审确认是否合理，尤其 `kv` 归入"数据与通信"还是"基础设施"存在可议之处 | open |
 
 ## 实施备注
@@ -186,3 +186,4 @@ common_core/build_min_nt/**（40 个已跟踪文件）
 | 日期 | 修订点 | 关联 tasks 偏离记录 | 修订人 |
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md` 决策点 1 与代码侦察（common_core 现状）整理成稿 | — | AI |
+| 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-common-core-build-and-docs.md`）：①风险表两条 open 项 resolved（add_subdirectory 为纯注释、build_min 零下游引用）；②边界情况表 CMake 版本前提勘误（cmake_minimum 实为 3.16，本机 4.4.0）；③plan 技术决策 D2 将新 example 落位定为顶层 `examples/`（纠正本文"数据结构"章节按模块目录放置的建议，遵循现有约定） | — | AI |

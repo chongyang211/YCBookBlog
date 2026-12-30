@@ -128,7 +128,7 @@ common_abi/CHANGELOG.md（合并重复「变更」标题，重新归类一条）
 
 | 项目 | 描述 | 状态 |
 |------|------|------|
-| `build/` 下部分子目录与顶层 `build_*` 语义重叠待核实 | 如 `build/asan` 与顶层 `build_asan`、`build/nothreads` 与顶层 `build_nt` 是否是同一用途的重复目录，需 plan 阶段先核对 `CMakeCache.txt` 差异再决定收敛方式 | open |
+| `build/` 下部分子目录与顶层 `build_*` 语义重叠待核实 | 已核实：为"旧一轮手工配置"——`build/{asan,tsan,ubsan,release}` 均为 `YC_WITH_MEDIA=OFF` 的旧参数组合，`build/nothreads` 为 `SHARED=OFF+SANITIZE=address+MEDIA=OFF` 的独特组合；均无脚本管理（出包脚本只用 `build/yc-*`）。plan 决定删除让位给 preset 同名 `binaryDir`（未跟踪产物，待用户确认后执行） | resolved（2026-12-30 plan 侦察） |
 | linux-x64 出包依赖 Docker 环境 | 若实施环境不具备，本 FR 需要用户配合提供环境，可能推迟到后续批次完成 | open |
 | 出包是否需要递增版本号 | 本 spec 只是"基于最新 commit 重新构建"，未涉及功能变更，版本号是否需要递增（如 `1.0.0.1229` → `1.0.0.<新构建日期>`）需按项目既有版本规则确认 | open |
 
@@ -146,3 +146,4 @@ common_abi/CHANGELOG.md（合并重复「变更」标题，重新归类一条）
 | 日期 | 修订点 | 关联 tasks 偏离记录 | 修订人 |
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md` 决策点 1 与代码侦察（common_abi 现状）整理成稿 | — | AI |
+| 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-common-abi-build-consolidation.md`）：①风险表"build/ 子目录重叠"resolved（旧一轮手工配置，参数表已入 plan）；②新增待确认项：出包要求 `source_has_uncommitted_changes=false` 与本仓库"不 commit"工作约定冲突，需用户拍板（先提交文档再出包 / 接受 dirty 出包） | — | AI |

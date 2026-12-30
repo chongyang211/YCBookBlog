@@ -162,3 +162,4 @@ project/frontend/apps/web/src/workspaces/image-studio/tools.ts                # 
 | 日期 | 修订点 | 关联 tasks 偏离记录 | 修订人 |
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md` 决策点 5 与代码侦察（project 图片工坊现状，核实九宫格拼图玩法不存在、切图四项能力缺失属实）整理成稿 | — | AI |
+| 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-project-media-studio-enhancement.md`）：①路径前缀更正——实际为 `frontend/apps/web/src/workspaces/image-studio/`（本文"数据结构"章节 `project/frontend/...` 前缀有偏差）；②风险项"roundedClip 可否复用"resolved（`collage.ts:67-76` 已是独立导出纯函数，直接复用）；③新增事实：切图预览 `drawGrid()` 现用近似坐标画线（未用 splitGrid 真实边界），plan 已列入顺手修复 | — | AI |

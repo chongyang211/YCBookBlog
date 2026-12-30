@@ -179,3 +179,4 @@ mini-player-electron/src/main/native/bindings.ts / library.ts（歌词解析调�
 | 日期 | 修订点 | 关联 tasks 偏离记录 | 修订人 |
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md` 决策点 3、代码侦察（app_palyer 四端现状）与用户三项澄清（LoopMode 以 Web 口径为准、pickAfterRemove 以 Electron 口径为准、lyricsParser 以 Web TS 实现为唯一真源）整理成稿 | — | AI |
+| 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-app-player-shared-contract.md`），三项新发现待评审确认后落 Phase 0 决策：①`addedAt` 字段 Web 为毫秒、Electron/Qt/Android 为 Unix 秒（spec 未覆盖，plan 建议统一秒）；②`LyricLine` 时间字段 Web 叫 `time`、其余三端为 `timeMs`（FR-4 原文按 Web 写 `time`，plan 建议统一 `timeMs`）；③Web `PlaybackStatus` 比其余端多 `ready` 态（plan 建议共享类型取 7 值全集）；④非法下标语义 `[TBD]` 建议关闭为 `-1`（多数派） | — | AI |
