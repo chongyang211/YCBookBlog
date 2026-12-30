@@ -1,15 +1,16 @@
 # common — 基础设施库（线程 / 网络 / 调度器 / 日志 / 缓存 / 事件总线 + 跨平台基础模块）
 #
-# 独立构建 + 运行示例：
-#   cmake -S <common 绝对路径> -B <common>/build -DCMAKE_BUILD_TYPE=Release
-#   cmake --build <common>/build -j
-#   <common>/build/examples/common_example_thread
-#   <common>/build/examples/common_example_network
-#   <common>/build/examples/common_example_scheduler
+# 独立构建 + 运行示例（CMakePresets，产物在 build/<preset>/）：
+#   cmake --preset full            # 全量（threads+json+network+media，17 个示例）
+#   cmake --preset min             # 无 json/network（14 个示例）
+#   cmake --preset min-nt          # 无线程裁剪构建（不编示例）
+#   cmake --build --preset full
+#   ./build/full/examples/common_example_thread
 #
-# 被 core 消费（core/CMakeLists.txt 中 -DBOX_USE_COMMON=ON）：
-#   add_subdirectory(../common common_build)
-#   target_link_libraries(目标 PRIVATE common::thread / common::network / common::scheduler)
+# 被 core 消费（历史集成方式，已废弃；仅存档说明）：
+#   core/CMakeLists.txt 的 -DBOX_USE_COMMON=ON 曾以
+#   add_subdirectory(../common common_build)   # 旧目录名，现为 common_core
+#   引入并链接 common::thread / common::network / common::scheduler
 #
 # 被 common_abi（C ABI 封装层）消费：
 #   set(COMMON_WITH_JSON OFF) / set(COMMON_WITH_NETWORK OFF) / set(COMMON_BUILD_EXAMPLES OFF)
@@ -40,6 +41,14 @@ option(COMMON_WITH_NETWORK "Build network module (cpr + json)" ON)
 option(COMMON_BUILD_EXAMPLES "Build common runnable examples" ON)
 option(COMMON_OBJECT_LIBS "Build the base modules as OBJECT libraries" OFF)
 option(COMMON_WITH_MEDIA "Build media module (probe / tags / lrc)" ON)
+
+# 测试只在本包独立构建时默认开启（被 common_abi 以 add_subdirectory 嵌入时不注册测试目标）
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    set(_common_top_level ON)
+else()
+    set(_common_top_level OFF)
+endif()
+option(COMMON_BUILD_TESTS "Build common_core unit tests (ctest)" ${_common_top_level})
 
 if(COMMON_WITH_NETWORK AND (NOT COMMON_WITH_JSON OR NOT COMMON_WITH_THREADS))
     message(FATAL_ERROR "COMMON_WITH_NETWORK requires COMMON_WITH_JSON and COMMON_WITH_THREADS")
@@ -312,6 +321,12 @@ if(COMMON_BUILD_EXAMPLES)
             target_compile_options(${ex} PRIVATE -Wall -Wextra -Wpedantic)
         endif()
     endforeach()
+endif()
+
+# ====== 单元测试（自建 yc_test 框架，与 common_abi/tests 同构）======
+if(COMMON_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
 endif()
 
 foreach(lib ${_common_legacy_libs})
