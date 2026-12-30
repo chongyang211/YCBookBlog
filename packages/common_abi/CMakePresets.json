@@ -1,0 +1,85 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 16, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "YC_BUILD_EXAMPLES": "ON",
+        "YC_BUILD_STATIC": "ON",
+        "YC_BUILD_TESTS": "ON",
+        "YC_INSTALL": "ON",
+        "YC_WERROR": "ON",
+        "YC_WITH_CURL": "OFF",
+        "YC_WITH_MEDIA": "ON",
+        "YC_WITH_THREADS": "ON",
+        "YC_BUILD_SHARED": "ON",
+        "YC_COMMON_CORE_DIR": "../common_core"
+      }
+    },
+    {
+      "name": "asan",
+      "displayName": "Debug + AddressSanitizer",
+      "inherits": "base",
+      "cacheVariables": { "YC_SANITIZE": "address" }
+    },
+    {
+      "name": "tsan",
+      "displayName": "Debug + ThreadSanitizer",
+      "inherits": "base",
+      "cacheVariables": { "YC_SANITIZE": "thread" }
+    },
+    {
+      "name": "ubsan",
+      "displayName": "Debug + UndefinedBehaviorSanitizer",
+      "inherits": "base",
+      "cacheVariables": { "YC_SANITIZE": "undefined" }
+    },
+    {
+      "name": "nomed",
+      "displayName": "Debug, no media module",
+      "inherits": "base",
+      "cacheVariables": { "YC_WITH_MEDIA": "OFF" }
+    },
+    {
+      "name": "nt",
+      "displayName": "Debug, no threads",
+      "inherits": "base",
+      "cacheVariables": { "YC_WITH_THREADS": "OFF" }
+    },
+    {
+      "name": "rel",
+      "displayName": "Release",
+      "inherits": "base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "static",
+      "displayName": "Release, static library only",
+      "inherits": "base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "YC_BUILD_SHARED": "OFF" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "asan", "configurePreset": "asan" },
+    { "name": "tsan", "configurePreset": "tsan" },
+    { "name": "ubsan", "configurePreset": "ubsan" },
+    { "name": "nomed", "configurePreset": "nomed" },
+    { "name": "nt", "configurePreset": "nt" },
+    { "name": "rel", "configurePreset": "rel" },
+    { "name": "static", "configurePreset": "static" }
+  ],
+  "testPresets": [
+    { "name": "asan", "configurePreset": "asan", "output": { "outputOnFailure": true } },
+    { "name": "tsan", "configurePreset": "tsan", "output": { "outputOnFailure": true } },
+    { "name": "ubsan", "configurePreset": "ubsan", "output": { "outputOnFailure": true } },
+    { "name": "nomed", "configurePreset": "nomed", "output": { "outputOnFailure": true } },
+    { "name": "nt", "configurePreset": "nt", "output": { "outputOnFailure": true } },
+    { "name": "rel", "configurePreset": "rel", "output": { "outputOnFailure": true } },
+    { "name": "static", "configurePreset": "static", "output": { "outputOnFailure": true } }
+  ]
+}

@@ -16,14 +16,11 @@
 - 导出白名单由 83 个增至 103 个（`abi/yc_common.symbols`），既有符号签名与语义不变。
 - 构建选项 `YC_WITH_MEDIA`、`YC_WITH_CURL`（内置 libcurl 传输层，默认 OFF）。
 - `scripts/build_package/`：mac-arm64 / mac-x64 / win-x64 / win-ia32 / linux-x64 / android / wasm 的出包流水线与统一 SDK 聚合脚本 `pack_sdk.sh`。
+- `tests/` 新增 `net`、`media` 套件（共 13 个 ctest 套件）；`media_fixtures.h` 程序化生成各格式样本，不依赖外部文件。
 
 ### 变更
 
 - mingw 可移植性：`yc_types.h` 的 `YC_PRINTF_FMT` 在 mingw 下按 `gnu_printf` 做格式检查（配套 `__USE_MINGW_ANSI_STDIO=1`，使 `%zu` / `%lld` 可用）；非 mingw 宿主不受影响。
-
-### 变更
-
-- `tests/` 新增 `net`、`media` 套件（共 13 个 ctest 套件）；`media_fixtures.h` 程序化生成各格式样本，不依赖外部文件。
 - 1.0.0 条目中的「9 个模块 / 83 个导出」为 P1 交付时的口径，本段之后以 11 个模块 / 103 个为准。
 
 ## [1.0.0] - 2026-12-29
