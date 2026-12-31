@@ -1,0 +1,3 @@
+// src/app.rc —— Windows 可执行图标资源（rc.exe / windres 两用）
+// 路径相对本文件；换成正式品牌素材时同名替换 resources/app.ico 即可
+IDI_ICON1 ICON "../resources/app.ico"

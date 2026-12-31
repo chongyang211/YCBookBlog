@@ -32,7 +32,9 @@
     "dist": "node scripts/fetch-native.cjs && pnpm build && electron-builder",
     "dist:linux": "node scripts/fetch-native.cjs && pnpm build && electron-builder --linux",
     "dist:mac": "node scripts/fetch-native.cjs --universal && pnpm build && electron-builder --mac",
-    "dist:win": "node scripts/fetch-native.cjs && pnpm build && electron-builder --win"
+    "dist:win": "node scripts/fetch-native.cjs && pnpm build && electron-builder --win",
+    "pack:mac": "node scripts/packaging/pack.mjs --target=mac",
+    "pack:win": "node scripts/packaging/pack.mjs --target=win"
   },
   "dependencies": {
     "koffi": "^2.15.1",

@@ -6,7 +6,8 @@ asar: true
 copyright: Copyright © 2026 杨充
 
 directories:
-  buildResources: build
+  # buildResources 用 packaging/（不用 build/：仓库根 .gitignore 的全局 build/ 规则会忽略它）
+  buildResources: packaging
   output: dist
 
 files:
@@ -25,17 +26,29 @@ mac:
     - target: dmg
       arch:
         - universal
+  # identity: null = 显式关闭签名查找（ad-hoc 分发）。未签名包首次打开会触发
+  # Gatekeeper 提示（右键打开或 xattr -cr 解除），正式分发需配证书 + 公证。
+  identity: null
   hardenedRuntime: true
-  gatekeeperAssess: false
+  # gatekeeperAssess 已在 electron-builder 26 移除（schema 校验不通过）
   # 公证所需 entitlements（示例，实际使用需签入证书）
-  # entitlements: build/entitlements.mac.plist
-  # entitlementsInherit: build/entitlements.mac.plist
+  # entitlements: packaging/entitlements.mac.plist
+  # entitlementsInherit: packaging/entitlements.mac.plist
+  # universal 合并规则：koffi 的 npm 包同时携带 darwin_arm64/darwin_x64 两份原生文件，
+  # 两个单架构构建中内容相同，需声明可从 x64 侧取用，否则 universal 合并报
+  # "not covered by the x64ArchFiles rule"。产物名走默认 ${productName}-${version}-${arch}，
+  # 即 README 约定的 dist/MiniPlayer-<ver>-universal.dmg。
+  # 匹配语义注意：@electron/universal 用相对 .app 根的完整路径 + minimatch（matchBase 仅对无斜杠
+  # 模式生效），故必须用 **/ 前缀才能覆盖 app.asar.unpacked 下的原生文件
+  x64ArchFiles: "**/koffi.node"
 
 win:
   target:
     - target: nsis
       arch:
         - x64
+  # 对齐 README 约定产物名：dist/MiniPlayer Setup <ver>.exe
+  artifactName: ${productName} Setup ${version}.${ext}
   requestedExecutionLevel: asInvoker
 
 linux:

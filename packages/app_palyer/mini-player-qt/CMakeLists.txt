@@ -193,8 +193,17 @@ if(APPLE)
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
     MACOSX_BUNDLE_GUI_IDENTIFIER "com.yccoding.miniplayer"
     MACOSX_BUNDLE_COPYRIGHT "© 2026 YCCoding"
+    MACOSX_BUNDLE_ICON_FILE "app.icns"
 )
+    # icns 打进 bundle 的 Resources/（占位图标：复用 project Tauri 同品牌素材，正式素材同名替换）
+    set_source_files_properties(resources/app.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    target_sources(MiniPlayer PRIVATE resources/app.icns)
     target_link_libraries(MiniPlayer PRIVATE "-framework MediaPlayer")
+endif()
+
+# Windows 可执行图标（仅 WIN32 分支；mingw 的 windres 与 MSVC rc.exe 均认 .rc）
+if(WIN32)
+    target_sources(MiniPlayer PRIVATE src/app.rc)
 endif()
 
 # ---------------- 测试（QtTest） ----------------
@@ -220,3 +229,53 @@ install(TARGETS MiniPlayer
     RUNTIME DESTINATION bin
     BUNDLE  DESTINATION .
 )
+
+# ---------------- 构建后部署（deployqt） ----------------
+# 设计（plan D1）：部署挂 POST_BUILD 而非独立脚本——`cmake --build` 后 bundle 即自包含，
+# CPack 打的是部署好的 bundle。只挂 MiniPlayer；miniplayer_tests 不部署。
+# common_abi 是静态链接（YcCommon::yc_common_static），无需任何原生库拷贝步骤——
+# 不要仿照 Electron 端的 resources/native 做法。
+if(APPLE)
+    find_program(MACDEPLOYQT_EXECUTABLE macdeployqt
+        HINTS "${Qt6_DIR}/../../../bin" REQUIRED)
+    add_custom_command(TARGET MiniPlayer POST_BUILD
+        COMMAND ${MACDEPLOYQT_EXECUTABLE} $<TARGET_BUNDLE_DIR:MiniPlayer> -verbose=1
+        COMMAND ${CMAKE_COMMAND}
+            -DAPP_DIR=$<TARGET_BUNDLE_DIR:MiniPlayer>
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/packaging/deploy_fixup.cmake
+        COMMENT "[MiniPlayer] macdeployqt + fixup（剪枝 virtualkeyboard/QML 栈 + 重定位 + 重签）"
+        VERBATIM
+    )
+elseif(WIN32)
+    # windeployqt 把 Qt DLL/插件拷到可执行文件同目录（本机为 mac 未实测，风险项登记；
+    # 需在 Windows 环境跑 cmake --build 验证）。MSVC 与 mingw 均可用。
+    find_program(WINDEPLOYQT_EXECUTABLE windeployqt
+        HINTS "${Qt6_DIR}/../../../bin")
+    if(WINDEPLOYQT_EXECUTABLE)
+        add_custom_command(TARGET MiniPlayer POST_BUILD
+            COMMAND ${WINDEPLOYQT_EXECUTABLE} $<TARGET_FILE:MiniPlayer>
+            COMMENT "[MiniPlayer] windeployqt（Qt DLL 部署）"
+            VERBATIM
+        )
+    else()
+        message(WARNING "[MiniPlayer] windeployqt 未找到——构建产物将缺 Qt DLL，无法独立分发")
+    endif()
+endif()
+
+# ---------------- CPack（安装包产出） ----------------
+# macOS：cpack -G DragNDrop → dist 风格 .dmg（BUNDLE DESTINATION . 装到卷根）
+# Windows：cpack -G NSIS（主）；NSIS 工具链缺失时 TGZ 兜底仍可产出可分发包
+set(CPACK_PACKAGE_NAME "MiniPlayer")
+set(CPACK_PACKAGE_VENDOR "YCCoding")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "MiniPlayer · 跨平台音视频播放器")
+if(APPLE)
+    set(CPACK_GENERATOR "DragNDrop")
+    # install 步的 RPATH 修补会使构建期 ad-hoc 签名失效（Apple Silicon 拒绝加载）。
+    # 必须 CPACK_PRE_BUILD_SCRIPTS（staging 重签后才进 dmg）；POST_BUILD_SCRIPTS 在包文件
+    # 产出之后才执行、改不到 dmg 内容（实测踩坑），见 packaging/cpack_pre_sign.cmake
+    set(CPACK_PRE_BUILD_SCRIPTS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/cpack_pre_sign.cmake")
+elseif(WIN32)
+    set(CPACK_GENERATOR "NSIS;TGZ")
+endif()
+include(CPack)

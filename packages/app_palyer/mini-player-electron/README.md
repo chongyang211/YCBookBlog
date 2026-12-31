@@ -42,17 +42,32 @@ pnpm native:clean               # 清理构建目录与 resources/native 下的�
 pnpm prepare:native:universal   # darwin：构建 arm64 + x86_64 合并的 fat dylib（dist:mac 自动用）
 ```
 
-### 三端打包
+### 打包安装包
 
 ```bash
-pnpm dist:linux   # dist/MiniPlayer-0.2.0.AppImage + .deb
-pnpm dist:mac     # dist/MiniPlayer-0.2.0-universal.dmg（自动用 universal 产物）
-pnpm dist:win     # dist/MiniPlayer Setup 0.2.0.exe
+pnpm pack:mac     # dist/MiniPlayer-<ver>-universal.dmg（fetch-native --universal → build → electron-builder → 产物检查）
+pnpm pack:win     # dist/MiniPlayer Setup <ver>.exe（mac 主机交叉构建 nsis x64）
+pnpm dist:linux   # dist/MiniPlayer-<ver>.AppImage + .deb（配置保留，未在验证范围）
+pnpm dist:mac     # 旧三段式入口（等价 pack:mac 但无产物检查）
 ```
 
-> dist 前会自动执行 `fetch-native`：有工具链就本机构建，CI 上也可用 `YC_COMMON_BUILD_DIR` 指向预构建产物（见下）。
+`pack.mjs`（`scripts/packaging/`）编排出包全链路并做产物健全性检查：dmg/exe 存在、
+koffi 原生模块已被 smartUnpack 解到 `app.asar.unpacked/`、原生库在
+`Contents/Resources/native`（extraResources 布局位，不进 asar）、打印 dist 体积。
+原生库缺失时提前报错终止（拒绝产出运行时崩溃的"假成功"包）。
 
-> ⚠ **macOS 公证**：若要分发给其他用户，还需对 `.app` 和内嵌的 `.dylib` 分别 codesign + notarize。
+**原生库来源**：
+- mac：`fetch-native --universal` 现场构建 fat dylib（首跑构建 `common_abi/build/electron-universal`，约 1-2 分钟；CI 可用 `YC_COMMON_BUILD_DIR` 指向预构建产物）
+- win：取 `common_abi/build/yc-win-x64/yc_common.dll`（`bash scripts/build_package/build_all.sh win-x64` 交叉产出；可用 `YC_COMMON_WIN_DIR` 覆盖）
+
+**打包态已验证**（2026-12-30）：dmg 挂载启动正常，native 日志（`logs/main.log`）与 yc_kv 初始化均工作，即 FFI 库从 `resourcesPath/native` 加载、koffi 原生模块 dlopen 成功。
+
+> ⚠ **未签名分发**：mac 包用 `identity: null`（ad-hoc），首次打开触发 Gatekeeper 提示，
+> 右键打开或 `xattr -cr /Applications/MiniPlayer.app` 解除；Windows exe 触发 SmartScreen 提示，
+> 点"仍要运行"。正式分发需配证书 + 签名公证（mac 侧还需对内嵌 dylib 一并 codesign）。
+
+> 🖼 **占位图标**：`packaging/` 下的 icon.icns/ico/png 复用自 project Tauri 壳的同品牌素材，
+> 正式美术资源出来后同名替换即可。
 
 ---
 

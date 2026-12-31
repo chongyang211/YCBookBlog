@@ -97,9 +97,9 @@ mini-player-electron/README.md           # 打包章节更新（产物名、安�
 
 ## 待确认项
 
-- [ ] Phase 0 两项实测结论回填（koffi unpack 方式、native 构建链可用性）。
-- [ ] win 真机验证环境（用户配合）。
-- [ ] spec 回流：spec 背景与 FR-2 中"utilityProcess 隔离 FFI"表述与实际不符（侦察确认 FFII 在主进程内联懒加载、无 utilityProcess）——已在修订记录登记修正。
+- [x] Phase 0 两项实测结论回填：koffi 由 smartUnpack 自动解包（无需显式 asarUnpack）；universal 构建链可用（首跑现场构建约 1-2 分钟，产物 x86_64+arm64 已 lipo 核验）。
+- [ ] win 真机验证环境（用户配合）：exe 已产出，等用户在 Windows 主机安装冒烟。
+- [x] spec 回流：spec 背景与 FR-2 中"utilityProcess 隔离 FFI"表述与实际不符（侦察确认 FFI 在主进程内联懒加载、无 utilityProcess）——已在修订记录登记修正。
 
 ## 预估复杂度
 

@@ -92,10 +92,10 @@ mini-player-qt/README.md                            # 打包章节重写（现 L
 
 ## 待确认项
 
-- [ ] Phase 0 macdeployqt 实测结论（插件完整性/兼容性）。
-- [ ] Windows 真机验证环境（用户配合）。
-- [ ] LICENSE 文件缺失是否影响 CPACK_RESOURCE_FILE_LICENSE（暂跳过，登记）。
-- [ ] spec 回流：spec「背景」中 README L47 提及 macdeployqt 的表述经核实为 windeployqt（README 实际无 macdeployqt 字样），细节以本 plan 为准。
+- [x] Phase 0 macdeployqt 实测结论：QtQml/QML 栈误入（virtualkeyboard 插件拖入）+ 转拷框架不重定位；由 packaging/deploy_fixup.cmake 收尾解决，最终 otool 零残留。
+- [ ] Windows 真机验证环境（用户配合）：windeployqt/NSIS 逻辑已写全，待 Windows 主机验证。
+- [x] LICENSE 文件缺失：CPack 自动回退 GenericLicense 模板，不阻塞出包（实测确认）。
+- [x] spec 回流：README L47 表述勘误已在 spec 修订记录登记。
 
 ## 预估复杂度
 

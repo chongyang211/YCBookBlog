@@ -110,12 +110,12 @@ cmake --build build --target MiniPlayer
 
 ## 验收标准
 
-- [ ] `CMakeLists.txt` 新增 CPack 配置，macOS 侧 `cpack` 执行后在构建目录产出 `.dmg`（或等效磁盘镜像）文件。
-- [ ] 产出的 `MiniPlayer.app` 经 `macdeployqt` 部署后，`otool -L` 检查不再解析到 Homebrew 路径下的 Qt 动态库。
-- [ ] 部署后的 `.app` 在验证环境中能独立启动，播放本地音频与视频文件均正常工作。
-- [ ] Windows 侧 `windeployqt`/CPack NSIS 配置已编写完整；若未能在真实 Windows 环境验证，风险项中明确登记原因与后续验证条件。
-- [ ] README 打包章节更新为可实际执行的步骤说明，不再是"仅提及未实现"的占位描述。
-- [ ] README 或打包脚本注释中明确说明 `common_abi` 静态链接、不需要额外原生库打包步骤的结论。
+- [x] `CMakeLists.txt` 新增 CPack 配置，macOS 侧 `cpack` 执行后在构建目录产出 `.dmg`（或等效磁盘镜像）文件。
+- [x] 产出的 `MiniPlayer.app` 经 `macdeployqt` 部署 + deploy_fixup 收尾后，`otool -L` 递归检查零 Homebrew 残留 路径下的 Qt 动态库。
+- [ ] 部署后的 `.app` 在验证环境中能独立启动（已自动验证：挂载态签名有效 + 启动成功；**播放本地音频+视频人工点验待用户确认后勾选**）。
+- [x] Windows 侧 `windeployqt`/CPack NSIS 配置已编写完整（本机为 mac 未实测，风险项已登记）；若未能在真实 Windows 环境验证，风险项中明确登记原因与后续验证条件。
+- [x] README 打包章节更新为可实际执行的步骤说明，不再是"仅提及未实现"的占位描述。
+- [x] README 或打包脚本注释中明确说明 `common_abi` 静态链接、不需要额外原生库打包步骤的结论。
 
 ## 测试点
 
@@ -147,3 +147,4 @@ cmake --build build --target MiniPlayer
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md` 决策点 4（用户已拍板 ad-hoc 打通产出）与代码侦察（Qt 端零 CPack/零部署脚本现状、common_abi 静态链接实测结论）整理成稿 | — | AI |
 | 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-app-player-qt-packaging.md`）：①细节勘误——README 实际无 macdeployqt 字样（仅 windeployqt 一处提及，L47），本文"README.md:47 提及 macdeployqt"表述不准；②部署方案定为 CMake POST_BUILD 钩子（非独立脚本）；③图标来源与 Electron 打包 spec 同方案：复用 project Tauri 同品牌 icns/ico 占位；④本机工具链已核实（Homebrew Qt 6.12.0、Ninja、rustc 无关项） | — | AI |
+| 2026-12-30 | 实施完成回流：①真实产出 `build/MiniPlayer-0.1.0-Darwin.dmg`（32.9MB），挂载态签名有效、otool 递归零 Homebrew 残留、启动成功、图标 app.icns 生效；②FR-2 实测补充：macdeployqt 有两大缺陷需 fixup 兜底（virtualkeyboard/QML 栈误入 + 转拷框架不重定位），新增 `packaging/deploy_fixup.cmake` 进 POST_BUILD 链——这是对"部署步骤=macdeployqt 调用"原文的重要补充；③FR-1/FR-3 实测补充：CPack 签名链路需 `CPACK_PRE_BUILD_SCRIPTS`（PRE/POST 语义差异踩坑）+ staging 变量名 CPACK_TEMPORARY_INSTALL_DIRECTORY，新增 `packaging/cpack_pre_sign.cmake`；④win 侧逻辑完整未实测（风险项登记）；⑤ctest 回归通过（tests 目标不受部署钩子影响） | tasks 偏离记录 4 条 | AI |

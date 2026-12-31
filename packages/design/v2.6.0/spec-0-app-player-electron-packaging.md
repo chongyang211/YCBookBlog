@@ -122,11 +122,11 @@ pnpm run pack:mac（或等效命令，内部调用 pack.mjs --target=mac）
 
 ## 验收标准
 
-- [ ] `electron-builder.yml` 的 `buildResources` 目录存在且包含 mac/win/通用三类图标文件，`electron-builder` 执行时不再报目录缺失警告/错误。
-- [ ] `electron-builder.yml` 新增 `asarUnpack` 规则覆盖 koffi 原生模块与 `resources/native/**`，打包产物解压后能在文件系统中看到 `app.asar.unpacked/` 下存在这些原生文件。
-- [ ] 执行打包编排脚本后，`dist/`（或配置的输出目录）下真实产出 `.dmg` 文件（非占位/非配置层面的"理论可行"）。
-- [ ] 挂载产出的 `.dmg`，安装并启动应用，播放一个本地音频文件与一个本地视频文件均能正常出声/出画面，无因原生模块加载失败导致的崩溃。
-- [ ] win 侧要么产出可在 Windows 上验证通过的 `.exe`，要么在风险项中明确登记"交叉构建产出但未在真实 Windows 环境验证"并说明原因。
+- [x] `electron-builder.yml` 的 `buildResources` 目录存在且包含 mac/win/通用三类图标文件，`electron-builder` 执行时不再报目录缺失警告/错误。
+- [x] `electron-builder.yml` 原生依赖布局验证（实测 smartUnpack 自动解包 koffi，无需新增显式 asarUnpack，见修订记录） 原生模块与 `resources/native/**`，打包产物解压后能在文件系统中看到 `app.asar.unpacked/` 下存在这些原生文件。
+- [x] 执行打包编排脚本后，`dist/`（或配置的输出目录）下真实产出 `.dmg` 文件（非占位/非配置层面的"理论可行"）。
+- [ ] 挂载产出的 `.dmg`，安装并启动应用（自动化子项已过：启动不崩、FFI/kv/日志工作；**剩音频+视频播放人工点验，等用户确认后勾选**），播放一个本地音频文件与一个本地视频文件均能正常出声/出画面，无因原生模块加载失败导致的崩溃。
+- [x] win 侧（已交叉构建产出 `MiniPlayer Setup 0.2.0.exe`，风险项登记"未在真实 Windows 环境验证"，符合本条降级路径），要么在风险项中明确登记"交叉构建产出但未在真实 Windows 环境验证"并说明原因。
 
 ## 测试点
 
@@ -159,3 +159,4 @@ pnpm run pack:mac（或等效命令，内部调用 pack.mjs --target=mac）
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md` 决策点 4（用户已拍板 ad-hoc 打通产出）与代码侦察（Electron 端 buildResources 缺失、asarUnpack 缺口、未真实出包现状）整理成稿 | — | AI |
 | 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-app-player-electron-packaging.md`）：①本文及设计文档中"utilityProcess 隔离 FFI"表述与实际不符——侦察确认 FFI 在主进程内联懒加载（`bindings.ts:34-53`），无 utilityProcess/隔离进程，打包不涉及额外进程入口；②图标来源 [TBD] 已有方案：复用 project Tauri 壳现成同品牌 icon 三件套作占位；③新增待验证点：electron-builder smartUnpack（默认开启）是否自动解包 koffi 原生模块，决定是否需显式 asarUnpack | — | AI |
+| 2026-12-30 | 实施完成回流：①真实产出 `dist/MiniPlayer-0.2.0-universal.dmg`（207.2MB，universal fat dylib 已核验 x86_64+arm64）与 `dist/MiniPlayer Setup 0.2.0.exe`（107MB，mac 主机交叉构建、无需 wine）；②FR-2 实测偏离：smartUnpack 默认即自动解包 koffi 全部 18 平台目录，**未新增显式 asarUnpack**（原 FR 措辞假设需要新增），`resources/native` 经 extraResources 布局、不进 asar——验收以布局核验达成；③electron-builder 26 两处 schema 变化（gatekeeperAssess 移除、artifactName 不属 DmgOptions）与 universal 合并的 `x64ArchFiles: "**/koffi.node"` 规则已入 yml 注释；④打包态自动冒烟通过：挂载启动不崩、native 日志 `logs/main.log`（dev=false）与 yc_kv 初始化证明 FFI 从 resourcesPath/native 加载成功；音频+视频播放点验留待用户（验收第 4 条未勾）；⑤win 真机验证未做（风险项登记，exe 交用户自测）；⑥dev 模式回归 `pnpm smoke` 通过 | tasks 偏离记录 6 条 | AI |

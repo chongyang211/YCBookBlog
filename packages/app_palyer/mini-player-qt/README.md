@@ -44,7 +44,7 @@ ctest --test-dir build --output-on-failure     # QtTest（需 Qt6Test；用 offs
 open build/MiniPlayer.app
 # Linux
 ./build/MiniPlayer
-# Windows (开发时，部署 → 用 windeployqt)
+# Windows (开发时；构建后 POST_BUILD 钩子自动跑 windeployqt)
 build\MiniPlayer.exe
 ```
 
@@ -54,7 +54,41 @@ build\MiniPlayer.exe
 - macOS: `~/Library/Application Support/MiniPlayer/library.db`
 - Windows: `%APPDATA%\MiniPlayer\library.db`
 
-### 4. 自备测试素材
+### 4. 打包安装包（CPack + deployqt）
+
+`cmake --build` 时 POST_BUILD 钩子会自动做 Qt 运行时部署（macOS 走 `macdeployqt` +
+`packaging/deploy_fixup.cmake` 收尾；Windows 走 `windeployqt`），随后一条命令出包：
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release   # 仅首次
+cmake --build build --target MiniPlayer          # 构建即部署（bundle 自包含）
+cd build && cpack -G DragNDrop                   # macOS：MiniPlayer-<ver>-Darwin.dmg
+# Windows: cpack -G NSIS（或 TGZ 兜底）；需在 Windows 主机验证
+```
+
+macOS 链路要点（均为 2026-12-30 实测结论）：
+
+- **部署后自动收尾**（`packaging/deploy_fixup.cmake`）：纯 QtWidgets 应用会被 macdeployqt
+  拖入 virtualkeyboard 插件与整个 QML 栈（应用零消费），且转拷框架不重定位、残留
+  `/opt/homebrew` 绝对路径、二次 macdeployqt 不自愈——fixup 剪枝 7 个独占框架 + 插件、
+  对残留绝对路径 `install_name_tool` 重定位、ad-hoc 重签。产出后可自行复核：
+  `find build/MiniPlayer.app -type f | xargs -I{} sh -c 'file {} | grep -q "shared library" && otool -L {} | grep homebrew'`
+  （零输出 = 无 Homebrew 残留，可离机运行）。
+- **CPack 钩子**（`packaging/cpack_pre_sign.cmake`）：install 步的 RPATH 修补会使 ad-hoc
+  签名失效（Apple Silicon 内核拒绝加载），必须在 `CPACK_PRE_BUILD_SCRIPTS` 重签——
+  `CPACK_POST_BUILD_SCRIPTS` 在包文件产出之后才跑，改不到 dmg 内容（踩坑实测）。
+- **图标**：`resources/app.icns` / `resources/app.ico` 为占位（复用 project Tauri 同品牌
+  素材），正式美术资源同名替换即可。
+
+**`yc_common`（common_abi）无需任何原生库打包步骤**：Qt 端静态链接
+（`YcCommon::yc_common_static` PUBLIC 链入 miniplayer_lib，otool 已核实产物无
+libyc_common.dylib 引用），与 Electron 端的 `resources/native` 动态库做法完全不同；
+若未来改为动态链接，需重新评估并补充对应打包步骤。
+
+> ⚠ 未签名分发：首次打开有 Gatekeeper 提示，右键打开或 `xattr -cr` 解除；
+> 正式分发需证书 + 公证。
+
+### 5. 自备测试素材
 
 点右上角「📁 导入目录」选任意本机音乐文件夹，Scanner 会在后台线程扫描（10 万文件内不冻结 UI）。
 
