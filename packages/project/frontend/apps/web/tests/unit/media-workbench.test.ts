@@ -75,7 +75,7 @@ describe('PreviewStage', () => {
 describe('BeforeAfterStage', () => {
   it('无 afterSrc 退化为单图预览', () => {
     const w = mount(BeforeAfterStage, { props: { beforeSrc: 'data:before' } })
-    expect(w.find('.modes').exists()).toBe(false)
+    expect(w.find('.seg').exists()).toBe(false)
     expect(w.find('img').attributes('src')).toBe('data:before')
   })
 
@@ -84,7 +84,7 @@ describe('BeforeAfterStage', () => {
     expect(w.find('.slider-wrap').exists()).toBe(true)
     const range = w.find('.split')
     expect(range.attributes('aria-valuetext')).toBe('原图可见 50%')
-    const modes = w.findAll('.mode')
+    const modes = w.findAll('.seg .opt') // box-ui Segmented（FR-2 迁移后的统一实现）
     await modes[1].trigger('click') // 并排
     expect(w.find('.side').exists()).toBe(true)
     await modes[2].trigger('click') // 按住

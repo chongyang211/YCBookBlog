@@ -120,7 +120,7 @@ function answersText(r: Record<string, unknown>): string {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   margin: 0;
 }
 .field {
@@ -147,7 +147,7 @@ function answersText(r: Record<string, unknown>): string {
   padding: 4px 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   color: var(--text);
 }
 .ta {
@@ -155,7 +155,7 @@ function answersText(r: Record<string, unknown>): string {
   padding: var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   color: var(--text);
   font-size: 12px;
   resize: vertical;
@@ -168,7 +168,7 @@ function answersText(r: Record<string, unknown>): string {
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   font-size: 12px;
   white-space: pre-wrap;
   word-break: break-all;

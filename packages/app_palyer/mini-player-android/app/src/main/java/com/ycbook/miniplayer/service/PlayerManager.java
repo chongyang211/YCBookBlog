@@ -1,14 +1,18 @@
-// service/PlayerManager.java —— 本端心脏：ExoPlayer + 事件翻译 + 位置节流
+// service/PlayerManager.java —— 播放核心适配层：队列决策 + 事件翻译 + 位置节流
 // 对应文档 §04.2（事件向上翻译铁律三 / 200ms 节流 / 播放模式决策树）
+//
+// v0.2（spec-0-app-player-feature-parity）：ExoPlayer 由 PlaybackService 构建并注入
+//（含 AudioAttributes/音频焦点/WakeMode），本类收缩为"队列 + 状态适配层"，
+// 队列以 Media3 播放列表托管（seekTo(index) 定位），决策走 QueueLogic 纯函数。
 package com.ycbook.miniplayer.service;
 
-import android.content.Context;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 
 import androidx.annotation.Nullable;
+import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
@@ -19,19 +23,21 @@ import com.ycbook.miniplayer.data.MediaItem;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 播放心脏类。v0.1 挂在 ViewModel（Activity 旋转不死）；
- * v0.2 将整体迁入 PlaybackService（文档 §06）—— 类代码零改动，只换宿主。
- */
 public class PlayerManager implements Player.Listener {
 
     public interface StateChanged { void onChange(PlayerState s); }
+
+    private static final long TICK_MS = 200;
+    private static final long REPORT_MS = 5000;
+
+    /** 整队失败保护上限（对照 Electron usePlayer.ts 的 MAX_ERROR_STREAK = 50） */
+    private static final int MAX_ERROR_STREAK = 50;
 
     private final ExoPlayer player;
     private final StateChanged notifier;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
-    // —— 队列（架构篇 §1.5 setQueue 契约）——
+    // —— 队列镜像（决策与状态聚合用；实际播放列表在 ExoPlayer 内）——
     private final List<MediaItem> queue = new ArrayList<>();
     private int queueIndex = -1;
     private PlayerState.PlayMode mode = PlayerState.PlayMode.SEQUENCE;
@@ -40,14 +46,17 @@ public class PlayerManager implements Player.Listener {
     private volatile boolean userSeeking = false;
 
     // —— 位置节流 + 播放上报（文档 §05.3：每 5 秒存断点）——
-    private static final long TICK_MS = 200;
-    private static final long REPORT_MS = 5000;
     private long lastReportWallMs = 0;
     private float lastVolume = 1f;
 
-    public PlayerManager(Context ctx, StateChanged notifier) {
+    // —— 错误跳歌保护（FR-4：连错达上限即停，防死循环）——
+    private int errorStreak = 0;
+    @Nullable private String errorMessage = null;
+
+    /** ExoPlayer 由宿主（PlaybackService）构建注入：AudioAttributes + handleAudioFocus + WakeMode */
+    public PlayerManager(ExoPlayer player, StateChanged notifier) {
+        this.player = player;
         this.notifier = notifier;
-        player = new ExoPlayer.Builder(ctx.getApplicationContext()).build();
         player.addListener(this);
         startTick();
     }
@@ -57,21 +66,48 @@ public class PlayerManager implements Player.Listener {
     // ====================================================================
 
     public void setQueue(List<MediaItem> items, int startIndex) {
+        errorStreak = 0;
+        errorMessage = null;
         queue.clear();
+        if (items == null || items.isEmpty()) {
+            // FR-2：空队列必须停播并清残留状态（v0.1 直接 return 留下旧曲在播）
+            player.stop();
+            player.clearMediaItems();
+            queueIndex = -1;
+            pushState();
+            return;
+        }
         queue.addAll(items);
-        playAt(startIndex);
+        queueIndex = Math.max(0, Math.min(startIndex, queue.size() - 1));
+        player.setMediaItems(toMedia3Items(), queueIndex, 0);
+        player.prepare();
+        player.play();
+        pushState();
+    }
+
+    /** app MediaItem → Media3 播放列表项（mediaMetadata 带标题/艺术家，供锁屏/通知展示） */
+    private List<androidx.media3.common.MediaItem> toMedia3Items() {
+        List<androidx.media3.common.MediaItem> out = new ArrayList<>(queue.size());
+        for (MediaItem m : queue) {
+            out.add(new androidx.media3.common.MediaItem.Builder()
+                    .setMediaId(m.id)
+                    .setUri(Uri.parse(m.uri))
+                    .setMediaMetadata(new MediaMetadata.Builder()
+                            .setTitle(m.title)
+                            .setArtist(m.artist)
+                            .build())
+                    .build());
+        }
+        return out;
     }
 
     public void playAt(int index) {
         if (index < 0 || index >= queue.size()) return;
         queueIndex = index;
-        MediaItem m = queue.get(index);
-
-        // ⭐ MediaStore content URI 直接喂 ExoPlayer（无需 File 路径）
-        player.setMediaItem(androidx.media3.common.MediaItem.fromUri(Uri.parse(m.uri)));
+        // ⭐ 播放列表已随 setQueue 建立，此处仅定位到目标曲目
+        player.seekTo(index, 0);
         player.prepare();
         player.play();
-
         pushState();
     }
 
@@ -129,24 +165,10 @@ public class PlayerManager implements Player.Listener {
         pushState();
     }
 
-    public void next()     { playAt(nextIndex(+1)); }
-    public void previous() { playAt(nextIndex(-1)); }
-
-    /** ⭐ 播放模式决策树（与 Qt / Web / Electron 端逐字一致 · 文档 §04.5） */
-    private int nextIndex(int dir) {
-        if (queue.isEmpty()) return -1;
-        if (mode == PlayerState.PlayMode.REPEAT_ONE) return queueIndex;
-        if (mode == PlayerState.PlayMode.SHUFFLE) {
-            if (queue.size() <= 1) return queueIndex;
-            int r;
-            do { r = (int) (Math.random() * queue.size()); } while (r == queueIndex);
-            return r;
-        }
-        int n = queueIndex + dir;
-        if (n >= queue.size()) n = 0;            // 顺序循环
-        if (n < 0) n = queue.size() - 1;
-        return n;
-    }
+    /** 手动下一首（FR-3：决策走 QueueLogic；单曲循环手动切歌也前进） */
+    public void next()     { playAt(QueueLogic.pickNextIndex(queue.size(), queueIndex, mode, false)); }
+    /** 手动上一首（对齐三端口径：按列表顺序倒退，不随机） */
+    public void previous() { playAt(QueueLogic.pickPrevIndex(queue.size(), queueIndex)); }
 
     // ====================================================================
     // Player.Listener：引擎事件统一向上翻译（铁律三）
@@ -154,13 +176,27 @@ public class PlayerManager implements Player.Listener {
 
     @Override
     public void onIsPlayingChanged(boolean isPlaying) {
+        if (isPlaying) {
+            // 播放成功即清错误计数（对照 Electron setEngineState('playing') 清 errorStreak）
+            errorStreak = 0;
+            errorMessage = null;
+        }
         pushState();
+    }
+
+    @Override
+    public void onMediaItemTransition(@Nullable androidx.media3.common.MediaItem mediaItem, int reason) {
+        // 队列镜像跟随引擎（通知栏/会话侧切歌同样同步）
+        queueIndex = player.getCurrentMediaItemIndex();
     }
 
     @Override
     public void onPlaybackStateChanged(int playbackState) {
         if (playbackState == Player.STATE_ENDED) {
-            next();                               // 播完自动下一首（受模式决策树控制）
+            // 播完自动续播（受模式决策树控制；单曲循环在 QueueLogic 内停留重放）
+            int n = QueueLogic.pickNextIndex(queue.size(), queueIndex, mode, true);
+            if (n >= 0) playAt(n);
+            else pushState();
         } else {
             pushState();
         }
@@ -168,7 +204,21 @@ public class PlayerManager implements Player.Listener {
 
     @Override
     public void onPlayerError(PlaybackException error) {
-        pushState();                              // 状态映射为 ERROR，UI 统一提示
+        // FR-4/FR-5：错误文案 + 自动跳下一首 + 整队失败保护（口径对齐 Electron reportError）
+        errorStreak++;
+        MediaItem cur = current();
+        String name = cur != null && cur.title != null ? cur.title : "未知曲目";
+        boolean skip = queue.size() > 1
+                && errorStreak <= queue.size()
+                && errorStreak <= MAX_ERROR_STREAK;
+        errorMessage = skip
+                ? "「" + name + "」播放失败，已自动切换下一首"
+                : "「" + name + "」播放失败";
+        if (skip) {
+            playAt(QueueLogic.pickNextIndex(queue.size(), queueIndex, mode, false));
+        } else {
+            pushState();      // 停留在 ERROR 态，UI 展示文案
+        }
     }
 
     // ====================================================================
@@ -182,9 +232,11 @@ public class PlayerManager implements Player.Listener {
 
                 // 每 5 秒上报断点（repository 由宿主注入，见 setReporter）
                 long wall = SystemClock.elapsedRealtime();
-                if (reporter != null && player.isPlaying()
+                MediaItem cur = current();
+                // FR-2：current() 可为 null（队列空/下标越界），判空跳过本次上报
+                if (reporter != null && cur != null && player.isPlaying()
                         && wall - lastReportWallMs >= REPORT_MS) {
-                    reporter.accept(current().id, player.getCurrentPosition());
+                    reporter.accept(cur.id, player.getCurrentPosition());
                     lastReportWallMs = wall;
                 }
             }
@@ -194,7 +246,7 @@ public class PlayerManager implements Player.Listener {
 
     private void startTick() { handler.post(tick); }
 
-    /** 断点上报注入（v0.1 由 ViewModel 连到 Repository） */
+    /** 断点上报注入（v0.2 由 PlaybackService 连到 Repository） */
     public interface PositionReporter { void accept(String mediaId, long positionMs); }
     @Nullable private PositionReporter reporter;
     public void setReporter(PositionReporter r) { this.reporter = r; }
@@ -208,7 +260,10 @@ public class PlayerManager implements Player.Listener {
         return queueIndex >= 0 && queueIndex < queue.size() ? queue.get(queueIndex) : null;
     }
 
-    public ExoPlayer exoPlayer() { return player; }   // §04.7 PlayerView 挂渲染用
+    /** 队列是否可用（MediaSession 侧 next/prev 按钮可用性判定用） */
+    public boolean hasQueue() { return !queue.isEmpty(); }
+
+    public ExoPlayer exoPlayer() { return player; }   // §04.7 PlayerView 挂渲染用 / MediaSession 托管
 
     private void pushState() {
         MediaItem cur = current();
@@ -221,7 +276,8 @@ public class PlayerManager implements Player.Listener {
                 player.getVolume(),
                 player.getVolume() == 0f,
                 mode,
-                -1, -1));
+                -1, -1,
+                errorMessage));
     }
 
     private PlayerState.State mapState() {
@@ -233,7 +289,7 @@ public class PlayerManager implements Player.Listener {
             case Player.STATE_ENDED:     return PlayerState.State.PAUSED;
             case Player.STATE_IDLE:
             default:
-                return player.getPlayerError() != null
+                return player.getPlayerError() != null || errorMessage != null
                         ? PlayerState.State.ERROR : PlayerState.State.IDLE;
         }
     }
@@ -253,6 +309,7 @@ public class PlayerManager implements Player.Listener {
 
     public void release() {
         handler.removeCallbacksAndMessages(null);
+        player.removeListener(this);
         player.release();
     }
 }

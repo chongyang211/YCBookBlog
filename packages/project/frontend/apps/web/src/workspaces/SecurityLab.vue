@@ -3,7 +3,7 @@
 // 对称区算法下拉：AES（security.aes）/ DES、3DES、RC4（security.legacy）/ SM4（security.sm）（DEV-30）
 // WebCrypto 区（非对称 / JWT 验签）在宿主执行；私钥只存内存，刷新即清。
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
-import { Button, EmptyState, ErrorPanel, Input, StatusBadge, Switch } from 'box-ui'
+import { Button, EmptyState, ErrorPanel, Input, StatusBadge, Switch, Tabs } from 'box-ui'
 import { getBox } from '../box/loader'
 import { getCapabilityState } from '../capabilities'
 import {
@@ -34,6 +34,12 @@ const SECTIONS: Array<{ id: Section; label: string; moduleId?: string }> = [
 const section = ref<Section>(
   (SECTIONS.find((s) => s.moduleId === props.module.id)?.id ?? 'aes') as Section,
 )
+/** box-ui Tabs 的 items 与 v-model 桥（保持 Section 类型约束；spec-0-project-ux-polish FR-2） */
+const sectionItems = SECTIONS.map((s) => ({ value: s.id, label: s.label }))
+const sectionModel = computed({
+  get: () => section.value as string,
+  set: (v: string) => { section.value = v as Section },
+})
 const busy = ref(false)
 const err = ref('')
 const result = shallowRef<unknown>(null)
@@ -267,17 +273,7 @@ async function runJwtDecode(): Promise<void> {
 <template>
   <div class="lab">
     <div class="toolbar">
-      <div class="ops">
-        <Button
-          v-for="s in SECTIONS"
-          :key="s.id"
-          size="sm"
-          :variant="section === s.id ? 'primary' : 'ghost'"
-          @click="section = s.id"
-        >
-          {{ s.label }}
-        </Button>
-      </div>
+      <Tabs v-model="sectionModel" :items="sectionItems" />
     </div>
 
     <p v-if="busy" class="muted">执行中…</p>
@@ -550,7 +546,7 @@ async function runJwtDecode(): Promise<void> {
   padding: 4px 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   color: var(--text);
 }
 .ta {
@@ -558,7 +554,7 @@ async function runJwtDecode(): Promise<void> {
   padding: var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   color: var(--text);
   font-size: 12px;
   resize: vertical;
@@ -571,7 +567,7 @@ async function runJwtDecode(): Promise<void> {
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   font-size: 12px;
   white-space: pre-wrap;
   word-break: break-all;
@@ -584,6 +580,6 @@ async function runJwtDecode(): Promise<void> {
 }
 .step-error {
   font-size: 12px;
-  color: var(--danger, #c0392b);
+  color: var(--danger, #f04438);
 }
 </style>

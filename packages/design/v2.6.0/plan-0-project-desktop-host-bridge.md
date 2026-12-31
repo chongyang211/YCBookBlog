@@ -99,9 +99,9 @@ packages/project/README.md   # L431 矛盾清理、L454-455 plan/03 死链改指
 
 ## 待确认项
 
-- [ ] Phase 0 三项实测结论（传输阈值 / WKWebView download 行为 / 权限标识符）落定后回填本 plan 与实现注释。
-- [ ] 散点 5 处是否接入（Phase 3 分支）。
-- [ ] spec 回流：spec FR-2 背景中"showSaveFilePicker 现状"表述与实际不符（全仓零调用，现有保存全走 `<a download>`）——已按此修正本 plan 设计，spec 措辞需同步修订记录。
+- [x] Phase 0 三项实测结论回填：传输方式定案 JSON + base64（**大文件阈值备注待用户桌面壳冒烟后回填**）；权限标识符无需（capabilities 零新增，见偏离 D2）；WKWebView `<a download>` 行为实测**待用户 GUI**（散点按默认不动）。
+- [x] 散点 5 处：本轮不接入（默认分支），README 已注明壳桥现状；后续若 WKWebView 实测有问题再单独立项。
+- [x] spec 回流：spec 修订记录 2026-12-31 行已登记（含 FR-2 背景修正、D2/D3/D4 偏离与实施结论）。
 
 ## 预估复杂度
 

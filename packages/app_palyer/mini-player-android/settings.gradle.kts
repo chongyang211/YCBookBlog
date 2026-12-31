@@ -2,15 +2,9 @@ pluginManagement {
     repositories {
         google {
             content {
-                groupByRegex {
-                    "com\\.android.*"
-                }
-                groupByRegex {
-                    "com\\.google.*"
-                }
-                groupByRegex {
-                    "androidx.*"
-                }
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
             }
         }
         mavenCentral()

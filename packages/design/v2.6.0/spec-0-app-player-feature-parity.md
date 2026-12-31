@@ -4,7 +4,7 @@
 > **Status**: draft
 > **Author**: AI（codebuddy，基于设计文档、代码侦察与用户澄清整理，待人 review）
 > **Created**: 2026-12-30
-> **Updated**: 2026-12-30
+> **Updated**: 2026-12-31
 > **Sibling Specs**（共享 Story ID `0`，均位于本目录）：`spec-0-app-player-shared-contract.md`（本 spec 依赖的前置 spec）、`spec-0-app-player-electron-packaging.md` / `spec-0-app-player-qt-packaging.md`（可并行），其余见 `design-0-ycbookblog-platform-upgrade.md`「建议的 spec 拆分」表
 > **Branch**: `feature/0-app-player-feature-parity`
 
@@ -169,15 +169,15 @@ App 在前台播放 → 用户切到后台/划掉任务
 
 ## 验收标准
 
-- [ ] Android 播放器在划掉任务/App 切后台后，音乐继续播放，通知栏/锁屏出现媒体控制（播放/暂停/上一首/下一首），媒体键可控制播放。
-- [ ] Android 播放器在来电时自动暂停或降低音量，通话结束后恢复播放（或至少验证音频焦点请求/释放的调用链路正确，若设备环境无法模拟真实来电，可用 `AudioManager` 的焦点请求 API 模拟验证）。
-- [ ] Android 队列为空/清空队列场景下不再出现空指针崩溃（可编写对应单测或手动复现原崩溃场景验证已修复）。
-- [ ] Android 新增 `QueueLogic` 单测通过，覆盖顺序/单曲/随机/删除当前播放项/删除后队列为空等场景。
-- [ ] Web 播放出错后自动跳下一首，整队列失败后停止跳歌；Android 同样具备此行为。
-- [ ] Android 播放出错时界面有用户可见的错误提示。
-- [ ] Web/Electron/Qt 三端在切换媒体类型或加载失败文件时，旧媒体元素被正确停止/清空，不再出现"双播"或错误态下旧音频继续播放的现象。
-- [ ] Electron"上一首"按钮在播放超过 3 秒时点击，播放进度真正跳回当前曲目开头（而非仅 UI 显示跳回但实际播放进度未变）。
-- [ ] Qt 快速连续切歌场景下，不再出现 seek 到错误曲目续播位置的现象。
+- [ ] Android 播放器在划掉任务/App 切后台后，音乐继续播放，通知栏/锁屏出现媒体控制（播放/暂停/上一首/下一首），媒体键可控制播放。（代码/清单/权限已落地并出包，真机点验待用户）
+- [ ] Android 播放器在来电时自动暂停或降低音量，通话结束后恢复播放（或至少验证音频焦点请求/释放的调用链路正确，若设备环境无法模拟真实来电，可用 `AudioManager` 的焦点请求 API 模拟验证）。（`handleAudioFocus=true` 已配置，真机点验待用户）
+- [x] Android 队列为空/清空队列场景下不再出现空指针崩溃（`setQueue` 空表 stop+清状态、tick 判空跳过已落地；单测受 Robolectric 缺失限制，以 QueueLogic 空队列 -1 契约用例 + 逻辑评审兜底）
+- [x] Android 新增 `QueueLogic` 单测通过，覆盖顺序/单曲/随机/删除当前播放项/删除后队列为空等场景。（16/16 绿）
+- [x] Web 播放出错后自动跳下一首，整队列失败后停止跳歌；Android 同样具备此行为。（Web vitest 回归绿；Android 与 Electron reportError 同口径：队列>1 && streak ≤ 队列长 && streak ≤ 50）
+- [x] Android 播放出错时界面有用户可见的错误提示。（`PlayerState.errorMessage` + ERROR 态 Toast，hash 去重防轰炸）
+- [x] Web/Electron/Qt 三端在切换媒体类型或加载失败文件时，旧媒体元素被正确停止/清空，不再出现"双播"或错误态下旧音频继续播放的现象。（Qt 有 MissingFile_StopsAndClearsEngine 回归用例；Web/Electron 代码落地+回归绿）
+- [x] Electron"上一首"按钮在播放超过 3 秒时点击，播放进度真正跳回当前曲目开头（而非仅 UI 显示跳回但实际播放进度未变）。（`engine.seek(0)` 已补，回归绿；真机点验可选）
+- [x] Qt 快速连续切歌场景下，不再出现 seek 到错误曲目续播位置的现象。（挂起 seek 连接随新曲装载清理 + RapidSwitch 回归用例绿）
 
 ## 测试点
 
@@ -212,3 +212,4 @@ App 在前台播放 → 用户切到后台/划掉任务
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md`「建议的 spec 拆分」第 8 项、用户澄清（范围="确保基础播放正常+架构清晰"，Android 后台播放为必备项）与四端代码侦察（Android 后台播放缺失证据、四端错误处理一致性缺口、Electron/Qt 具体 bug）整理成稿 | — | AI |
 | 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-app-player-feature-parity.md`）：①新发现 Android `REPEAT_ONE` 语义分叉——`nextIndex()` 手动切歌也停在当前（L138 无 auto 判断），三端均为"仅自动 advance 时停留"，plan 按 D2 统一为三端口径（轻微行为变化，需评审知悉）；②Android 迁移取向补充：倾向 ExoPlayer 由 MediaSession 托管、PlayerManager 收缩为适配层（实施按实际耦合度定）；③架构澄清：Electron 无 utilityProcess（FR-7 上下文不受影响） | — | AI |
+| 2026-12-31 | 实施回流（关联 tasks 偏离记录）：①FR-1 落地为 plan 首选取向——ExoPlayer 播放列表托管（`setMediaItems`+`seekTo(index)`），PlayerManager 收缩为队列/状态适配层；通知栏 next/prev 用 `ForwardingPlayer` 接管（恒可用 + 转 QueueLogic 决策），解决原生按钮在队首/队尾不可见问题；UI 接线用同进程 Binder + LiveData 替代 MediaController 字面要求（单进程应用，镜像无收益），FR-1 的"绑定 Service 交互"实质满足、字面偏离待评审。②REPEAT_ONE 之外的第二处语义修复：Android `previous()` 在 SHUFFLE 下原为随机跳，按契约 `pickPrevIndex` 统一为顺序回退。③断点上报 reporter 改由 PlaybackService 自持 MediaRepository 注入（v0.1 由 ViewModel 注入，onCleared shutdown 后后台上报会撞 RejectedExecutionException，属迁移中发现并修复的 v0.1 缺陷）。④Web 错误自动跳歌对 `MEDIA_ERR_ABORTED(1)` 不跳（加载中断属切换/清理副作用）。⑤环境修复：`settings.gradle.kts` 的 `groupByRegex{}` 为非法 DSL（该工程从未成功编译过）修正为 `includeGroupByRegex(...)`；补 gradle wrapper(8.9)。⑥自动化验证基线：Android 单测 16/16 + assembleDebug 出包、Web 31/31、Electron typecheck+35/35、Qt ctest 22 用例（含 3 个新回归）、shared-contract 18/18；后台播放/通知栏/锁屏/焦点为真机点验项（本机无可 Android 设备与模拟器）。Qt D3（失败计数 off-by-one）维持待确认未动。 | tasks-0-app-player-feature-parity 偏离记录 2026-12-31 各行 | AI |

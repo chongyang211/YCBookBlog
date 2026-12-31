@@ -588,7 +588,7 @@ const runLabel = computed(() => (k.value === 'merge' ? `拼接 ${files.value.len
   gap: var(--space-2);
   min-height: 220px;
   background: var(--surface-2);
-  border-radius: var(--radius-sm, 8px);
+  border-radius: var(--radius-sm, 6px);
   padding: var(--space-3);
 }
 .placeholder {

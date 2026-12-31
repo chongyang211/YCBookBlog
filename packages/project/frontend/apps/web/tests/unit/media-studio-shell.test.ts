@@ -89,6 +89,7 @@ describe('media/core/registry', () => {
     expect(slotOf(imageTools, 'media.image.favicon')).toBe('generate')
     expect(slotOf(imageTools, 'media.image.collage')).toBe('generate')
     expect(slotOf(imageTools, 'media.image.split')).toBe('generate')
+    expect(slotOf(imageTools, 'media.image.grid-collage')).toBe('generate')
     expect(slotOf(imageTools, 'media.image.animate')).toBe('generate')
 
     expect(slotOf(audioTools, 'media.audio.convert')).toBe('basic')

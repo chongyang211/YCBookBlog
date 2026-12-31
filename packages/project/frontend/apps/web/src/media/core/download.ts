@@ -1,14 +1,14 @@
 // media/core/download —— 三族共享的下载与输出命名（DEV-19）
 // 下载实现收敛于此；qr-studio/export 与各工具组件不再各自拼 <a download>
+// v2.6.0：桌面端经宿主保存对话框落盘（box_host_call file.save），Web 仍走锚点
+import { saveBlob } from 'box-bridge'
+import { desktopInvoke, platform } from '../../platform'
 
-/** 触发浏览器下载 */
+/** 触发下载：桌面端弹系统保存对话框（取消/失败仅 console，不打断 UI） */
 export function downloadBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  void saveBlob(platform, filename, blob.type, blob, desktopInvoke).catch((e) =>
+    console.error('[file.save]', filename, e),
+  )
 }
 
 /** 去掉最后一个扩展名：a.b.png → a.b */

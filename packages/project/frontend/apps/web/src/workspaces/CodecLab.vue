@@ -248,7 +248,7 @@ async function copyFinal(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  background: var(--bg-surface);
+  background: var(--surface);
 }
 .step-head {
   display: flex;
@@ -285,14 +285,14 @@ async function copyFinal(): Promise<void> {
 }
 .step-error {
   font-size: 12px;
-  color: var(--danger, #c0392b);
+  color: var(--danger, #f04438);
 }
 .mini-select {
   font-size: 12px;
   padding: 4px 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   color: var(--text);
 }
 .result-area {
@@ -313,7 +313,7 @@ async function copyFinal(): Promise<void> {
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   font-family: var(--font-mono, monospace);
   font-size: 12px;
   white-space: pre-wrap;

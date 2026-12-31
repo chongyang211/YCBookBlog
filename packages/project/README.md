@@ -74,8 +74,9 @@
   （core=wasm 同步 / host=HostBridge 异步）+ net.* 运行时探针（离线
   unavailable）+ 请求历史 ≤50 条脱敏 + 合规提示常驻。核心 ctest 164/164，
   前端 120/120，入口 251.8KB ≤ 300KB，wasm 1.2MB ≤ 2MB。
-  B 批（Tauri box_host_call、network.tls/ports、WHOIS、安全头完整检查）
-  待本机 Rust 工具链就绪另行立项。
+  B 批的 Tauri 宿主桥 `box_host_call`（file.save）已随 v2.6.0
+  `packages/design/v2.6.0/plan-0-project-desktop-host-bridge.md` 实施；
+  其余（network.tls/ports、WHOIS、安全头完整检查）另行立项。
 - **DEV-11-A 已实施（2026-12-17，spec `implemented`，未 commit）**：
   `specs/DEV-11.接口调试客户端.md`（V2-F A 批）：核心 `devtools.curl`
   （op=parse：curl 常用旗标子集 + 引号切分 + 多 -d 拼接 + auth 识别 +
@@ -428,7 +429,7 @@ cd frontend/apps/web && npm run dev     # http://localhost:5180
 
 ## 桌面端调试（macOS arm64 等）
 
-桌面壳（Tauri）尚未创建，目前分两层：
+桌面壳（Tauri）已创建（`frontend/apps/web/src-tauri/`，见下「桌面窗口调试」），目前分两层：
 
 **1. 核心原生调试（现在可用）**——`./scripts/build.sh` 用本机编译器出原生二进制，
 产物是 arm64 Mach-O（Debug），可直接下断点：
@@ -452,7 +453,8 @@ npm run desktop:build   # 出 .app/.dmg（= tauri build，产物在 src-tauri/ta
 
 首次编译要联网拉 crates（约几分钟）；之后增量编译。Web 检查器可调 wasm。
 注意：macOS 上 Tauri 用 WKWebView（不是 Chromium），`showSaveFilePicker` 等仅在 Chromium 的
-API 不可用（文件助手的保存要走壳桥，见 `plan/03`）。
+API 不可用（文件保存已走壳桥 `box_host_call('file.save')`，见
+`packages/design/v2.6.0/plan-0-project-desktop-host-bridge.md`）。
 
 **最快的 UI 调试循环仍是浏览器**：`npm run dev` + 改核心后跑 `./scripts/build-wasm.sh`。
 

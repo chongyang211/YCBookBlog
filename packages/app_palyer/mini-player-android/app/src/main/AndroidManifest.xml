@@ -10,6 +10,14 @@
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
 
+    <!-- ============ 后台播放（spec-0-app-player-feature-parity FR-1） ============ -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- API 33+ 媒体通知可见性（不授权仅影响通知展示，不影响播放） -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- setWakeMode 播放保活 -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -27,15 +35,17 @@
         </activity>
 
         <!--
-            TODO v0.2（§06 后台播放）：PlaybackService
-            <service
-                android:name=".service.PlaybackService"
-                android:exported="false"
-                android:foregroundServiceType="mediaPlayback">
-                <intent-filter>
-                    <action android:name="android.intent.action.MEDIA_BUTTON" />
-                </intent-filter>
-            </service>
+            后台播放：Media3 MediaSessionService（§06）
+            exported=true + MediaSessionService action 为 Media3 标准声明
+            （系统媒体按钮/控制器经此接入；foregroundServiceType 自动生成媒体通知）
         -->
+        <service
+            android:name=".service.PlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

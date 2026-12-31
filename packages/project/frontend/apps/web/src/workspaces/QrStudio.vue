@@ -2,7 +2,7 @@
 // qr-studio —— 二维码工作室（DEV-9 F1/F2）：生成 / 模板 / 批量 / 识别 / 历史
 // 矩阵由核心 qrcodegen 产出；样式只改渲染层；识别走宿主 BarcodeDetector + jsQR（不占 wasm）
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
-import { Button, EmptyState, ErrorPanel, Input, QrCanvas } from 'box-ui'
+import { Button, EmptyState, ErrorPanel, Input, QrCanvas, Tabs } from 'box-ui'
 import { getBox } from '../box/loader'
 import {
   TEMPLATES,
@@ -26,7 +26,9 @@ const SECTIONS: Array<{ id: Section; label: string }> = [
   { id: 'history', label: '历史' },
 ]
 
-const section = ref<Section>('gen')
+const section = ref<string>('gen')
+/** box-ui Tabs 的 items（视觉统一：spec-0-project-ux-polish FR-2） */
+const sectionItems = SECTIONS.map((s) => ({ value: s.id, label: s.label }))
 
 async function invokeModule(moduleId: string, request: Record<string, unknown>): Promise<Record<string, unknown>> {
   const b = await getBox()
@@ -403,16 +405,7 @@ function wipeHistory(): void {
 
 <template>
   <div class="lab">
-    <nav class="tabs" aria-label="工作台分区">
-      <button
-        v-for="s in SECTIONS"
-        :key="s.id"
-        :class="{ active: section === s.id }"
-        @click="section = s.id"
-      >
-        {{ s.label }}
-      </button>
-    </nav>
+    <Tabs v-model="section" :items="sectionItems" />
 
     <!-- 生成 -->
     <section v-if="section === 'gen'" class="pane">
@@ -618,7 +611,7 @@ function wipeHistory(): void {
   padding: 4px 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   color: var(--text);
 }
 .ta {
@@ -626,44 +619,34 @@ function wipeHistory(): void {
   padding: var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   color: var(--text);
   font-size: 12px;
   resize: vertical;
 }
-.lab { display: flex; flex-direction: column; gap: 12px; }
-.tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-.tabs button {
-  border: 1px solid var(--border);
-  background: var(--bg-secondary, transparent);
-  border-radius: var(--radius-sm);
-  padding: 6px 14px;
-  cursor: pointer;
-  color: inherit;
-}
-.tabs button.active { background: var(--accent); color: var(--accent-fg, #fff); border-color: var(--accent); }
-.pane { display: flex; flex-direction: column; gap: 10px; }
+.lab { display: flex; flex-direction: column; gap: var(--space-3); }
+.pane { display: flex; flex-direction: column; gap: 10px; /* TODO-token: 10px 非档位值，按 D4 保留 */ }
 .lbl { font-size: 12px; opacity: 0.75; }
-.req { color: var(--danger, #d33); margin-left: 2px; }
-.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
-.field { display: flex; flex-direction: column; gap: 4px; min-width: 140px; }
+.req { color: var(--danger, #f04438); margin-left: 2px; }
+.row { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 140px; }
 .color { width: 48px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: none; }
 .file { font-size: 12px; }
-.actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.preview { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.preview { display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; }
 .meta { font-size: 12px; opacity: 0.7; margin: 0; }
-.warn { color: var(--warning, #b8860b); font-size: 12px; margin: 0; }
-.payload { font-family: var(--font-mono, monospace); font-size: 12px; word-break: break-all; background: var(--bg-secondary, #f5f5f5); padding: 8px; border-radius: var(--radius-sm); }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
-.cell { display: flex; flex-direction: column; gap: 6px; align-items: center; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px; }
+.warn { color: var(--warning, #f79009); font-size: 12px; margin: 0; }
+.payload { font-family: var(--font-mono, monospace); font-size: 12px; word-break: break-all; background: var(--surface-2); padding: var(--space-2); border-radius: var(--radius-sm); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-3); }
+.cell { display: flex; flex-direction: column; gap: 6px; /* TODO-token: 6px 非档位值 */ align-items: center; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px; /* TODO-token: 10px 非档位值 */ }
 .cell .meta { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.drop { border: 1px dashed var(--border); border-radius: var(--radius-sm); padding: 16px; text-align: center; }
+.drop { border: 1px dashed var(--border); border-radius: var(--radius-sm); padding: var(--space-4); text-align: center; }
 .video { width: 100%; max-width: 360px; border-radius: var(--radius-sm); }
-.scan-result { display: flex; flex-direction: column; gap: 8px; }
-.fields { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12px; }
+.scan-result { display: flex; flex-direction: column; gap: var(--space-2); }
+.fields { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); font-size: 12px; }
 .fields dt { opacity: 0.6; }
 .fields dd { margin: 0; word-break: break-all; }
-.hist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.hist li { display: flex; gap: 8px; align-items: center; }
+.hist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; /* TODO-token: 6px 非档位值 */ }
+.hist li { display: flex; gap: var(--space-2); align-items: center; }
 .htext { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 </style>

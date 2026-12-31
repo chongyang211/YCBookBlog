@@ -47,6 +47,7 @@ dependencies {
     // —— Media3 / ExoPlayer ——
     implementation("androidx.media3:media3-exoplayer:1.5.0")
     implementation("androidx.media3:media3-ui:1.5.0")
+    implementation("androidx.media3:media3-session:1.5.0")   // MediaSessionService / 后台播放（FR-1）
 
     // —— Room ——
     implementation("androidx.room:room-runtime:2.6.1")

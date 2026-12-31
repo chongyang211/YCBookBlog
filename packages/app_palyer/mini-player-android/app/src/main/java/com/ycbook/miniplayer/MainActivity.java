@@ -8,6 +8,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.SeekBar;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -34,6 +35,9 @@ public class MainActivity extends AppCompatActivity {
 
     /** SeekBar 拖动标志位 —— 与 PlayerManager.userSeeking 双保险（文档 §04.4） */
     private boolean uiSeeking = false;
+
+    /** 上一次已提示的错误文案 hash（防 Toast 轰炸，FR-5） */
+    private int lastErrorHash = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -142,14 +146,14 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onStartTrackingTouch(SeekBar sb) {
                 uiSeeking = true;                        // ⭐ 冻结外部回写
-                viewModel.player().setUserSeeking(true);
+                viewModel.setUserSeeking(true);
             }
 
             @Override
             public void onStopTrackingTouch(SeekBar sb) {
                 viewModel.seekTo(sb.getProgress() * 1000L);
                 uiSeeking = false;                       // ⭐ 释放，恢复自动前进
-                viewModel.player().setUserSeeking(false);
+                viewModel.setUserSeeking(false);
             }
         });
     }
@@ -182,6 +186,15 @@ public class MainActivity extends AppCompatActivity {
                 binding.seekBar.setMax((int) Math.max(1, s.durationMs / 1000));
                 binding.seekBar.setProgress((int) (s.positionMs / 1000));
             }
+
+            // —— 错误文案（FR-5：状态切换进 ERROR 时提示一次，自动跳歌不轰炸）——
+            boolean error = s.state == PlayerState.State.ERROR && s.errorMessage != null;
+            if (error && s.errorMessage.hashCode() != lastErrorHash) {
+                lastErrorHash = s.errorMessage.hashCode();
+                Toast.makeText(this, s.errorMessage, Toast.LENGTH_SHORT).show();
+            } else if (!error) {
+                lastErrorHash = 0;
+            }
         });
 
         viewModel.getScanning().observe(this, scanning ->
@@ -201,6 +214,6 @@ public class MainActivity extends AppCompatActivity {
         viewModel.snapshotPosition();
     }
 
-    // 注：PlayerManager 在 ViewModel —— 旋转屏幕播放不中断（§04 的核心收益）
-    // v0.1 限制：划掉进程播放即停。v0.2 迁入 PlaybackService 后解决（文档 §06）
+    // 注：播放核心在 PlaybackService（v0.2 迁移）—— 划掉任务/切后台播放不中断，
+    // 通知栏/锁屏控制由 MediaSession 提供（spec-0-app-player-feature-parity FR-1）
 }

@@ -12,6 +12,7 @@ import {
   JsonViewer,
   Skeleton,
   StatusBadge,
+  Tabs,
   Switch,
 } from 'box-ui'
 import { getBox } from '../box/loader'
@@ -48,6 +49,11 @@ const busy = ref(false)
 const err = ref('')
 const result = shallowRef<unknown>(null)
 const resultTab = ref<ResultTab>('text')
+/** box-ui Tabs 的 v-model 桥（保持 ResultTab 类型约束；spec-0-project-ux-polish FR-2） */
+const resultTabModel = computed({
+  get: () => resultTab.value as string,
+  set: (v: string) => { resultTab.value = v as ResultTab },
+})
 const schemaErrors = ref<SchemaError[]>([])
 const schemaValid = ref(false)
 
@@ -338,17 +344,7 @@ const TAB_LABEL: Record<ResultTab, string> = {
         <p v-for="(w, i) in convertWarnings" :key="i" class="muted">⚠ {{ w }}</p>
       </div>
 
-      <div v-if="tabItems.length > 1" class="result-tabs">
-        <Button
-          v-for="t in tabItems"
-          :key="t.value"
-          size="sm"
-          :variant="t.value === resultTab ? 'primary' : 'ghost'"
-          @click="resultTab = t.value as ResultTab"
-        >
-          {{ t.label }}
-        </Button>
-      </div>
+      <Tabs v-if="tabItems.length > 1" v-model="resultTabModel" :items="tabItems" />
 
       <div v-if="resultTab === 'text' && textResult !== null" class="text-result">
         <div class="text-actions">
@@ -411,7 +407,7 @@ const TAB_LABEL: Record<ResultTab, string> = {
   padding: 4px 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   color: var(--text);
 }
 .opts {
@@ -455,10 +451,6 @@ const TAB_LABEL: Record<ResultTab, string> = {
   flex-direction: column;
   gap: var(--space-2);
 }
-.result-tabs {
-  display: flex;
-  gap: var(--space-1);
-}
 .text-result {
   display: flex;
   flex-direction: column;
@@ -487,7 +479,7 @@ const TAB_LABEL: Record<ResultTab, string> = {
   font-size: 12px;
 }
 .error-list code {
-  color: var(--accent, #6366f1);
+  color: var(--accent, #4f46e5);
   margin-right: var(--space-2);
 }
 </style>

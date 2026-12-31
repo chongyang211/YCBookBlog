@@ -1,8 +1,18 @@
 <script setup lang="ts">
-// 图片工坊 P1 · 九宫格切图 tab（DEV-17）：N×M 等分 + 自定义边距，批量下载或 zip
-import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+// 图片工坊 · 九宫格切图 tab：N×M 等分 + 自定义边距 + 间隙/白边/圆角装饰 + 编号预览
+// 装饰语义（FR-2/3/4）：gap=块间留白（每块外扩 ⌈gap/2⌉ 补白，拼回网格时块间正好 gap）；
+// border=内容四周描边；borderRadius=整块外沿圆角；默认零参走原始直切路径（像素级回归）
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Button, ErrorPanel, Input, useToast } from 'box-ui'
-import { checkSplitCap, splitGrid, type SplitCell } from '../engine/split'
+import {
+  checkSplitCap,
+  isSplitDecorateNeutral,
+  splitGrid,
+  splitTileGeometry,
+  type SplitCell,
+  type SplitDecorateOptions,
+} from '../engine/split'
+import { roundedClip } from '../engine/collage'
 import { canvasToBlob, loadToCanvas } from './common'
 import { useMediaContext } from '../../../media/components/context-key'
 import { formatMediaError } from '../../../media/core/errors'
@@ -15,6 +25,20 @@ const file = media.current
 const colsStr = ref('3')
 const rowsStr = ref('3')
 const insetStr = ref('0')
+const gapStr = ref('0')
+const borderStr = ref('0')
+const borderColor = ref('#ffffff')
+const radiusStr = ref('0')
+const bgColor = ref('#ffffff')
+
+const decoOpts = computed<SplitDecorateOptions>(() => ({
+  gap: Math.max(0, Number(gapStr.value) || 0),
+  border: Math.max(0, Number(borderStr.value) || 0),
+  borderColor: borderColor.value,
+  borderRadius: Math.max(0, Number(radiusStr.value) || 0),
+  background: bgColor.value,
+}))
+const decoNeutral = computed(() => isSplitDecorateNeutral(decoOpts.value))
 
 const cells = shallowRef<Array<SplitCell & { blob: Blob; url: string }> | null>(null)
 const gridCanvas = shallowRef<HTMLCanvasElement | null>(null)
@@ -36,7 +60,20 @@ async function loadBase(): Promise<void> {
   }
 }
 
-/** 网格线叠加预览 */
+function currentGrid(): Array<SplitCell> | null {
+  const base = baseCanvas.value
+  if (!base) return null
+  const cols = Math.max(1, Number(colsStr.value) || 1)
+  const rows = Math.max(1, Number(rowsStr.value) || 1)
+  if (cols * rows > 100) return null
+  try {
+    return splitGrid(base.width, base.height, cols, rows, Number(insetStr.value) || 0, 'preview')
+  } catch {
+    return null
+  }
+}
+
+/** 网格叠加预览：真实 cell 边界 + 装饰示意 + 每格编号（行_列） */
 function drawGrid(): void {
   const base = baseCanvas.value
   const grid = gridCanvas.value
@@ -45,24 +82,48 @@ function drawGrid(): void {
   grid.height = base.height
   const ctx = grid.getContext('2d')!
   ctx.drawImage(base, 0, 0)
-  const cols = Math.max(1, Number(colsStr.value) || 1)
-  const rows = Math.max(1, Number(rowsStr.value) || 1)
-  if (cols * rows > 100) return
-  ctx.strokeStyle = 'rgba(255,0,0,0.7)'
+  const list = currentGrid()
+  if (!list) return
+
+  const gap = decoOpts.value.gap ?? 0
+  const padBorder = Math.ceil(Math.max(0, gap) / 2) + Math.max(0, decoOpts.value.border ?? 0)
   ctx.lineWidth = Math.max(1, Math.round(base.width / 500))
-  for (let c = 1; c < cols; c++) {
-    const x = Math.round((base.width / cols) * c)
-    ctx.beginPath()
-    ctx.moveTo(x, 0)
-    ctx.lineTo(x, base.height)
-    ctx.stroke()
+  for (const cell of list) {
+    // 内容矩形（真实切分边界，含 inset）
+    ctx.strokeStyle = 'rgba(255,0,0,0.7)'
+    ctx.strokeRect(cell.x, cell.y, cell.width, cell.height)
+    // 装饰开启时叠加外沿虚线（补白 + 描边后的整块范围）
+    if (padBorder > 0) {
+      ctx.save()
+      ctx.strokeStyle = 'rgba(255,215,0,0.9)'
+      ctx.setLineDash([6, 4])
+      ctx.strokeRect(
+        cell.x - padBorder,
+        cell.y - padBorder,
+        cell.width + padBorder * 2,
+        cell.height + padBorder * 2,
+      )
+      ctx.restore()
+    }
   }
-  for (let r = 1; r < rows; r++) {
-    const y = Math.round((base.height / rows) * r)
-    ctx.beginPath()
-    ctx.moveTo(0, y)
-    ctx.lineTo(base.width, y)
-    ctx.stroke()
+
+  // 每格编号：行_列（与输出文件名对应），半透明底块 + 描边保证可读
+  const fs = Math.max(12, Math.round(Math.min(base.width, base.height) / 30))
+  ctx.font = `bold ${fs}px system-ui, sans-serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  for (const cell of list) {
+    const label = `${cell.row}_${cell.col}`
+    const cx = cell.x + cell.width / 2
+    const cy = cell.y + cell.height / 2
+    const tw = ctx.measureText(label).width
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'
+    ctx.fillRect(cx - tw / 2 - fs * 0.4, cy - fs * 0.75, tw + fs * 0.8, fs * 1.5)
+    ctx.lineWidth = Math.max(2, fs / 8)
+    ctx.strokeStyle = 'rgba(0,0,0,0.8)'
+    ctx.strokeText(label, cx, cy)
+    ctx.fillStyle = '#fff'
+    ctx.fillText(label, cx, cy)
   }
 }
 
@@ -84,21 +145,47 @@ async function generate(): Promise<void> {
   err.value = ''
   busy.value = true
   try {
-    const list = splitGrid(baseCanvas.value.width, baseCanvas.value.height, cols, rows, Number(insetStr.value) || 0, baseName())
+    const deco = decoNeutral.value ? undefined : decoOpts.value
+    const list = splitGrid(baseCanvas.value.width, baseCanvas.value.height, cols, rows, Number(insetStr.value) || 0, baseName(), deco)
+    const base = baseCanvas.value
     const out: Array<SplitCell & { blob: Blob; url: string }> = []
     for (const cell of list) {
-      const c = document.createElement('canvas')
-      c.width = cell.width
-      c.height = cell.height
-      const ctx = c.getContext('2d')!
-      ctx.drawImage(baseCanvas.value, cell.x, cell.y, cell.width, cell.height, 0, 0, cell.width, cell.height)
+      let c: HTMLCanvasElement
+      if (!deco) {
+        // 默认零参：与改动前完全一致的直切路径（像素级回归）
+        c = document.createElement('canvas')
+        c.width = cell.width
+        c.height = cell.height
+        const ctx = c.getContext('2d')!
+        ctx.drawImage(base, cell.x, cell.y, cell.width, cell.height, 0, 0, cell.width, cell.height)
+      } else {
+        const geo = splitTileGeometry(cell.width, cell.height, deco)
+        c = document.createElement('canvas')
+        c.width = geo.tileW
+        c.height = geo.tileH
+        const ctx = c.getContext('2d')!
+        ctx.save()
+        if (geo.radius > 0) roundedClip(ctx, 0, 0, geo.tileW, geo.tileH, geo.radius)
+        ctx.clip()
+        // 底色（补白区），再描边环，最后贴内容
+        ctx.fillStyle = deco.background ?? '#ffffff'
+        ctx.fillRect(0, 0, geo.tileW, geo.tileH)
+        if (geo.border > 0) {
+          ctx.strokeStyle = deco.borderColor ?? '#ffffff'
+          ctx.lineWidth = geo.border
+          ctx.strokeRect(geo.border / 2, geo.border / 2, geo.tileW - geo.border, geo.tileH - geo.border)
+        }
+        ctx.drawImage(base, cell.x, cell.y, cell.width, cell.height, geo.pad + geo.border, geo.pad + geo.border, cell.width, cell.height)
+        ctx.restore()
+      }
       const blob = await canvasToBlob(c, 'image/png')
       const url = URL.createObjectURL(blob)
       urls.push(url)
       out.push({ ...cell, blob, url })
     }
     cells.value = out
-    media.emitResults(out.map((c) => ({ name: c.name, blob: c.blob, note: `${c.width}×${c.height}`, toolId: 'media.image.split' })), true)
+    const first = splitTileGeometry(out[0].width, out[0].height, deco)
+    media.emitResults(out.map((c) => ({ name: c.name, blob: c.blob, note: `${first.tileW}×${first.tileH}`, toolId: 'media.image.split' })), true)
     toast.push(`已切出 ${out.length} 块，结果在下方结果区`, 'success')
   } catch (e: unknown) {
     err.value = formatMediaError(e)
@@ -118,6 +205,7 @@ watch(
   },
   { immediate: true },
 )
+watch([colsStr, rowsStr, insetStr, gapStr, borderStr, radiusStr], () => drawGrid())
 </script>
 
 <template>
@@ -133,10 +221,23 @@ watch(
           <Input v-model="rowsStr" type="number" label="行数" />
         </div>
         <Input v-model="insetStr" type="number" label="每块边距内缩 px" />
+        <div class="row">
+          <Input v-model="gapStr" type="number" label="块间留白 px" />
+          <Input v-model="borderStr" type="number" label="白边 px" />
+        </div>
+        <div class="row">
+          <Input v-model="radiusStr" type="number" label="圆角 px" />
+          <label class="color" title="白边颜色">
+            <input v-model="borderColor" type="color" /> 边色
+          </label>
+        </div>
+        <label class="color" title="补白/缝隙区底色（拼回九宫格时块间露出）">
+          <input v-model="bgColor" type="color" /> 补白底色
+        </label>
         <div class="ops">
           <Button variant="primary" :loading="busy" :disabled="!file" @click="generate">切图</Button>
         </div>
-        <p class="muted">命名 {原名}_{行}_{列}.png；上限：单边 10000px、100 块；末行末列吸收取整余数。</p>
+        <p class="muted">命名 {原名}_{行}_{列}.png；预览红框=切分边界、黄虚线=装饰外沿；留白按每块 ⌈gap/2⌉ 外扩，拼回网格块间正好 gap。</p>
       </aside>
     </div>
     <div v-if="cells?.length" class="thumbs">
@@ -153,11 +254,11 @@ watch(
 .grid { display: grid; grid-template-columns: 1fr 300px; gap: var(--space-3); align-items: start; }
 @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
 .left { display: flex; flex-direction: column; gap: var(--space-2); }
-.drop { border: 1.5px dashed var(--border); border-radius: 8px; padding: var(--space-3); cursor: pointer; font-size: 13px; color: var(--text-muted); display: block; box-sizing: border-box; }
-.drop:hover { border-color: var(--accent); color: var(--text); }
 .preview { max-width: 100%; max-height: 420px; border-radius: 8px; background: var(--surface-2); }
 .params { display: flex; flex-direction: column; gap: var(--space-2); }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.color { display: flex; align-items: center; gap: var(--space-1); font-size: 12px; }
+.color input { width: 32px; height: 24px; padding: 0; border: 1px solid var(--border); background: transparent; }
 .ops { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--space-2); }
 .thumbs img { width: 100%; height: auto; border-radius: 6px; background: var(--surface-2); }

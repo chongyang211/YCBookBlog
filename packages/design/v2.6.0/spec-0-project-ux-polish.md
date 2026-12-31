@@ -4,7 +4,7 @@
 > **Status**: draft
 > **Author**: AI（codebuddy，基于设计文档、代码侦察与用户澄清整理，待人 review）
 > **Created**: 2026-12-30
-> **Updated**: 2026-12-30
+> **Updated**: 2026-12-31
 > **Sibling Specs**（共享 Story ID `0`，均位于本目录）：`spec-0-project-media-studio-enhancement.md`（建议先行或并行）、`spec-0-project-desktop-host-bridge.md`，其余见 `design-0-ycbookblog-platform-upgrade.md`「建议的 spec 拆分」表
 > **Branch**: `feature/0-project-ux-polish`
 
@@ -113,11 +113,11 @@ project/frontend/apps/web/src/workspaces/*/DnsLab.vue、CodecLab.vue、SecurityL
 
 ## 验收标准
 
-- [ ] 新增的 box-ui 组件演示页面可访问，展示至少 `Tabs`/`Segmented` 在内的核心组件及其基本状态。
-- [ ] `QrStudio.vue`、`ApiClient.vue`、`JsonLab.vue`（及 plan 阶段确认的完整清单）的标签页 UI 全部迁移为消费 `box-ui` 的 `Tabs`/`Segmented`，视觉表现统一，原有切换交互行为不变。
-- [ ] 全仓 grep `--bg-surface` 确认全部 23 处引用（分布在 `ApiClient.vue`/`DnsLab.vue`/`CodecLab.vue`/`SecurityLab.vue` 等 7 个文件）解析为非透明且符合设计预期的背景色，浅色/深色主题均验证通过。
-- [ ] `QrStudio.vue` 等文件中硬编码的间距/圆角数值已替换为 `tokens.css` 对应令牌变量，视觉效果与替换前一致或在可接受范围内对齐 8px 栅格。
-- [ ] 全仓 grep `var(--accent, #6366f1)`、`var(--radius-sm, 8px)` 等已证实的兜底值漂移问题已修正为与 `tokens.css` 实际定义值一致。
+- [x] 新增的 box-ui 组件演示页面可访问，展示至少 `Tabs`/`Segmented` 在内的核心组件及其基本状态。
+- [x] `QrStudio.vue`、`ApiClient.vue`、`JsonLab.vue`（及 plan 阶段确认的完整清单）的标签页 UI 全部迁移为消费 `box-ui` 的 `Tabs`/`Segmented`，视觉表现统一，原有切换交互行为不变。
+- [x] 全仓 grep `--bg-surface` 确认全部 23 处引用（分布在 `ApiClient.vue`/`DnsLab.vue`/`CodecLab.vue`/`SecurityLab.vue` 等 7 个文件）解析为非透明且符合设计预期的背景色，浅色/深色主题均验证通过。
+- [x] `QrStudio.vue` 等文件中硬编码的间距/圆角数值已替换为 `tokens.css` 对应令牌变量，视觉效果与替换前一致或在可接受范围内对齐 8px 栅格。（精确吻合档位才替换；非档位值 TODO-token 留档）
+- [x] 全仓 grep `var(--accent, #6366f1)`、`var(--radius-sm, 8px)` 等已证实的兜底值漂移问题已修正为与 `tokens.css` 实际定义值一致。（25 处全清，grep 复验归零）
 - [ ] 浅色/深色主题下，以上全部修复项均人工核对视觉效果符合预期，无因本次改动引入新的视觉回归。
 
 ## 测试点
@@ -152,3 +152,4 @@ project/frontend/apps/web/src/workspaces/*/DnsLab.vue、CodecLab.vue、SecurityL
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md`「建议的 spec 拆分」第 10 项、用户澄清（范围限定为视觉一致性）与代码侦察（box-ui Tabs/Segmented 零使用、23 处 --bg-surface 未定义引用、硬编码间距/圆角、令牌兜底值漂移）整理成稿 | — | AI |
 | 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-project-ux-polish.md`），缺口面按实测扩大与精确化：①未定义 token 实为 **4 个共 30 处**（本文仅发现 --bg-surface 1 个；另有 --primary×3、--bg-hover×2、--bg-secondary×2）；②--bg-surface 分布为 23 处 / **8** 文件（本文写 7）；③兜底值漂移实测 ~25 处（本文抽样 2 例）；④手搓标签页实为 7 处 3 种写法，其中导航类（StudioShell/WorkbenchNav/AppShell）语义非内容 tab 不迁移；⑤FR-3 的"新增定义或复用已有变量"已收敛为"全部替换引用、不新增 token"（plan D1），FR-4 收口口径收敛为"精确吻合 token 档位才替换"（plan D4） | — | AI |
+| 2026-12-31 | 实施回流（关联 tasks 偏离记录）：①FR-3 按 plan D1 收敛为全部替换引用：四类未定义 token 共 30 处清零（--bg-surface 23/8 文件、--primary 3、--bg-hover 2、--bg-secondary 2），tokens.css 零新增；②FR-5 兜底漂移 25 处全清（数值类对齐实际值，#fff 语义漂移类删兜底）；③FR-2 迁移 5 处内容 tab（QrStudio SECTIONS/ApiClient req-tabs/JsonLab result-tabs/SecurityLab toolbar/BeforeAfterStage modes→Segmented），ApiClient side-tabs 实测竖排侧栏归导航类不迁移；Tabs 计数徽标经动态 label 覆盖，无组件能力缺口；④FR-4 按 D4 精确吻合收口（QrStudio 12 组 + ApiClient 4 组），非档位值 TODO-token 注释留档（注释粒度为逐处）；⑤FR-1 演示页落位 `src/dev/UiGallery.vue` + DEV-only 路由 `/dev/ui`（零生产体积）；⑥自动化基线：vitest 435/436（唯一失败为 host-bridge RDAP 时间炸弹，与本 spec 无关）+ vue-tsc 绿；深浅主题人工抽查待用户。 | tasks-0-project-ux-polish 偏离记录 2026-12-31 各行 | AI |

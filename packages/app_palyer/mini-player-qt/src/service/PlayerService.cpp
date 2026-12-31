@@ -241,9 +241,18 @@ bool PlayerService::restoreLastSession() {
 }
 
 void PlayerService::loadIntoEngine(const MediaItem& item, bool autoplay, qint64 startMs) {
+    // FR-8：先清掉尚未触发的旧 seek 连接 —— 快速切歌时旧连接若在新曲
+    // LoadedMedia 时触发，会把进度跳到旧曲的续播位（串台）
+    if (m_pendingSeekConn) {
+        disconnect(m_pendingSeekConn);
+        m_pendingSeekConn = QMetaObject::Connection();
+    }
     // 注意：连续失败计数只在这里成功装载（LoadedMedia）时清零，不能在进入时清零，
     // 否则整队文件都不存在时会无限跳歌
     if (!QFileInfo::exists(item.filePath)) {
+        // FR-6：文件不存在分支同样停播并清 source，不留错误态下旧音频继续出声
+        m_player->stop();
+        m_player->setSource(QUrl());
         handlePlaybackError(tr("文件已不存在：%1").arg(item.filePath));
         return;
     }
@@ -264,6 +273,7 @@ void PlayerService::loadIntoEngine(const MediaItem& item, bool autoplay, qint64 
                 disconnect(*conn);
                             }
         });
+        m_pendingSeekConn = *conn;
     }
 
     if (autoplay) m_player->play();

@@ -1,6 +1,9 @@
 // media/core/zip —— 批量结果打包 zip（fflate，本机处理不上传）
 // 自 image-studio/export-zip.ts 迁入（DEV-13 批次二 B2-T1），三族共用（DEV-19）
+// v2.6.0：桌面端经宿主保存对话框落盘，Web 仍走锚点
 import { zip, unzip } from 'fflate'
+import { saveBytes } from 'box-bridge'
+import { desktopInvoke, platform } from '../../platform'
 
 export interface ZipItem {
   outName: string
@@ -39,15 +42,11 @@ export function zipFiles(items: ZipItem[]): Promise<Uint8Array> {
   })
 }
 
-/** 触发浏览器下载 zip */
+/** 触发 zip 下载：桌面端弹系统保存对话框（取消/失败仅 console） */
 export function downloadZip(data: Uint8Array, filename = 'media-results.zip'): void {
-  const blob = new Blob([data.slice().buffer as ArrayBuffer], { type: 'application/zip' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  void saveBytes(platform, filename, 'application/zip', data, desktopInvoke).catch((e) =>
+    console.error('[file.save]', filename, e),
+  )
 }
 
 /** 测试辅助：解开 zip 返回 文件名 → 字节 */

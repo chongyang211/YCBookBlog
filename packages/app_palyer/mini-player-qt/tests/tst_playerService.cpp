@@ -7,6 +7,9 @@
 #include "testDb.h"
 #include <QFile>
 #include <QSignalSpy>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QJsonDocument>
 
 using namespace mp;
 
@@ -85,6 +88,48 @@ private slots:
         QCOMPARE(errSpy.size(), 1);
         QCOMPARE(p.state(), PlaybackState::Error);
         QCOMPARE(p.current().id, QStringLiteral("x"));   // 没有自动跳
+    }
+
+    // FR-6：文件不存在分支必须 stop + 清 source，不留旧内容继续出声
+    void Test_MissingFile_StopsAndClearsEngine() {
+        PlayerService p(&m_repo);
+        p.setAutoSkipOnError(false);
+        const MediaItem a = existing(QStringLiteral("cma"));
+        p.loadQueue({ a }, 0, false);
+        QVERIFY(!p.mediaPlayer()->source().isEmpty());
+
+        QSignalSpy errSpy(&p, &PlayerService::errorOccurred);
+        p.loadQueue({ mk(QStringLiteral("gone")) }, 0, false);
+        QCOMPARE(errSpy.size(), 1);
+        QCOMPARE(p.mediaPlayer()->source(), QUrl());
+        QCOMPARE(p.mediaPlayer()->playbackState(), QMediaPlayer::StoppedState);
+    }
+
+    // FR-8：带断点的挂起 seek 连接在新曲装载前被清理（快速切歌不串台、不崩溃）
+    void Test_RapidSwitch_PendingSeekCleanedOnNextLoad() {
+        PlayerService p(&m_repo);
+        p.setAutoSkipOnError(false);
+        const MediaItem a = existing(QStringLiteral("rsa"));
+        const MediaItem b = existing(QStringLiteral("rsb"));
+        QVERIFY(m_repo.upsertBatch({ a, b }));   // restoreLastSession 经 getById 还原，须先落库
+        m_repo.recordPlay(b.id, 12345);   // 给 b 造一个断点
+
+        // 队列 [a, b]，恢复到 b（带断点 seek → 挂起连接）
+        QJsonArray ids;
+        ids.append(a.id);
+        ids.append(b.id);
+        QJsonObject obj;
+        obj.insert(QStringLiteral("ids"), ids);
+        obj.insert(QStringLiteral("index"), 1);
+        QVERIFY(m_repo.setSetting(QStringLiteral("queue"),
+                QString::fromUtf8(QJsonDocument(obj).toJson())));
+        QVERIFY(p.restoreLastSession());
+        QCOMPARE(p.current().id, b.id);
+
+        // 立刻连切到 a：新装载必须先清理旧 seek 连接
+        p.next(false);
+        QCOMPARE(p.current().id, a.id);
+        QCOMPARE(p.mediaPlayer()->source(), QUrl::fromLocalFile(a.filePath));
     }
 
     void Test_LoadQueue_MissingFile_AutoSkipsThenStops() {

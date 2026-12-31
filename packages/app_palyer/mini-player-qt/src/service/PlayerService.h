@@ -156,6 +156,8 @@ private:
     MediaItem m_current;
     QVector<MediaItem> m_queue;
     qint64 m_lastRecordedAtMs = 0;
+    /** 尚未触发的断点续播 seek 连接（FR-8：新曲装载前必须清理，防串台） */
+    QMetaObject::Connection m_pendingSeekConn;
 };
 
 } // namespace mp

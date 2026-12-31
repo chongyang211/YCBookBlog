@@ -16,6 +16,8 @@ const routes: RouteRecordRaw[] = [
 // DEV-only 基准页（DEV-22）：懒加载，不进入口静态依赖，生产构建不注册
 if (import.meta.env.DEV) {
   routes.splice(4, 0, { path: '/dev/bench', name: 'dev-bench', component: () => import('./dev/MediaBench.vue') })
+  // 组件演示页（spec-0-project-ux-polish FR-1）：box-ui 组件活文档
+  routes.splice(4, 0, { path: '/dev/ui', name: 'dev-ui', component: () => import('./dev/UiGallery.vue') })
 }
 
 export const router = createRouter({

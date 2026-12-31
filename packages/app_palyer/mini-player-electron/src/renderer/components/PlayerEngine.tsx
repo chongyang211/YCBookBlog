@@ -72,6 +72,9 @@ export function PlayerEngine() {
       return;
     }
     if (!current.exists) {
+      // FR-6：文件已失效时清空旧元素（与 !current 分支同款清理，防错误态下旧音频继续出声）
+      el.removeAttribute('src');
+      el.load();
       const { skip } = reportError(`文件已不存在：${current.path}`);
       if (skip) window.setTimeout(() => next(true), 400);
       return;

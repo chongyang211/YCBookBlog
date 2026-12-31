@@ -110,7 +110,7 @@ async function run(): Promise<void> {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   margin: 0;
 }
 .field {
@@ -150,7 +150,7 @@ async function run(): Promise<void> {
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
 }
 .card header {
   display: flex;

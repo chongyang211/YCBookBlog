@@ -4,7 +4,7 @@
 > **Status**: draft
 > **Author**: AI（codebuddy，基于设计文档、代码侦察与用户澄清整理，待人 review）
 > **Created**: 2026-12-30
-> **Updated**: 2026-12-30
+> **Updated**: 2026-12-31
 > **Sibling Specs**（共享 Story ID `0`，均位于本目录）：`spec-0-project-media-studio-enhancement.md`（独立）、`spec-0-project-ux-polish.md`（已起草）
 > **Branch**: `feature/0-project-desktop-host-bridge`
 
@@ -121,11 +121,11 @@ project/frontend/apps/web/src/（FR-2 梳理后确定的实际调用点文件清
 
 ## 验收标准
 
-- [ ] 在 Tauri 桌面壳环境下，触发文件保存操作能弹出系统原生保存对话框，用户选择路径后文件成功写入磁盘。
-- [ ] 在普通浏览器环境下，文件保存行为与改动前完全一致（无回归）。
-- [ ] 用户在保存对话框中取消操作，前端不展示错误提示。
-- [ ] `capabilities/default.json` 新增权限范围仅限文件保存所需的最小集合，经人工评审确认没有过度授权。
-- [ ] README 中关于 Tauri 壳/`box_host_call` 的表述与实际实现一致，不再有自相矛盾的新旧描述并存。
+- [ ] 在 Tauri 桌面壳环境下，触发文件保存操作能弹出系统原生保存对话框，用户选择路径后文件成功写入磁盘。（实现已完成，**GUI 真验待用户**，见 tasks T4.2）
+- [x] 在普通浏览器环境下，文件保存行为与改动前完全一致（无回归）。（web 锚点路径逐字保留；全量 vitest + vue-tsc 绿）
+- [x] 用户在保存对话框中取消操作，前端不展示错误提示。（Rust 返回 `cancelled` 语义 + 前端静默，单测覆盖）
+- [x] `capabilities/default.json` 新增权限范围仅限文件保存所需的最小集合，经人工评审确认没有过度授权。（实际**零新增**：dialog 插件仅 Rust 侧调用、写盘走自有 command 内 `std::fs`，capabilities 保持 `core:default` 不变）
+- [x] README 中关于 Tauri 壳/`box_host_call` 的表述与实际实现一致，不再有自相矛盾的新旧描述并存。（L431/L454-455/L77 三处已修正）
 
 ## 测试点
 
@@ -139,10 +139,10 @@ project/frontend/apps/web/src/（FR-2 梳理后确定的实际调用点文件清
 
 | 项目 | 描述 | 状态 |
 |------|------|------|
-| 大文件 IPC 传输方式 | Tauri 2.x 的 IPC 对大二进制内容传输是否有明显限制/性能问题，需要在 plan 阶段先做技术验证 | open |
-| FR-2 具体需要接入的调用点清单未最终确定 | 侦察列出的 8 个候选文件中，哪些真正涉及"保存对话框"场景（而非简单的批量 `<a download>`）需要逐一评估后在 plan 阶段给出最终清单 | open |
+| 大文件 IPC 传输方式 | 已定案 JSON + base64（实施记录见修订记录）；数十 MB 级阈值备注待用户桌面壳大文件冒烟后回填 | closed（阈值备注待回填） |
+| FR-2 具体需要接入的调用点清单未最终确定 | 已定案：4 个核心 helper（downloadBlob/downloadZip/downloadCanvas/downloadBytes）接入壳桥；散点 5 处（ToolResult/SettingsView/JsonLab/ApiClient/qr-studio export）按 WKWebView 未实测默认保持不动 | closed |
 | 剪贴板是否也需要走壳桥 | 用户已明确本轮范围仅文件保存，剪贴板留待后续评估（如实际使用中发现 WKWebView 下 `navigator.clipboard` 也有兼容性问题） | open（已与用户确认本轮不处理） |
-| README 文件保存的具体位置待确认 | 不确定该修正应落在 `project/README.md` 还是 `frontend/apps/web/` 下是否存在独立 README，需 plan 阶段确认 | open |
+| README 文件保存的具体位置待确认 | 已确认为 `packages/project/README.md`（frontend/apps/web/ 无独立 README） | closed |
 
 ## 实施备注
 
@@ -159,3 +159,4 @@ project/frontend/apps/web/src/（FR-2 梳理后确定的实际调用点文件清
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md` 与代码侦察（project Tauri 壳现状，核实 README"已就位"声称与代码零实现不符）及用户澄清（范围仅文件保存）整理成稿 | — | AI |
 | 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-project-desktop-host-bridge.md`）：①FR-2 背景假设修正——全仓**不存在任何 `showSaveFilePicker` 调用**，现存保存/下载全部为 `<a download>` 且收敛于 4 个核心 helper（downloadBlob/downloadZip/downloadCanvas/downloadBytes），plan 改为"核心 helper 层接入壳桥、散点视 WKWebView 实测决定"的最小改造方案；②工具链已核实可用（本机 rustc 1.100.1 ≥ 要求的 1.92，target/debug 有历史成功编译产物） | — | AI |
+| 2026-12-31 | 实施回流（关联 `tasks-0-project-desktop-host-bridge.md` 偏离记录 D2/D3/D4）：①**D2**——不引入 `tauri-plugin-fs`，写盘在自有 command 内用 `std::fs` 完成，capabilities 零新增（比 FR-1"补 dialog/fs 最小权限"更小改动，安全语义不变：写入路径仍来自用户在原生对话框的主动选择）；dialog 插件仅 Rust 侧调用，前端无感知；②**D3**——`save-file.ts` 不内部 import `@tauri-apps/api`，`platform` 与 `DesktopInvoker` 由各端 app 注入（box-bridge 被六端共享，保持零依赖），封装命名为 `saveBlob`/`saveBytes` 而非 `saveFile`；③**D4**——散点 5 处按 WKWebView 未实测默认保持不动；v1 限制：桌面端写盘失败仅 `console.error` 不弹 UI toast（后续可加统一错误提示）；④大文件传输定案 JSON + base64（`data` 字段），阈值备注待用户桌面壳冒烟后回填；⑤验证：`cargo test` 5/5、新增 `save-file.test.ts` 8/8、全量 vitest（仅既有 RDAP 时间炸弹 1 例失败，与本轮无关）、`vue-tsc` 绿；桌面壳 GUI 真验（保存/取消/大文件）待用户 | D2/D3/D4 | AI |

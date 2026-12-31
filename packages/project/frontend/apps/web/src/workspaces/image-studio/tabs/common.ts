@@ -1,5 +1,8 @@
 // image-studio/tabs/common —— P1 各 tab 公共小工具（DEV-17 批三）
 // 解码到画布（可选长边代理）/ 画布下载
+// v2.6.0：下载经统一保存桥（桌面端宿主对话框，Web 锚点）
+import { saveBlob, saveBytes } from 'box-bridge'
+import { desktopInvoke, platform } from '../../../platform'
 
 interface Loaded {
   canvas: HTMLCanvasElement
@@ -67,26 +70,9 @@ export function canvasToBlob(canvas: HTMLCanvasElement, mime = 'image/png', qual
 
 export async function downloadCanvas(canvas: HTMLCanvasElement, name: string, mime = 'image/png'): Promise<void> {
   const blob = await canvasToBlob(canvas, mime)
-  const url = URL.createObjectURL(blob)
-  try {
-    const a = document.createElement('a')
-    a.href = url
-    a.download = name
-    a.click()
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
+  void saveBlob(platform, name, mime, blob, desktopInvoke).catch((e) => console.error('[file.save]', name, e))
 }
 
 export function downloadBytes(bytes: Uint8Array, name: string, mime: string): void {
-  const blob = new Blob([bytes as BlobPart], { type: mime })
-  const url = URL.createObjectURL(blob)
-  try {
-    const a = document.createElement('a')
-    a.href = url
-    a.download = name
-    a.click()
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
+  void saveBytes(platform, name, mime, bytes, desktopInvoke).catch((e) => console.error('[file.save]', name, e))
 }

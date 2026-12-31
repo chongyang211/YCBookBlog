@@ -42,14 +42,14 @@ const visible = computed(() => Boolean(current.value && latest.value))
 <style scoped>
 .strip {
   display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2);
-  font-size: 12px; padding: 6px 10px; border-radius: var(--radius-sm, 8px);
+  font-size: 12px; padding: 6px 10px; border-radius: var(--radius-sm, 6px);
   background: var(--surface-2);
 }
 .cell { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .k { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .metrics { color: var(--text-muted); }
 .arrow { color: var(--text-muted); }
-.delta { font-weight: 600; color: var(--success-text, #16a34a); }
-.delta.up { color: var(--danger-text, #dc2626); }
+.delta { font-weight: 600; color: var(--success-text, #067647); }
+.delta.up { color: var(--danger-text, #b42318); }
 .note { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

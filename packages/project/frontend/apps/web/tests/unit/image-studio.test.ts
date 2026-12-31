@@ -69,7 +69,7 @@ describe('image-studio engine', () => {
     const manifest = { categories: [], modules: [] } as unknown as BoxManifest
     const merged = registerHostModules(manifest, [...mediaModules, ...audioModules])
     const media = merged.modules.filter((m) => m.category === 'media')
-    expect(media.length).toBe(30)
+    expect(media.length).toBe(31)
     // 工具条目全部 ui.hidden（分类页不铺卡片，命令面板可搜、/t/<id> 直达）
     for (const m of media.filter((x) => x.id.startsWith('media.image.') && x.id !== 'media.image.studio')) {
       expect(m.impl).toBe('host')
@@ -95,6 +95,7 @@ describe('image-studio engine', () => {
       'media.image.favicon',
       'media.image.collage',
       'media.image.split',
+      'media.image.grid-collage',
       'media.image.svg',
       'media.image.frames',
       'media.image.animate',

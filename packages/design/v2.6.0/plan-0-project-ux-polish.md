@@ -102,10 +102,10 @@ apps/web/src/dev/UiGallery.vue + router.ts DEV-only 路由 /dev/ui
 
 ## 待确认项
 
-- [ ] Phase 0 两项决策请确认（token 替换映射 / Tab 统一外观变化接受度）。
-- [ ] ApiClient `side-tabs` 的布局归属（Phase 0 步骤 3 实施时定）。
-- [ ] Tabs/Segmented 行为冒烟单测是否纳入（可选增强）。
-- [ ] spec 回流：①`--bg-surface` 实为 23 处 / **8** 文件（spec 写 7）；②未定义 token 实为 4 个共 30 处（spec 仅发现 1 个）；③兜底值漂移实测 ~25 处（spec 抽样 2 例）；④`Tabs`/`Segmented` 零使用但 API 无 slot/size 变体的能力边界——均已按实测更新到本 plan，spec 措辞待修订记录同步。
+- [ ] Phase 0 两项决策：token 替换映射已按建议落地并复验归零；Tab 统一外观变化（QrStudio pill→下划线、ApiClient→强调色下划线）已实施，**接受度待用户验收**（/#dev/ui 演示页可预览统一后效果）。
+- [x] ApiClient `side-tabs` 布局归属：实测竖排侧栏切换器 → 归导航类不迁移（激活色已随 Phase 1 统一 --accent）。
+- [ ] Tabs/Segmented 行为冒烟单测（可选增强）未新增：组件行为已被 media-workbench 14 用例业务级覆盖，是否补独立冒烟待用户确认。
+- [x] spec 回流：缺口实测数据与实施结论已全部回流 spec 修订记录（2026-12-31 行）。
 
 ## 预估复杂度
 

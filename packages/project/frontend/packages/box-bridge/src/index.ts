@@ -11,6 +11,8 @@ export const BOX_ABI_VERSION = 1
 export * from './manifest'
 // 宿主能力桥（DEV-10）：HostBridge 契约 + Web 实现 + 宿主模块合并
 export * from './host-bridge'
+// 统一保存桥（v2.6.0）：桌面端 box_host_call('file.save') / Web 锚点
+export * from './save-file'
 import type { BoxManifest } from './manifest'
 
 // ---- emscripten 实例（MODULARIZE=1 + EXPORT_ES6=1，导出名 BoxCore） ----

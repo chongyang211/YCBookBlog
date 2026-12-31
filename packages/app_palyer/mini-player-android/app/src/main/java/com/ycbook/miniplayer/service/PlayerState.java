@@ -1,6 +1,8 @@
 // service/PlayerState.java —— 五端共享的状态九元组（对照架构篇 §1.4 / 文档 §04.1）
 package com.ycbook.miniplayer.service;
 
+import androidx.annotation.Nullable;
+
 import com.ycbook.miniplayer.data.MediaItem;
 
 /**
@@ -22,10 +24,20 @@ public class PlayerState {
     public final PlayMode playMode;
     public final long loopA;                    // A-B 循环，-1 = 未开启
     public final long loopB;
+    @Nullable
+    public final String errorMessage;           // 播放出错文案（对照 Web lastError / Qt errorMessage），null = 无错
 
     public PlayerState(State state, MediaItem currentMedia, long positionMs,
                        long durationMs, float speed, float volume, boolean muted,
                        PlayMode playMode, long loopA, long loopB) {
+        this(state, currentMedia, positionMs, durationMs, speed, volume, muted,
+                playMode, loopA, loopB, null);
+    }
+
+    public PlayerState(State state, MediaItem currentMedia, long positionMs,
+                       long durationMs, float speed, float volume, boolean muted,
+                       PlayMode playMode, long loopA, long loopB,
+                       @Nullable String errorMessage) {
         this.state = state;
         this.currentMedia = currentMedia;
         this.positionMs = positionMs;
@@ -36,6 +48,7 @@ public class PlayerState {
         this.playMode = playMode;
         this.loopA = loopA;
         this.loopB = loopB;
+        this.errorMessage = errorMessage;
     }
 
     public static PlayerState idle() {

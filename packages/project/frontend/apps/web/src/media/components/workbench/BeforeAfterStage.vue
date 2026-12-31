@@ -2,6 +2,7 @@
 // BeforeAfterStage —— 原/后对比组件（DEV-23）
 // 三模式：slider（分割滑块）/ side（并排）/ hold（按住看原图）；无 afterSrc 时退化为单图预览
 import { computed, ref } from 'vue'
+import { Segmented } from 'box-ui'
 
 const props = defineProps<{
   beforeSrc: string
@@ -12,6 +13,16 @@ const props = defineProps<{
 
 type Mode = 'slider' | 'side' | 'hold'
 const mode = ref<Mode>('slider')
+/** box-ui Segmented 的 items 与 v-model 桥（视觉统一：spec-0-project-ux-polish FR-2） */
+const modeItems: Array<{ value: string; label: string }> = [
+  { value: 'slider', label: '滑块' },
+  { value: 'side', label: '并排' },
+  { value: 'hold', label: '按住对比' },
+]
+const modeModel = computed({
+  get: () => mode.value as string,
+  set: (v: string) => { mode.value = v as Mode },
+})
 const split = ref(50)
 const holding = ref(false)
 
@@ -24,19 +35,7 @@ function onPointerState(down: boolean): void {
 
 <template>
   <div class="ba" :class="{ comparing: canCompare }">
-    <div v-if="canCompare" class="modes" role="tablist" aria-label="对比模式">
-      <button
-        v-for="m in (['slider', 'side', 'hold'] as const)"
-        :key="m"
-        type="button"
-        class="mode"
-        :class="{ active: mode === m }"
-        :aria-pressed="mode === m"
-        @click="mode = m"
-      >
-        {{ m === 'slider' ? '滑块' : m === 'side' ? '并排' : '按住对比' }}
-      </button>
-    </div>
+    <Segmented v-if="canCompare" v-model="modeModel" :items="modeItems" />
 
     <!-- 滑块模式 -->
     <div v-if="canCompare && mode === 'slider'" class="slider-wrap">
@@ -82,12 +81,6 @@ function onPointerState(down: boolean): void {
 
 <style scoped>
 .ba { display: flex; flex-direction: column; gap: var(--space-2); align-items: center; width: 100%; }
-.modes { display: flex; gap: var(--space-1); }
-.mode {
-  font-size: 12px; padding: 3px 10px; border-radius: 999px; cursor: pointer;
-  border: 1px solid var(--border, #e5e7eb); background: transparent; color: var(--text);
-}
-.mode.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 .slider-wrap, .hold { position: relative; max-width: 100%; }
 .layer { max-width: 100%; max-height: 420px; object-fit: contain; display: block; }
 .clip { position: absolute; inset: 0 auto 0 0; overflow: hidden; }

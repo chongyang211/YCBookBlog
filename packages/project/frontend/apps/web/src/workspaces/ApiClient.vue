@@ -2,7 +2,7 @@
 // 接口调试工作台（DEV-11 F3）：左集合/历史/环境 │ 中请求构建 │ 右响应
 // 合规口径：仅限自有或已获授权的目标；浏览器受 CORS 限制，桌面端能力另行提供
 import { computed, reactive, ref } from 'vue'
-import { Button, EmptyState, ErrorPanel, Input, StatusBadge } from 'box-ui'
+import { Button, EmptyState, ErrorPanel, Input, StatusBadge, Tabs } from 'box-ui'
 import { hostInvoke } from '../host/registry'
 import { getBox } from '../box/loader'
 import HttpResponseRenderer from '../registry/renderers/HttpResponseRenderer.vue'
@@ -58,7 +58,14 @@ const defaultForm = (): ApiRequestForm => ({
 })
 
 const form = reactive<ApiRequestForm>(defaultForm())
-const requestTab = ref<'params' | 'headers' | 'auth' | 'body'>('params')
+const requestTab = ref<string>('params')
+/** box-ui Tabs 的 items（计数徽标走动态 label；视觉统一：spec-0-project-ux-polish FR-2） */
+const reqItems = computed(() => [
+  { value: 'params', label: `Query（${form.query.length}）` },
+  { value: 'headers', label: `Headers（${form.headers.length}）` },
+  { value: 'auth', label: 'Auth' },
+  { value: 'body', label: 'Body' },
+])
 const sideTab = ref<'collections' | 'history' | 'envs'>('history')
 
 const busy = ref(false)
@@ -389,12 +396,7 @@ function fmtTime(ts: number): string {
           </Button>
         </div>
 
-        <div class="req-tabs">
-          <button :class="{ on: requestTab === 'params' }" @click="requestTab = 'params'">Query（{{ form.query.length }}）</button>
-          <button :class="{ on: requestTab === 'headers' }" @click="requestTab = 'headers'">Headers（{{ form.headers.length }}）</button>
-          <button :class="{ on: requestTab === 'auth' }" @click="requestTab = 'auth'">Auth</button>
-          <button :class="{ on: requestTab === 'body' }" @click="requestTab = 'body'">Body</button>
-        </div>
+        <Tabs v-model="requestTab" :items="reqItems" />
 
         <div v-if="requestTab === 'params'" class="kv-table">
           <div v-for="(r, i) in form.query" :key="i" class="kv-row">
@@ -508,7 +510,7 @@ function fmtTime(ts: number): string {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   margin: 0;
 }
 .muted {
@@ -533,7 +535,7 @@ function fmtTime(ts: number): string {
 .side {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   min-height: 320px;
@@ -554,7 +556,7 @@ function fmtTime(ts: number): string {
 }
 .side-tabs button.on {
   color: var(--text);
-  border-bottom-color: var(--primary, var(--text));
+  border-bottom-color: var(--accent);
   font-weight: 500;
 }
 .side-body {
@@ -571,7 +573,7 @@ function fmtTime(ts: number): string {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 2px; /* TODO-token: 2px 非档位值，按 D4 保留 */
 }
 .list ul {
   list-style: none;
@@ -583,7 +585,7 @@ function fmtTime(ts: number): string {
   align-items: center;
   gap: var(--space-1);
   width: 100%;
-  padding: 4px 6px;
+  padding: 4px 6px; /* TODO-token: 6px 非档位值，按 D4 保留 */
   font-size: 12px;
   border: none;
   background: none;
@@ -593,7 +595,7 @@ function fmtTime(ts: number): string {
   border-radius: var(--radius-sm);
 }
 .item:hover {
-  background: var(--bg-hover, rgba(0, 0, 0, 0.05));
+  background: var(--surface-2);
 }
 .method {
   font-size: 11px;
@@ -626,27 +628,27 @@ function fmtTime(ts: number): string {
 }
 .mini-btn {
   font-size: 11px;
-  padding: 2px 8px;
+  padding: 2px 8px; /* TODO-token: 2px 非档位值，按 D4 保留 */
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   color: var(--text);
   cursor: pointer;
   flex-shrink: 0;
 }
 .mini-btn.on {
-  border-color: var(--primary, var(--text));
+  border-color: var(--accent);
   font-weight: 500;
 }
 .mini-btn:hover {
-  background: var(--bg-hover, rgba(0, 0, 0, 0.05));
+  background: var(--surface-2);
 }
 .mini-select {
   font-size: 12px;
-  padding: 4px 6px;
+  padding: 4px 6px; /* TODO-token: 6px 非档位值，按 D4 保留 */
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   color: var(--text);
 }
 .save-box {
@@ -687,25 +689,6 @@ function fmtTime(ts: number): string {
 .url-input {
   flex: 1;
 }
-.req-tabs {
-  display: flex;
-  gap: var(--space-1);
-  border-bottom: 1px solid var(--border);
-}
-.req-tabs button {
-  padding: var(--space-2) var(--space-3);
-  font-size: 12px;
-  border: none;
-  background: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-}
-.req-tabs button.on {
-  color: var(--text);
-  border-bottom-color: var(--primary, var(--text));
-  font-weight: 500;
-}
 .kv-table {
   display: flex;
   flex-direction: column;
@@ -719,10 +702,10 @@ function fmtTime(ts: number): string {
 .kv-row .cell {
   flex: 1;
   font-size: 12px;
-  padding: 4px 8px;
+  padding: var(--space-1) var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   color: var(--text);
   min-width: 0;
 }
@@ -754,7 +737,7 @@ function fmtTime(ts: number): string {
   padding: var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   color: var(--text);
   font-size: 12px;
   resize: vertical;
@@ -771,7 +754,7 @@ function fmtTime(ts: number): string {
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
   font-size: 12px;
   white-space: pre-wrap;
   word-break: break-all;
@@ -797,6 +780,6 @@ function fmtTime(ts: number): string {
   word-break: break-all;
 }
 .warn {
-  color: var(--warning, #b8860b);
+  color: var(--warning, #f79009);
 }
 </style>

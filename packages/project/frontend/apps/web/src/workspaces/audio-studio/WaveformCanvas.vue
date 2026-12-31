@@ -176,7 +176,7 @@ watch(() => [props.peaks, props.selection, props.playhead, props.duration], () =
   display: block;
   cursor: crosshair;
   background: var(--surface-2);
-  border-radius: var(--radius-sm, 8px);
+  border-radius: var(--radius-sm, 6px);
   outline: none;
 }
 .wave:focus-visible {

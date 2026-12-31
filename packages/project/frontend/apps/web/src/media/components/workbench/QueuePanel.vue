@@ -79,9 +79,9 @@ const summary = computed(() => {
 .status { flex: none; font-size: 11px; padding: 0 8px; border-radius: 999px; }
 .status[data-status='pending'] { color: var(--text-muted); }
 .status[data-status='running'] { color: var(--accent); }
-.status[data-status='done'] { color: var(--success-text, #16a34a); }
-.status[data-status='failed'] { color: var(--danger-text, #dc2626); }
+.status[data-status='done'] { color: var(--success-text, #067647); }
+.status[data-status='failed'] { color: var(--danger-text, #b42318); }
 .status[data-status='cancelled'] { color: var(--text-muted); }
-.msg { color: var(--danger-text, #dc2626); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40%; }
+.msg { color: var(--danger-text, #b42318); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40%; }
 .retry { flex: none; font-size: 11px; padding: 2px 10px; cursor: pointer; }
 </style>

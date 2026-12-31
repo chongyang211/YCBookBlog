@@ -137,7 +137,7 @@ const queueItems = computed<QueueItem[]>(() =>
 .topbar {
   grid-column: 1 / -1;
   display: flex; align-items: center; gap: var(--space-3);
-  padding-bottom: var(--space-2); border-bottom: 1px solid var(--border, #e5e7eb);
+  padding-bottom: var(--space-2); border-bottom: 1px solid var(--border, #e4e7ec);
 }
 .caption { color: var(--text-muted); font-size: 11px; margin-right: auto; }
 .tool-name { font-size: 14px; font-weight: 600; margin-right: auto; }

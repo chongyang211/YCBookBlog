@@ -123,7 +123,7 @@ async function onImportFile(ev: Event): Promise<void> {
 </template>
 
 <style scoped>
-.preset { display: flex; flex-direction: column; gap: var(--space-2); border: 1px dashed var(--border); border-radius: var(--radius-sm, 8px); padding: var(--space-2) var(--space-3); }
+.preset { display: flex; flex-direction: column; gap: var(--space-2); border: 1px dashed var(--border); border-radius: var(--radius-sm, 6px); padding: var(--space-2) var(--space-3); }
 .row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .muted { color: var(--text-muted); font-size: 12px; margin: 0; }
 .custom { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1); }

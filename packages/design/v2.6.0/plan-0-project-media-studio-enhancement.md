@@ -88,9 +88,10 @@ tests/unit/media-studio-shell.test.ts                                # 新工具
 
 ## 待确认项
 
-- [ ] 不足 9 张的"留白+背景色"默认策略请评审确认（spec [TBD]）。
-- [ ] gridCollage 格子边长策略（统一目标尺寸 vs 最小图自适应）实施时二选一，倾向"统一目标尺寸=输入分辨率中位数"，预览直观。
-- [ ] spec 回流：spec 数据结构章节路径前缀按本 plan 更正为 `frontend/apps/web/...`；风险项"roundedClip 可否复用"resolved。
+- [ ] 不足 9 张的"留白+背景色"默认策略请评审确认（spec [TBD]）——已按此策略落地，待拍板。
+- [x] gridCollage 格子边长策略：已落地"统一目标尺寸=输入裁方尺寸中位数"（plan 倾向方案），待评审确认。
+- [x] spec 回流：数据结构路径前缀已按本 plan 更正；"roundedClip 可否复用"resolved（已直接复用）。
+- [x] spec 回流：gap/border 语义与上限校验取向（每块外扩补白 / 加边不裁内容 / 单块尺寸上限）已回流 spec 修订记录。
 
 ## 预估复杂度
 

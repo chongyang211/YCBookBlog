@@ -11,3 +11,9 @@ export function detectPlatform(): BoxPlatform {
 }
 
 export const platform = detectPlatform()
+
+/** 桌面端宿主命令调用（懒加载 @tauri-apps/api/core；仅 desktop 平台会被调用） */
+export async function desktopInvoke(cmd: string, args: Record<string, unknown>): Promise<unknown> {
+  const { invoke } = await import('@tauri-apps/api/core')
+  return invoke(cmd, args)
+}

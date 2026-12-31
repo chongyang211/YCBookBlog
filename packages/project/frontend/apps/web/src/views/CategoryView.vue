@@ -106,7 +106,7 @@ const groups = computed(() => {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--surface);
 }
 .group {
   margin-top: var(--space-4);

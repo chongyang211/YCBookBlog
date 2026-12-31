@@ -132,10 +132,10 @@ D4. `tst_playerService.cpp` 补回归用例 + `ctest` 全绿。
 
 ## 待确认项
 
-- [ ] media3-session minSdk 24 兼容（A0）与真机/模拟器环境。
-- [ ] Qt D3（失败计数修复）是否纳入本轮（低危可选项）。
-- [ ] Web/Electron 未处理 Promise rejection（B4/B5/C4）维持本轮不做（spec 风险项已登记），如需纳入请指示。
-- [ ] spec 回流：Android `REPEAT_ONE` 手动切歌语义分叉为新发现（三端均为"仅自动 advance 时停留"），按 D2 修正属轻微行为变化，需评审知悉。
+- [x] media3-session minSdk 24 兼容（A0）：`testDebugUnitTest`/`assembleDebug` manifest merger 实测通过（库 minSdk ≤ 24，Media3 官方下限 API 21）；真机运行时点验另登记（本机无可 Android 设备与模拟器，A5 待用户）。
+- [ ] Qt D3（失败计数修复）是否纳入本轮（低危可选项）——维持待用户拍板。
+- [x] Web/Electron 未处理 Promise rejection（B4/B5/C4）维持本轮不做（spec 风险项已登记），用户未指示纳入。
+- [x] spec 回流：Android `REPEAT_ONE` 手动切歌语义分叉已按 D2 统一并回流 spec 修订记录；实施中另发现第二处分叉（SHUFFLE 下 `previous()` 随机跳 → 按契约统一为顺序回退）一并回流，需评审知悉。
 
 ## 预估复杂度
 

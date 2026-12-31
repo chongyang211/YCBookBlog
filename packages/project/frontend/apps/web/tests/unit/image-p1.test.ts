@@ -23,7 +23,12 @@ import {
   collageLayout,
   COLLAGE_MAX_PIXELS,
 } from '../../src/workspaces/image-studio/engine/collage'
-import { checkSplitCap, splitCellName, splitGrid, SPLIT_MAX_CELLS } from '../../src/workspaces/image-studio/engine/split'
+import { checkSplitCap, isSplitDecorateNeutral, splitCellName, splitGrid, splitTileGeometry, SPLIT_MAX_CELLS } from '../../src/workspaces/image-studio/engine/split'
+import {
+  centerCropRect,
+  checkGridCollageCap,
+  gridCollageLayout,
+} from '../../src/workspaces/image-studio/engine/gridCollage'
 import {
   extractPalette,
   pickColorAt,
@@ -238,6 +243,100 @@ describe('image-studio P1 split', () => {
     expect(() => splitGrid(100, 100, 0, 2, 0, 'a')).toThrow(/正整数/)
     expect(checkSplitCap(11, 10, 100, 100)).toMatch(/超过上限/)
     expect(checkSplitCap(2, 2, 100, 100)).toBeNull()
+  })
+})
+
+describe('image-studio split 装饰扩展（FR-2/3/4）', () => {
+  it('默认零参回归：不传/传空 options 时几何与现状逐字段一致', () => {
+    const legacy = splitGrid(100, 90, 2, 3, 5, 'p')
+    const withEmpty = splitGrid(100, 90, 2, 3, 5, 'p', {})
+    expect(withEmpty).toEqual(legacy)
+    for (const c of withEmpty) {
+      const g = splitTileGeometry(c.width, c.height)
+      expect(g).toEqual({ tileW: c.width, tileH: c.height, pad: 0, border: 0, radius: 0 })
+    }
+    expect(isSplitDecorateNeutral(undefined)).toBe(true)
+    expect(isSplitDecorateNeutral({})).toBe(true)
+    expect(isSplitDecorateNeutral({ gap: 1 })).toBe(false)
+  })
+
+  it('gap 外扩：单侧 ⌈gap/2⌉，拼回时块间 = gap', () => {
+    expect(splitTileGeometry(50, 30, { gap: 10 })).toEqual({ tileW: 60, tileH: 40, pad: 5, border: 0, radius: 0 })
+    // 奇数 gap：向上取整保证块间 ≥ gap
+    expect(splitTileGeometry(50, 30, { gap: 7 }).pad).toBe(4)
+  })
+
+  it('border 加在内容四周；gap/border 组合', () => {
+    expect(splitTileGeometry(50, 30, { border: 3, borderColor: '#f00' })).toEqual({
+      tileW: 56, tileH: 36, pad: 0, border: 3, radius: 0,
+    })
+    expect(splitTileGeometry(50, 30, { gap: 10, border: 2 })).toEqual({
+      tileW: 64, tileH: 44, pad: 5, border: 2, radius: 0,
+    })
+  })
+
+  it('borderRadius 钳制到块短边一半', () => {
+    expect(splitTileGeometry(50, 30, { borderRadius: 99 }).radius).toBe(15)
+    expect(splitTileGeometry(50, 30, { borderRadius: 8 })).toEqual({
+      tileW: 50, tileH: 30, pad: 0, border: 0, radius: 8,
+    })
+  })
+
+  it('参数过大拒绝', () => {
+    expect(() => splitTileGeometry(50, 30, { gap: SPLIT_MAX_CELLS * 1000 })).toThrow(/超过尺寸上限/)
+  })
+})
+
+describe('image-studio gridCollage（FR-1）', () => {
+  it('centerCropRect 居中裁方', () => {
+    expect(centerCropRect(400, 200)).toEqual({ x: 100, y: 0, size: 200 })
+    expect(centerCropRect(200, 400)).toEqual({ x: 0, y: 100, size: 200 })
+    expect(centerCropRect(300, 300)).toEqual({ x: 0, y: 0, size: 300 })
+  })
+
+  it('9 张等尺寸：3×3 网格顺序填充', () => {
+    const sizes = Array.from({ length: 9 }, () => ({ width: 200, height: 200 }))
+    const l = gridCollageLayout(sizes, 3, 3, 10)
+    expect(l.cellSize).toBe(200)
+    expect(l.width).toBe(620)
+    expect(l.height).toBe(620)
+    expect(l.placements.length).toBe(9)
+    expect(l.placements[0]).toMatchObject({ index: 0, x: 0, y: 0, size: 200 })
+    expect(l.placements[4]).toMatchObject({ index: 4, x: 210, y: 210 })
+    expect(l.placements[8]).toMatchObject({ index: 8, x: 420, y: 420 })
+  })
+
+  it('不足 9 张：其余格留白；混排尺寸取中位数', () => {
+    const sizes = [
+      { width: 100, height: 100 },
+      { width: 400, height: 200 },
+      { width: 300, height: 600 },
+    ]
+    const l = gridCollageLayout(sizes, 3, 3, 0)
+    // 裁方边长：100 / 200 / 300 → 中位数 200
+    expect(l.cellSize).toBe(200)
+    expect(l.width).toBe(600)
+    expect(l.placements.length).toBe(3)
+    expect(l.placements[1].crop).toEqual({ x: 100, y: 0, size: 200 })
+    // 2×2 只装 3 张同样成立
+    const l2 = gridCollageLayout(sizes, 2, 2, 0)
+    expect(l2.placements.length).toBe(3)
+    expect(l2.width).toBe(400)
+  })
+
+  it('超额输入只取前 cols*rows 张；上限与非法输入', () => {
+    const sizes = Array.from({ length: 20 }, (_, i) => ({ width: 100 + i, height: 100 + i }))
+    const l = gridCollageLayout(sizes, 3, 3)
+    expect(l.placements.length).toBe(9)
+    expect(l.placements[8].index).toBe(8)
+    expect(() => gridCollageLayout(sizes, 11, 10)).toThrow(/超过上限/)
+    expect(() => gridCollageLayout(sizes, 0, 3)).toThrow(/正整数/)
+    expect(() => gridCollageLayout([{ width: 0, height: 100 }], 2, 2)).toThrow(/尺寸无效/)
+  })
+
+  it('checkGridCollageCap 沿用 8000 万口径', () => {
+    expect(() => checkGridCollageCap(10000, 9000)).toThrow(/超过总像素上限/)
+    expect(checkGridCollageCap(8000, 8000)).toBeUndefined()
   })
 })
 

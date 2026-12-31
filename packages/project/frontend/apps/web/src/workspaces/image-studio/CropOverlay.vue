@@ -192,7 +192,7 @@ const handles = ['nw', 'ne', 'sw', 'se'] as const
   width: 10px;
   height: 10px;
   background: var(--accent);
-  border: 1px solid var(--surface, #fff);
+  border: 1px solid var(--surface);
   border-radius: 2px;
   padding: 0;
   cursor: pointer;

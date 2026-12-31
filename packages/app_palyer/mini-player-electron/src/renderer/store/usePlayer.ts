@@ -4,6 +4,7 @@
 import { create } from 'zustand';
 import type { LrcLine, LoopMode, MediaItem, PlaybackState, SubtitleCue } from '@shared/types';
 import { indexOfId, moved, pickAfterRemove, pickNextIndex, pickPrevIndex } from '@shared/queueLogic';
+import { engine } from './engineBridge';
 
 const MAX_ERROR_STREAK = 50;
 
@@ -90,7 +91,12 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
 
   prev: () => {
     const { queue, currentId, positionMs } = get();
-    if (positionMs > 3000) { get().setPosition(0); return; }
+    if (positionMs > 3000) {
+      // FR-7：真实 seek(0) —— 只 setPosition 会被下一次 timeupdate 覆盖回去
+      get().setPosition(0);
+      engine.seek(0);
+      return;
+    }
     const idx = indexOfId(queue, currentId);
     const n = pickPrevIndex(queue.length, idx);
     if (n < 0) return;

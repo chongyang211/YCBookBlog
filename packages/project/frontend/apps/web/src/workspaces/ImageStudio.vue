@@ -558,7 +558,7 @@ const hasGps = computed(() => Boolean(meta.value?.exif?.gps?.present))
   gap: var(--space-2);
   min-height: 240px;
   background: var(--surface-2);
-  border-radius: var(--radius-sm, 8px);
+  border-radius: var(--radius-sm, 6px);
   padding: var(--space-3);
 }
 .preview img {

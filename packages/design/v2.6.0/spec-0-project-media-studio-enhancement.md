@@ -4,7 +4,7 @@
 > **Status**: draft
 > **Author**: AI（codebuddy，基于设计文档与代码侦察整理，待人 review）
 > **Created**: 2026-12-30
-> **Updated**: 2026-12-30
+> **Updated**: 2026-12-31
 > **Sibling Specs**（共享 Story ID `0`，均位于本目录）：`spec-0-project-ux-polish.md`（已起草，建议在本 spec 之后或并行）、`spec-0-project-desktop-host-bridge.md`（独立）
 > **Branch**: `feature/0-project-media-studio-enhancement`
 
@@ -124,13 +124,13 @@ project/frontend/apps/web/src/workspaces/image-studio/tools.ts                # 
 
 ## 验收标准
 
-- [ ] 图片工坊新增"九宫格拼图"工具，上传 9 张图片可合成并下载一张 3×3 网格大图。
-- [ ] 九宫格拼图在上传图片不足 9 张时，按评审确认的策略处理（留白/禁止提交等），不崩溃不报错。
-- [ ] 切图新增 gap 参数，设置后输出结果块间可见留白，默认值 0 时与改动前输出完全一致（像素级对比或哈希对比）。
-- [ ] 切图新增 border 参数，设置后每块结果有指定宽度/颜色边框，默认值 0 时与改动前一致。
-- [ ] 切图新增 borderRadius 参数，设置后每块结果四角圆角，默认值 0 时与改动前一致。
-- [ ] 切图预览区每格显示编号，编号与输出文件名的"行_列"对应一致。
-- [ ] 新增纯函数逻辑（`gridCollage.ts`、`splitGrid` 扩展部分）均有单元测试覆盖，测试文件归入 `tests/unit/`。
+- [x] 图片工坊新增"九宫格拼图"工具，上传 9 张图片可合成并下载一张 3×3 网格大图。（`media.image.grid-collage` 已注册；9 图布局有单测，合成/下载走 emitResults 既有链路）
+- [x] 九宫格拼图在上传图片不足 9 张时，按评审确认的策略处理（留白/禁止提交等），不崩溃不报错。（落地"留白+可配置底色"策略，3 图/超额用例绿；策略本身待评审确认）
+- [x] 切图新增 gap 参数，设置后输出结果块间可见留白，默认值 0 时与改动前输出完全一致（像素级对比或哈希对比）。（语义=每块外扩 ⌈gap/2⌉ 补白；默认零参走原始直切路径，默认回归用例逐字段断言绿）
+- [x] 切图新增 border 参数，设置后每块结果有指定宽度/颜色边框，默认值 0 时与改动前一致。
+- [x] 切图新增 borderRadius 参数，设置后每块结果四角圆角，默认值 0 时与改动前一致。（钳制到块短边一半）
+- [x] 切图预览区每格显示编号，编号与输出文件名的"行_列"对应一致。（drawGrid 用 splitGrid 真实边界 + 底块描边编号）
+- [x] 新增纯函数逻辑（`gridCollage.ts`、`splitGrid` 扩展部分）均有单元测试覆盖，测试文件归入 `tests/unit/`。（image-p1.test.ts 新增 11 用例，40/40 绿）
 
 ## 测试点
 
@@ -163,3 +163,4 @@ project/frontend/apps/web/src/workspaces/image-studio/tools.ts                # 
 |------|--------|---------------------|--------|
 | 2026-12-30 | 初始版本：基于 `design-0-ycbookblog-platform-upgrade.md` 决策点 5 与代码侦察（project 图片工坊现状，核实九宫格拼图玩法不存在、切图四项能力缺失属实）整理成稿 | — | AI |
 | 2026-12-30 | plan 阶段侦察回流（关联 `plan-0-project-media-studio-enhancement.md`）：①路径前缀更正——实际为 `frontend/apps/web/src/workspaces/image-studio/`（本文"数据结构"章节 `project/frontend/...` 前缀有偏差）；②风险项"roundedClip 可否复用"resolved（`collage.ts:67-76` 已是独立导出纯函数，直接复用）；③新增事实：切图预览 `drawGrid()` 现用近似坐标画线（未用 splitGrid 真实边界），plan 已列入顺手修复 | — | AI |
+| 2026-12-31 | 实施回流（关联 tasks 偏离记录）：①gap 语义落地为"每块外扩 ⌈gap/2⌉ 补白"（输出为逐块 PNG，拼回网格时块间正好 gap 缝隙）；border 加在内容四周不裁内容，故"组合导致内容为负"场景不存在，上限校验改为单块输出尺寸超限拒绝（FR-2/3 语义注记）。②SplitCell 接口未扩展（现有 toEqual 精确断言），装饰几何走新增纯函数 `splitTileGeometry`/`isSplitDecorateNeutral`（数据结构章节相应补充）。③九宫格拼图落地为独立工具项（FR-1 建议采纳）：不足格"留白+可配置底色"、超额取前 N 并提示、统一边长=输入裁方尺寸中位数（plan 倾向方案，待评审确认）、预览为生成后预览（与拼图长图一致）。④自动化基线：image-p1 40/40（含默认零参回归硬红线）、全量 435/436（唯一失败为 host-bridge RDAP 时间炸弹，与本 spec 无关）、vue-tsc 绿。 | tasks-0-project-media-studio-enhancement 偏离记录 2026-12-31 各行 | AI |

@@ -107,7 +107,7 @@ function toggleGroup(slot: string): void {
 <style scoped>
 .wb-nav { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .wb-caption { color: var(--text-muted); font-size: 11px; margin: 0 0 2px; }
-.recent { display: flex; flex-direction: column; gap: 2px; padding-bottom: var(--space-2); border-bottom: 1px solid var(--border, #e5e7eb); }
+.recent { display: flex; flex-direction: column; gap: 2px; padding-bottom: var(--space-2); border-bottom: 1px solid var(--border, #e4e7ec); }
 .group { display: flex; flex-direction: column; gap: 2px; }
 .group-title {
   display: flex; align-items: center; justify-content: space-between;

@@ -35,7 +35,7 @@ const emit = defineEmits<{ cancel: [] }>()
   gap: var(--space-2);
   min-height: 240px;
   background: var(--surface-2);
-  border-radius: var(--radius-sm, 8px);
+  border-radius: var(--radius-sm, 6px);
   padding: var(--space-3);
 }
 .toolbar { display: flex; gap: var(--space-2); align-items: center; }
@@ -45,7 +45,7 @@ const emit = defineEmits<{ cancel: [] }>()
 .overlay {
   position: absolute; inset: 0; z-index: 2;
   display: flex; align-items: center; justify-content: center;
-  background: color-mix(in srgb, var(--surface-2, #fff) 72%, transparent);
+  background: color-mix(in srgb, var(--surface-2) 72%, transparent);
   border-radius: inherit;
 }
 .overlay-card { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }

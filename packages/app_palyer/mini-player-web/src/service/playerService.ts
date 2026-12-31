@@ -83,10 +83,36 @@ export const usePlayerStore = defineStore('player', () => {
   const seeking = ref(false)
   let lastRecordedAt = 0
 
+  // —— 错误自动跳歌的整队失败保护（FR-4：口径对齐 Electron usePlayer.ts）——
+  const MAX_ERROR_STREAK = 50
+  let errorStreak = 0
+
   /** 当前媒体播放对象（<audio> 或 <video>） */
   function activeElement(): HTMLMediaElement | null {
     const t = current.value?.type
     return t === 'video' ? videoEl.value : audioEl.value
+  }
+
+  // ======== 元素清理（FR-6：切换媒体类型/加载失败时停旧元素，防"双播"）========
+  /** 完整停掉一个媒体元素：暂停 + 撤销 ObjectURL + 清 src + 重置 */
+  function releaseElement(el: HTMLMediaElement | null) {
+    if (!el) return
+    try {
+      el.pause()
+      if (el.src && el.src.startsWith('blob:')) URL.revokeObjectURL(el.src)
+      el.removeAttribute('src')
+      el.load()
+    } catch {/* noop */}
+  }
+
+  /** 停掉非当前类型的元素（音频↔视频切换时，另一个可能还在出声） */
+  function stopOtherElements(activeType: 'audio' | 'video') {
+    releaseElement(activeType === 'video' ? audioEl.value : videoEl.value)
+  }
+
+  function stopAllElements() {
+    releaseElement(audioEl.value)
+    releaseElement(videoEl.value)
   }
 
   /* ================ element binding ================ */
@@ -111,7 +137,7 @@ export const usePlayerStore = defineStore('player', () => {
     el.addEventListener('canplay', () => {
       if (status.value === 'loading') status.value = 'ready'
     })
-    el.addEventListener('play', () => { status.value = 'playing'; needsUserGesture.value = false; startTicker() })
+    el.addEventListener('play', () => { status.value = 'playing'; needsUserGesture.value = false; errorStreak = 0; startTicker() })
     el.addEventListener('pause', () => {
       if (status.value !== 'ended') status.value = 'paused'
       stopTicker()
@@ -140,6 +166,15 @@ export const usePlayerStore = defineStore('player', () => {
       toast.error(errorMessage.value)
       status.value = 'error'
       stopTicker()
+
+      // FR-4：自动跳下一首 + 整队失败保护（对齐 Electron reportError 口径；
+      // code 1 = 加载被中断，属切换/清理引发的正常中止，不参与跳歌）
+      if (code === 1) return
+      errorStreak++
+      const skip = queue.value.length > 1
+        && errorStreak <= queue.value.length
+        && errorStreak <= MAX_ERROR_STREAK
+      if (skip) next(true)
     })
   }
 
@@ -211,6 +246,8 @@ export const usePlayerStore = defineStore('player', () => {
   }
 
   function loadIntoElement(item: MediaItem, autoplay: boolean, startMs = 0) {
+    // FR-6：音频↔视频切换时先停掉另一类型的元素（旧元素可能还在出声 → "双播"）
+    stopOtherElements(item.type)
     const el = item.type === 'video' ? videoEl.value : audioEl.value
     applySidecars(item)
     if (!el) return
@@ -231,7 +268,8 @@ export const usePlayerStore = defineStore('player', () => {
     } else if (item.externalUrl) {
       src = item.externalUrl
     } else {
-      // 没文件、也没 URL：触发错误态
+      // 没文件、也没 URL：触发错误态（FR-6：return 前停掉在播元素，不留残余出声）
+      stopAllElements()
       status.value = 'error'
       errorMessage.value = '文件已失效，请重新导入此曲目'
       toast.warn(`"${item.title}" 文件已失效，请重新导入`)

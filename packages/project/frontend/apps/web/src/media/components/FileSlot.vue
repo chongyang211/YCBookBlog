@@ -118,7 +118,7 @@ function toneOf(status: string): 'success' | 'danger' | 'info' | 'neutral' {
 .slot { display: flex; flex-direction: column; gap: var(--space-2); }
 .drop {
   border: 1.5px dashed var(--border);
-  border-radius: var(--radius-sm, 8px);
+  border-radius: var(--radius-sm, 6px);
   padding: var(--space-2) var(--space-3);
   text-align: center;
   cursor: pointer;
