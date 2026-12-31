@@ -154,23 +154,30 @@ describe('net.dns.resolve', () => {
 
 describe('net.rdap.lookup', () => {
   it('结构化提取：注册商/事件/NS/到期倒计时', async () => {
-    fetchMock.mockResolvedValueOnce(
-      okRes({
-        events: [
-          { eventAction: 'registration', eventDate: '2020-01-01T00:00:00Z' },
-          { eventAction: 'expiration', eventDate: '2027-01-01T00:00:00Z' },
-        ],
-        entities: [{ roles: ['registrar'], vcardArray: ['vcard', [['fn', {}, 'text', 'Example Registrar']]] }],
-        nameservers: [{ ldhName: 'ns1.example.com' }, { ldhName: 'ns2.example.com' }],
-        status: ['client transfer prohibited'],
-      }),
-    )
-    const res = (await createWebHostBridge().call('net.rdap.lookup', { domain: 'example.com' })) as Record<string, unknown>
-    expect(res.ok).toBe(true)
-    expect(res.registrar).toBe('Example Registrar')
-    expect((res.nameservers as string[])).toEqual(['ns1.example.com', 'ns2.example.com'])
-    expect(res.expiration).toBe('2027-01-01T00:00:00Z')
-    expect(res.days_to_expiry).toBeGreaterThan(0)
+    // 固定系统时钟：到期日是测试夹具常量，真实时钟流逝会让 days_to_expiry 归零（时间炸弹）
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-07-01T00:00:00Z'))
+    try {
+      fetchMock.mockResolvedValueOnce(
+        okRes({
+          events: [
+            { eventAction: 'registration', eventDate: '2020-01-01T00:00:00Z' },
+            { eventAction: 'expiration', eventDate: '2027-01-01T00:00:00Z' },
+          ],
+          entities: [{ roles: ['registrar'], vcardArray: ['vcard', [['fn', {}, 'text', 'Example Registrar']]] }],
+          nameservers: [{ ldhName: 'ns1.example.com' }, { ldhName: 'ns2.example.com' }],
+          status: ['client transfer prohibited'],
+        }),
+      )
+      const res = (await createWebHostBridge().call('net.rdap.lookup', { domain: 'example.com' })) as Record<string, unknown>
+      expect(res.ok).toBe(true)
+      expect(res.registrar).toBe('Example Registrar')
+      expect((res.nameservers as string[])).toEqual(['ns1.example.com', 'ns2.example.com'])
+      expect(res.expiration).toBe('2027-01-01T00:00:00Z')
+      expect(res.days_to_expiry).toBe(184) // 2026-07-01 → 2027-01-01
+    } finally {
+      vi.useRealTimers()
+    }
   })
   it('404 → 业务失败不抛 HostCallError', async () => {
     fetchMock.mockResolvedValueOnce(new Response('', { status: 404 }))
